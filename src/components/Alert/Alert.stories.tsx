@@ -40,6 +40,23 @@ export const WithDescription: Story = {
   },
 };
 
+export const DescriptionOnly: Story = {
+  args: {
+    title: undefined,
+    description:
+      'We tried to charge $38.00 to Mastercard ending in 3669, but the card was declined. Ask the client to update their card.',
+    status: 'warning',
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Leave out the title when the alert is a single message: the description then shows on its own in regular weight.',
+      },
+    },
+  },
+};
+
 export const LongUnbrokenContent: Story = {
   args: {
     title:

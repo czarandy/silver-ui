@@ -1,4 +1,4 @@
-import {render, screen} from '@testing-library/react';
+import {render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Rocket} from 'lucide-react';
 import {describe, expect, it, vi} from 'vitest';
@@ -110,6 +110,25 @@ describe('Alert', () => {
     const content = screen.getByText(`T${token}`).parentElement;
     expect(content).toHaveClass('silver-ov-wrap_break-word', 'silver-min-w_0');
     expect(content).toContainElement(screen.getByText(token));
+  });
+
+  it('renders a description alone, unemphasized, when there is no title', () => {
+    render(
+      <Alert
+        data-testid="alert"
+        description="We tried to charge $38.00, but the card was declined."
+        status="warning"
+      />,
+    );
+
+    const alert = screen.getByTestId('alert');
+    expect(alert).toHaveTextContent(
+      'We tried to charge $38.00, but the card was declined.',
+    );
+    // The description is the alert's only text; no title renders beside it.
+    expect(within(alert).getByRole('paragraph')).toHaveTextContent(
+      'We tried to charge $38.00, but the card was declined.',
+    );
   });
 
   it('does not render description when omitted', () => {
