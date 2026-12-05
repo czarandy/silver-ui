@@ -45,7 +45,8 @@ export interface AlertProps {
    */
   'data-testid'?: string;
   /**
-   * Supporting description displayed below the title.
+   * Supporting description displayed below the title, or on its own in regular
+   * weight when there is no title.
    */
   description?: ReactNode;
   /**
@@ -93,9 +94,10 @@ export interface AlertProps {
    */
   style?: CSSProperties;
   /**
-   * Primary alert title.
+   * Primary alert title, in semibold. Omit it when the alert is one message
+   * that reads better unemphasized; pass that message as `description`.
    */
-  title: ReactNode;
+  title?: ReactNode;
 }
 
 const statusRole: Record<AlertStatus, 'alert' | 'status'> = {
@@ -145,8 +147,12 @@ export function Alert({
   const showContent = hasChildren && isExpanded;
   const showEndArea =
     isNonEmptyReactNode(endContent) || isDismissable || hasChildren;
+  const hasTitle = isNonEmptyReactNode(title);
+  const hasDescription = isNonEmptyReactNode(description);
+  // One block of text (a title or a description, not both) centers against
+  // the end area, as a lone title always has.
   const isSingleLine =
-    !isNonEmptyReactNode(description) &&
+    !(hasTitle && hasDescription) &&
     (isNonEmptyReactNode(endContent) || isDismissable || hasChildren);
 
   if (isDismissed) {
@@ -176,10 +182,12 @@ export function Alert({
         </span>
         <div className={classes.main}>
           <div className={classes.content}>
-            <Text as="div" type="label" weight="semibold">
-              {title}
-            </Text>
-            {isNonEmptyReactNode(description) ? (
+            {hasTitle ? (
+              <Text as="div" type="label" weight="semibold">
+                {title}
+              </Text>
+            ) : null}
+            {hasDescription ? (
               <Text
                 as="div"
                 color="secondary"
