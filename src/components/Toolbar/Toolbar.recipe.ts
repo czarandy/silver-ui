@@ -92,6 +92,10 @@ export const toolbarRecipe = sva({
       justifyContent: 'center',
       minW: 0,
       overflow: 'hidden',
+      // Paint the 2px focus ring and its 3px offset inside the clip.
+      // Compensate for the padding so the center track keeps its size.
+      p: '5px',
+      m: '-5px',
     },
     end: {
       display: 'flex',
