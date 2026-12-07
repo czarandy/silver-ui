@@ -112,8 +112,14 @@ export function TimePickerPanel({
   onChange: (value: Temporal.PlainTime) => void;
   onDone: () => void;
 }): React.JSX.Element {
-  const lower = min == null ? 0 : seconds(min);
-  const upper = max == null ? 86399 : seconds(max);
+  // Without a seconds column only whole minutes are selectable, so bounds that
+  // fall between minutes round inward. Whether the range wraps past midnight is
+  // decided before rounding, so a min and max inside one minute stay empty.
+  const rawLower = min == null ? 0 : seconds(min);
+  const rawUpper = max == null ? 86399 : seconds(max);
+  const isWrapped = rawLower > rawUpper;
+  const lower = hasSeconds ? rawLower : Math.ceil(rawLower / 60) * 60;
+  const upper = hasSeconds ? rawUpper : Math.floor(rawUpper / 60) * 60;
   const increment =
     step != null && Number.isFinite(step) && step > 0
       ? step
@@ -125,10 +131,9 @@ export function TimePickerPanel({
     const minutes = new Set<number>();
     const seconds = new Set<number>();
     for (let time = 0; time < 86400; time += hasSeconds ? 1 : 60) {
-      const inRange =
-        lower <= upper
-          ? time >= lower && time <= upper
-          : time >= lower || time <= upper;
+      const inRange = isWrapped
+        ? time >= lower || time <= upper
+        : time >= lower && time <= upper;
       const steps = (time - lower) / increment;
       if (Math.abs(steps - Math.round(steps)) < 1e-8) {
         minutes.add(Math.floor(time / 60) % 60);
@@ -143,7 +148,7 @@ export function TimePickerPanel({
       minuteOptions: [...minutes].sort((a, b) => a - b),
       secondOptions: [...seconds].sort((a, b) => a - b),
     };
-  }, [lower, upper, increment, hasSeconds]);
+  }, [lower, upper, isWrapped, increment, hasSeconds]);
   // Highlighted while there is no value; captured once so it stays put.
   const [now] = useState(() => seconds(Temporal.Now.plainTimeISO()));
   const target = value == null ? now : seconds(value);

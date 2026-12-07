@@ -254,4 +254,66 @@ describe('DateTimeInput', () => {
     expect(result.hour).toBe(8);
     expect(result.minute).toBe(0);
   });
+
+  it('clamps to the min rounded up to a whole minute without seconds', () => {
+    const onChange = vi.fn();
+
+    render(
+      <DateTimeInput
+        label="Meeting"
+        max={Temporal.PlainDateTime.from('2026-05-31T18:00:30')}
+        min={Temporal.PlainDateTime.from('2026-05-01T09:00:30')}
+        onChange={onChange}
+        value={Temporal.PlainDateTime.from('2026-05-15T06:00')}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Meeting date'), {
+      target: {value: '2026-05-01'},
+    });
+    expect(
+      (onChange.mock.lastCall?.[0] as Temporal.PlainDateTime).toString(),
+    ).toBe('2026-05-01T09:01:00');
+  });
+
+  it('clamps to the max rounded down to a whole minute without seconds', () => {
+    const onChange = vi.fn();
+
+    render(
+      <DateTimeInput
+        label="Meeting"
+        max={Temporal.PlainDateTime.from('2026-05-31T18:00:30')}
+        onChange={onChange}
+        value={Temporal.PlainDateTime.from('2026-05-15T20:00')}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Meeting date'), {
+      target: {value: '2026-05-31'},
+    });
+    expect(
+      (onChange.mock.lastCall?.[0] as Temporal.PlainDateTime).toString(),
+    ).toBe('2026-05-31T18:00:00');
+  });
+
+  it('keeps seconds in the clamped bound when hasSeconds is set', () => {
+    const onChange = vi.fn();
+
+    render(
+      <DateTimeInput
+        hasSeconds
+        label="Meeting"
+        min={Temporal.PlainDateTime.from('2026-05-01T09:00:30')}
+        onChange={onChange}
+        value={Temporal.PlainDateTime.from('2026-05-15T06:00')}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Meeting date'), {
+      target: {value: '2026-05-01'},
+    });
+    expect(
+      (onChange.mock.lastCall?.[0] as Temporal.PlainDateTime).toString(),
+    ).toBe('2026-05-01T09:00:30');
+  });
 });

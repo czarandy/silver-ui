@@ -24,6 +24,7 @@ import {
   type PlainDate,
 } from 'internal/plainDate';
 import {Temporal} from 'internal/temporal';
+import {roundTimeBound} from 'internal/time';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
 
@@ -172,12 +173,13 @@ function clampTime(
   time: PlainTime,
   min: PlainTime | undefined,
   max: PlainTime | undefined,
+  hasSeconds: boolean,
 ): PlainTime {
   if (min != null && Temporal.PlainTime.compare(time, min) < 0) {
-    return min;
+    return roundTimeBound(min, 'min', hasSeconds);
   }
   if (max != null && Temporal.PlainTime.compare(time, max) > 0) {
-    return max;
+    return roundTimeBound(max, 'max', hasSeconds);
   }
   return time;
 }
@@ -234,11 +236,11 @@ export function DateTimeInput({
       onChange(
         combineDateTime(
           nextDate,
-          clampTime(time, effectiveTimeMin, effectiveTimeMax),
+          clampTime(time, effectiveTimeMin, effectiveTimeMax, hasSeconds),
         ),
       );
     },
-    [onChange, time, min, max],
+    [onChange, time, min, max, hasSeconds],
   );
   const handleTimeChange = useCallback(
     (nextTime: PlainTime | null) => onChange(combineDateTime(date, nextTime)),

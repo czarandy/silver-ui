@@ -243,6 +243,50 @@ describe('TimePickerPanel', () => {
     ).toBeInTheDocument();
   });
 
+  it('rounds bounds between whole minutes inward without a seconds column', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn<(time: Temporal.PlainTime) => void>();
+    const onDone = vi.fn();
+    render(
+      <Panel
+        hasSeconds={false}
+        initial={T('09:00')}
+        max={T('10:00:30')}
+        min={T('09:00:30')}
+        onChange={onChange}
+        onDone={onDone}
+      />,
+    );
+    expect(column('Minutes').getByRole('option', {name: '00'})).toBeDisabled();
+    expect(
+      column('Minutes').getByRole('option', {name: '01', selected: true}),
+    ).toBeEnabled();
+    await user.click(column('Hours').getByRole('option', {name: '10'}));
+    expect(onChange.mock.lastCall?.[0].toString()).toBe('10:00:00');
+    expect(column('Minutes').getByRole('option', {name: '00'})).toBeEnabled();
+    expect(column('Minutes').getByRole('option', {name: '01'})).toBeDisabled();
+  });
+
+  it('keeps an overnight range that rounds onto midnight', () => {
+    render(
+      <Panel
+        hasSeconds={false}
+        initial={null}
+        max={T('00:00:30')}
+        min={T('23:59:30')}
+        onChange={vi.fn()}
+        onDone={vi.fn()}
+      />,
+    );
+    expect(
+      column('Hours')
+        .getAllByRole('option')
+        .filter(option => !(option as HTMLButtonElement).disabled)
+        .map(option => option.textContent),
+    ).toEqual(['12']);
+    expect(column('Minutes').getByRole('option', {name: '59'})).toBeDisabled();
+  });
+
   it('closes without a change when there is no representable time', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn<(time: Temporal.PlainTime) => void>();
