@@ -412,9 +412,53 @@ describe('Switch', () => {
       />,
     );
 
-    expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
-      'Controls all notification delivery.',
+    expect(
+      screen.getByRole('button', {name: 'More information'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Controls all notification delivery.'),
+    ).toBeInTheDocument();
+  });
+
+  it('does not toggle the switch when the label info button is pressed', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <Switch
+        isSelected={false}
+        label="Notifications"
+        labelTooltip="Controls all notification delivery."
+        onChange={onChange}
+      />,
     );
+
+    const button = screen.getByRole('button', {name: 'More information'});
+    // eslint-disable-next-line testing-library/no-node-access -- checking the button is not inside the <label>
+    const label = screen.getByText('Notifications').closest('label');
+    expect(label).not.toContainElement(button);
+    expect(screen.getByRole('switch')).toHaveAccessibleName('Notifications');
+
+    await user.click(button);
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('switch')).not.toHaveFocus();
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('omits the label info button while the label is hidden', () => {
+    render(
+      <Switch
+        isLabelHidden
+        isSelected
+        label="Notifications"
+        labelTooltip="Controls all notification delivery."
+        onChange={() => {}}
+      />,
+    );
+
+    expect(
+      screen.queryByRole('button', {name: 'More information'}),
+    ).not.toBeInTheDocument();
   });
 
   it('renders label icons', () => {

@@ -31,17 +31,17 @@ describe('Stat', () => {
     const label = assertNonNull(
       screen.getByText('Cloud Build cost').closest('dt'),
     );
-    const infoIcon = assertNonNull(container.querySelector('.lucide-info'));
-    const trigger = assertNonNull(infoIcon.parentElement);
-    const tooltip = screen.getByRole('tooltip', {hidden: true});
+    const infoIcon = assertNonNull(
+      container.querySelector<SVGElement>('.lucide-info'),
+    );
+    const trigger = screen.getByRole('button', {name: 'More information'});
 
     expect(label).toContainElement(trigger);
+    expect(trigger).toContainElement(infoIcon);
     expect(infoIcon).toHaveAttribute('aria-hidden', 'true');
-    expect(trigger).toHaveClass(...classesOf(statRecipe().tooltipIcon));
-    expect(trigger).toHaveAttribute('aria-describedby', tooltip.id);
-    expect(tooltip).toHaveTextContent(
-      'Uses Cloud Build default-pool list prices.',
-    );
+    expect(
+      screen.getByText('Uses Cloud Build default-pool list prices.'),
+    ).toBeInTheDocument();
   });
 
   it('does not emit a label tooltip for empty content', () => {
@@ -50,9 +50,7 @@ describe('Stat', () => {
     );
 
     expect(container.querySelector('.lucide-info')).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('tooltip', {hidden: true}),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('uses a direct definition term and description pair', () => {
@@ -335,9 +333,6 @@ describe('Stat', () => {
     const definition = assertNonNull(root.querySelector('dl'));
     const label = assertNonNull(definition.querySelector('dt'));
     const details = assertNonNull(definition.querySelector('dd'));
-    const tooltipIcon = assertNonNull(
-      assertNonNull(container.querySelector('.lucide-info')).parentElement,
-    );
 
     expect(root).toHaveClass(...classesOf(classes.root));
     expect(definition).toHaveClass(...classesOf(classes.definition));
@@ -347,6 +342,5 @@ describe('Stat', () => {
     expect(screen.getByText('Reporting period')).toHaveClass(
       ...classesOf(classes.description),
     );
-    expect(tooltipIcon).toHaveClass(...classesOf(classes.tooltipIcon));
   });
 });

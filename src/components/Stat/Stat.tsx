@@ -1,9 +1,9 @@
-import {Info, Minus, TrendingDown, TrendingUp} from 'lucide-react';
+import {Minus, TrendingDown, TrendingUp} from 'lucide-react';
 import type {ComponentPropsWithRef, ReactNode} from 'react';
 import {Icon, type IconComponent} from 'components/Icon';
+import {InfoTip} from 'components/InfoTip';
 import {statRecipe} from 'components/Stat/Stat.recipe';
 import {Text} from 'components/Text';
-import {Tooltip} from 'components/Tooltip';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {cx} from 'utils/cx';
 
@@ -98,7 +98,7 @@ export interface StatProps extends Omit<
    */
   label: ReactNode;
   /**
-   * Tooltip content shown next to the label.
+   * Help shown from an info button after the label (see `InfoTip`).
    */
   labelTooltip?: ReactNode;
   /**
@@ -166,11 +166,7 @@ export function Stat({
             {label}
           </Text>
           {isNonEmptyReactNode(labelTooltip) ? (
-            <Tooltip content={labelTooltip}>
-              <span className={classes.tooltipIcon}>
-                <Icon icon={Info} size="sm" />
-              </span>
-            </Tooltip>
+            <InfoTip content={labelTooltip} />
           ) : null}
         </dt>
         <dd className={classes.details}>

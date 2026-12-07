@@ -11,8 +11,9 @@ export const checkboxInputRecipe = sva({
     'input',
     'box',
     'icon',
+    'labelGroup',
     'label',
-    'tooltipIcon',
+    'infoTip',
   ],
   base: {
     root: {
@@ -67,11 +68,16 @@ export const checkboxInputRecipe = sva({
       alignItems: 'center',
       cursor: 'pointer',
     },
-    tooltipIcon: {
+    // Holds the label and the info button beside it.
+    labelGroup: {
       display: 'inline-flex',
-      marginInlineStart: '1',
+      alignItems: 'center',
+      gap: '1',
+    },
+    // A disabled checkbox turns off pointer events on the whole row; the
+    // help stays reachable.
+    infoTip: {
       pointerEvents: 'auto',
-      color: 'fg.muted',
     },
   },
   variants: {

@@ -694,9 +694,11 @@ describe('PinInput', () => {
         screen.getByRole('group', {name: /^Secure codeRequired/}),
       ).toBeInTheDocument();
       expect(screen.getByText('Required')).toBeInTheDocument();
-      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
-        'Use the code from your authenticator',
-      );
+      // A hidden label takes its info button with it: an invisible button
+      // would still be a tab stop.
+      expect(
+        screen.queryByRole('button', {name: 'More information'}),
+      ).not.toBeInTheDocument();
     });
 
     it('places className, style, data-testid, and ref on the intended elements', () => {

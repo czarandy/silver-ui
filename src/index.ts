@@ -587,6 +587,7 @@ export {
   type UseTooltipOptions,
   type UseTooltipReturn,
 } from 'components/Tooltip';
+export {InfoTip, type InfoTipProps, type InfoTipSize} from 'components/InfoTip';
 export {
   Popover,
   usePopover,

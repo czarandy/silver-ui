@@ -460,9 +460,10 @@ describe('TextInput', () => {
       />,
     );
 
-    expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
-      'Your full legal name.',
-    );
+    expect(
+      screen.getByRole('button', {name: 'More information'}),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Your full legal name.')).toBeInTheDocument();
   });
 
   describe('inside an InputGroup', () => {

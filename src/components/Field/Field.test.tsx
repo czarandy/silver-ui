@@ -124,11 +124,94 @@ describe('Field', () => {
     const icons = container.querySelectorAll('svg');
     expect(icons).toHaveLength(2);
     expect(icons[0]).toHaveClass(classes.labelIcon ?? '');
-    // eslint-disable-next-line testing-library/no-node-access -- the tooltip alignment class belongs to the icon wrapper
-    expect(icons[1].parentElement).toHaveClass(classes.tooltipIcon ?? '');
+    // eslint-disable-next-line testing-library/no-node-access -- the label and info button share the label group
+    expect(screen.getByText('Name').parentElement?.parentElement).toHaveClass(
+      classes.labelGroup ?? '',
+    );
     expect(classes.label).toContain('silver-ai_baseline');
     expect(classes.labelIcon).toContain('silver-as_center');
-    expect(classes.tooltipIcon).toContain('silver-as_center');
+    expect(classes.labelGroup).toContain('silver-ai_center');
+  });
+
+  describe('labelTooltip', () => {
+    it('renders an info button beside the label, outside it', () => {
+      render(
+        <Field inputId="email" label="Email" labelTooltip="Why we ask">
+          <input id="email" />
+        </Field>,
+      );
+
+      const button = screen.getByRole('button', {name: 'More information'});
+      // eslint-disable-next-line testing-library/no-node-access -- checking the button is not inside the <label>
+      const label = assertNonNull(screen.getByText('Email').closest('label'));
+      expect(label).not.toContainElement(button);
+      // eslint-disable-next-line testing-library/no-node-access -- the label and info button share the label group
+      expect(label.parentElement).toContainElement(button);
+      expect(screen.getByText('Why we ask')).toBeInTheDocument();
+    });
+
+    it('keeps the info button out of the control’s accessible name', () => {
+      render(
+        <Field inputId="email" label="Email" labelTooltip="Why we ask">
+          <input id="email" />
+        </Field>,
+      );
+
+      expect(screen.getByRole('textbox')).toHaveAccessibleName('Email');
+    });
+
+    it('does not focus or click the control when the info button is pressed', async () => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
+      render(
+        <Field inputId="email" label="Email" labelTooltip="Why we ask">
+          <input id="email" onClick={onClick} />
+        </Field>,
+      );
+
+      const button = screen.getByRole('button', {name: 'More information'});
+      await user.click(button);
+
+      expect(screen.getByRole('textbox')).not.toHaveFocus();
+      expect(onClick).not.toHaveBeenCalled();
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('keeps the info button beside the label when labelEnd is set', () => {
+      render(
+        <Field
+          inputId="email"
+          label="Email"
+          labelEnd={<a href="#help">Help</a>}
+          labelTooltip="Why we ask">
+          <input id="email" />
+        </Field>,
+      );
+
+      const button = screen.getByRole('button', {name: 'More information'});
+      const link = screen.getByRole('link', {name: 'Help'});
+      // eslint-disable-next-line testing-library/no-node-access -- the label and info button share the label group
+      const group = assertNonNull(button.parentElement);
+      expect(group).toContainElement(screen.getByText('Email'));
+      expect(group).not.toContainElement(link);
+    });
+
+    it('is not rendered while the label is hidden', () => {
+      render(
+        <Field
+          inputId="email"
+          isLabelHidden
+          label="Email"
+          labelTooltip="Why we ask">
+          <input id="email" />
+        </Field>,
+      );
+
+      expect(
+        screen.queryByRole('button', {name: 'More information'}),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText('Why we ask')).not.toBeInTheDocument();
+    });
   });
 
   describe('labelEnd', () => {

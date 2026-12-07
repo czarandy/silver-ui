@@ -109,6 +109,7 @@ export const componentCategories: Record<string, readonly string[]> = {
     'Dialog',
     'Drawer',
     'HoverCard',
+    'InfoTip',
     'Lightbox',
     'Popover',
     'Tooltip',

@@ -1,6 +1,6 @@
 'use client';
 
-import {Check, Info, Minus} from 'lucide-react';
+import {Check, Minus} from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -16,9 +16,9 @@ import type {FieldNecessity, InputStatus} from 'components/Field';
 import {getDescribedBy, getStatusMessageID} from 'components/Field/inputUtils';
 import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
+import {InfoTip} from 'components/InfoTip';
 import {Item} from 'components/Item';
 import {Spinner} from 'components/Spinner';
-import {Tooltip} from 'components/Tooltip';
 import {VisuallyHidden} from 'components/VisuallyHidden';
 import useMergeRefs from 'hooks/useMergeRefs';
 import {NecessityIndicator} from 'internal/NecessityIndicator';
@@ -97,7 +97,9 @@ export type CheckboxInputProps = {
    */
   labelIcon?: IconComponent;
   /**
-   * Tooltip content shown next to the label.
+   * Help shown from an info button after the label (see `InfoTip`). The
+   * button sits outside the label element, so pressing it never toggles the
+   * checkbox. It is not rendered while `isLabelHidden` is true.
    */
   labelTooltip?: ReactNode;
   /**
@@ -302,23 +304,25 @@ export function CheckboxInput({
       ) : null}
       {label}
       <NecessityIndicator isOptional={isOptional} isRequired={isRequired} />
-      {isNonEmptyReactNode(labelTooltip) ? (
-        <Tooltip content={labelTooltip}>
-          <span className={classes.tooltipIcon}>
-            <Icon icon={Info} size="sm" />
-          </span>
-        </Tooltip>
-      ) : null}
     </>
   );
 
-  const labelNode = (
+  const labelNode = isLabelHidden ? (
     <label className={classes.label} htmlFor={inputId}>
-      {isLabelHidden ? (
-        <VisuallyHidden>{labelContent}</VisuallyHidden>
-      ) : (
-        labelContent
-      )}
+      <VisuallyHidden>{labelContent}</VisuallyHidden>
+    </label>
+  ) : isNonEmptyReactNode(labelTooltip) ? (
+    // The info button is a sibling of the label, never inside it: a press on
+    // anything inside a <label> also toggles the checkbox it names.
+    <span className={classes.labelGroup}>
+      <label className={classes.label} htmlFor={inputId}>
+        {labelContent}
+      </label>
+      <InfoTip className={classes.infoTip} content={labelTooltip} />
+    </span>
+  ) : (
+    <label className={classes.label} htmlFor={inputId}>
+      {labelContent}
     </label>
   );
 
