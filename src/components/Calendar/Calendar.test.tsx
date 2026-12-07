@@ -37,6 +37,20 @@ describe('Calendar', () => {
     ).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('does not construct a formatter on re-render', () => {
+    const {rerender} = render(
+      <Calendar onChange={() => {}} value={plainDateCreate(2026, 5, 21)} />,
+    );
+    const construct = vi.spyOn(Intl, 'DateTimeFormat');
+    rerender(
+      <Calendar onChange={() => {}} value={plainDateCreate(2026, 5, 22)} />,
+    );
+    expect(
+      screen.getByRole('gridcell', {name: /May 22, 2026/}),
+    ).toHaveAttribute('aria-selected', 'true');
+    expect(construct).not.toHaveBeenCalled();
+  });
+
   it('marks today as current independently of selection state', () => {
     vi.spyOn(Temporal.Now, 'plainDateISO').mockReturnValue(
       plainDateCreate(2026, 5, 15),

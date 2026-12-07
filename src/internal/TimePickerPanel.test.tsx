@@ -287,6 +287,25 @@ describe('TimePickerPanel', () => {
     expect(column('Minutes').getByRole('option', {name: '59'})).toBeDisabled();
   });
 
+  it('does not construct a formatter to detect the hour cycle on re-render', async () => {
+    const user = userEvent.setup();
+    render(
+      <Panel
+        hasSeconds={false}
+        initial={T('09:30')}
+        onChange={vi.fn()}
+        onDone={vi.fn()}
+      />,
+    );
+    const construct = vi.spyOn(Intl, 'DateTimeFormat');
+    await user.click(column('Hours').getByRole('option', {name: '10'}));
+    expect(column('Hours').getByRole('option', {name: '10'})).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(construct).not.toHaveBeenCalled();
+  });
+
   it('closes without a change when there is no representable time', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn<(time: Temporal.PlainTime) => void>();
