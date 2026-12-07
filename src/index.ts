@@ -362,6 +362,7 @@ export {
 export {
   List,
   ListItem,
+  type ListEdgeCompensation,
   type ListItemProps,
   type ListProps,
   type ListStyle,
