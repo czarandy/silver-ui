@@ -8,7 +8,6 @@ export interface UseGridFocusOptions {
   getIsCellDisabled?: (cell: HTMLElement) => boolean;
   onNavigateAfter?: (column: number, offset: number) => void;
   onNavigateBefore?: (column: number, offset: number) => void;
-  // Page callbacks get the key event so callers can vary the jump (Shift+Page).
   onPageDown?: (event: React.KeyboardEvent) => void;
   onPageUp?: (event: React.KeyboardEvent) => void;
 }
