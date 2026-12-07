@@ -742,6 +742,140 @@ describe('Calendar', () => {
     expect(screen.getByRole('gridcell', {name: /May 15, 2026/})).toHaveFocus();
   });
 
+  it('moves to the same day a year away with Shift+PageDown and Shift+PageUp', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <Calendar onChange={() => {}} viewDate={plainDateCreate(2026, 5, 1)} />,
+    );
+
+    act(() => screen.getByRole('gridcell', {name: /May 15, 2026/}).focus());
+
+    await user.keyboard('{Shift>}{PageDown}{/Shift}');
+    expect(screen.getByText('May 2027')).toBeInTheDocument();
+    expect(screen.getByRole('gridcell', {name: /May 15, 2027/})).toHaveFocus();
+
+    await user.keyboard('{Shift>}{PageUp}{/Shift}');
+    await user.keyboard('{Shift>}{PageUp}{/Shift}');
+    expect(screen.getByText('May 2025')).toBeInTheDocument();
+    expect(screen.getByRole('gridcell', {name: /May 15, 2025/})).toHaveFocus();
+  });
+
+  it.each([
+    ['{Shift>}{PageDown}{/Shift}', 'February 2029', /February 28, 2029/],
+    ['{Shift>}{PageUp}{/Shift}', 'February 2027', /February 28, 2027/],
+  ])(
+    'clamps Feb 29 to Feb 28 when %s lands in a common year',
+    async (keys, monthLabel, focusedDay) => {
+      const user = userEvent.setup();
+
+      render(
+        <Calendar onChange={() => {}} viewDate={plainDateCreate(2028, 2, 1)} />,
+      );
+
+      act(() =>
+        screen.getByRole('gridcell', {name: /February 29, 2028/}).focus(),
+      );
+
+      await user.keyboard(keys);
+      expect(screen.getByText(monthLabel)).toBeInTheDocument();
+      expect(screen.getByRole('gridcell', {name: focusedDay})).toHaveFocus();
+    },
+  );
+
+  it('keeps the focused month on the same side of a two-month view when moving by a year', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <Calendar
+        numberOfMonths={2}
+        onChange={() => {}}
+        viewDate={plainDateCreate(2026, 5, 1)}
+      />,
+    );
+
+    const [, juneGrid] = screen.getAllByRole('grid');
+    act(() =>
+      within(assertNonNull(juneGrid))
+        .getByRole('gridcell', {name: /June 15, 2026/})
+        .focus(),
+    );
+
+    await user.keyboard('{Shift>}{PageDown}{/Shift}');
+    expect(screen.getByText('May 2027 - June 2027')).toBeInTheDocument();
+    const [, nextJuneGrid] = screen.getAllByRole('grid');
+    expect(
+      within(assertNonNull(nextJuneGrid)).getByRole('gridcell', {
+        name: /June 15, 2027/,
+      }),
+    ).toHaveFocus();
+  });
+
+  it('clamps a year move to max and keeps the view inside the max month', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <Calendar
+        max={plainDateCreate(2026, 9, 20)}
+        numberOfMonths={2}
+        onChange={() => {}}
+        viewDate={plainDateCreate(2026, 5, 1)}
+      />,
+    );
+
+    act(() => screen.getByRole('gridcell', {name: /May 15, 2026/}).focus());
+
+    await user.keyboard('{Shift>}{PageDown}{/Shift}');
+    // The view stops at August–September rather than September–October,
+    // since October holds no enabled day.
+    expect(
+      screen.getByText('August 2026 - September 2026'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('gridcell', {name: /September 20, 2026/}),
+    ).toHaveFocus();
+  });
+
+  it('clamps a year move to min', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <Calendar
+        min={plainDateCreate(2026, 2, 10)}
+        onChange={() => {}}
+        viewDate={plainDateCreate(2026, 5, 1)}
+      />,
+    );
+
+    act(() => screen.getByRole('gridcell', {name: /May 15, 2026/}).focus());
+
+    await user.keyboard('{Shift>}{PageUp}{/Shift}');
+    expect(screen.getByText('February 2026')).toBeInTheDocument();
+    expect(
+      screen.getByRole('gridcell', {name: /February 10, 2026/}),
+    ).toHaveFocus();
+  });
+
+  it('moves focus to the bound without changing the view when it is in the same month', async () => {
+    const user = userEvent.setup();
+    const onViewDateChange = vi.fn();
+
+    render(
+      <Calendar
+        max={plainDateCreate(2026, 5, 25)}
+        onChange={() => {}}
+        onViewDateChange={onViewDateChange}
+        viewDate={plainDateCreate(2026, 5, 1)}
+      />,
+    );
+
+    act(() => screen.getByRole('gridcell', {name: /May 15, 2026/}).focus());
+
+    await user.keyboard('{Shift>}{PageDown}{/Shift}');
+    expect(screen.getByRole('gridcell', {name: /May 25, 2026/})).toHaveFocus();
+    expect(onViewDateChange).not.toHaveBeenCalled();
+  });
+
   it('applies the not-allowed cursor to outside (non-selectable) days', () => {
     render(
       <Calendar onChange={() => {}} viewDate={plainDateCreate(2026, 5, 1)} />,

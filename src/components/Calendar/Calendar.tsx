@@ -435,12 +435,14 @@ export function Calendar({
   const canNavigateNext =
     max == null || plainDateIsAfter(max.with({day: 1}), lastVisibleMonth);
 
-  const navigateMonth = useCallback(
-    (delta: number, nextFocus?: PlainDate) => {
-      const nextMonth = baseMonth.add({months: delta});
-
+  const showMonth = useCallback(
+    (nextMonth: PlainDate, nextFocus?: PlainDate) => {
       if (nextFocus != null) {
         setPendingFocus(nextFocus);
+      }
+
+      if (plainDateIsEqual(nextMonth, baseMonth)) {
+        return;
       }
 
       onViewDateChange?.(nextMonth);
@@ -449,6 +451,51 @@ export function Calendar({
       }
     },
     [baseMonth, isViewDateControlled, onViewDateChange],
+  );
+
+  const navigateMonth = useCallback(
+    (delta: number, nextFocus?: PlainDate) =>
+      showMonth(baseMonth.add({months: delta}), nextFocus),
+    [baseMonth, showMonth],
+  );
+
+  // Shift+PageUp/PageDown move to the same day a year away, per the WAI-ARIA
+  // date picker pattern; Temporal's default `constrain` overflow turns Feb 29
+  // into Feb 28. A target past min/max clamps to that bound. The view shifts by
+  // as many months as focus moves, so the focused day keeps its position in a
+  // two-month view, then is held between the min and max months so paging
+  // never reveals a month with nothing enabled.
+  const navigateYear = useCallback(
+    (focusedDate: PlainDate, years: number) => {
+      let nextFocus = focusedDate.add({years});
+      if (min != null && plainDateIsBefore(nextFocus, min)) {
+        nextFocus = min;
+      }
+      if (max != null && plainDateIsAfter(nextFocus, max)) {
+        nextFocus = max;
+      }
+
+      const monthDelta =
+        (nextFocus.year - focusedDate.year) * 12 +
+        (nextFocus.month - focusedDate.month);
+      let nextMonth = baseMonth.add({months: monthDelta});
+      const latestMonth = max
+        ?.with({day: 1})
+        .subtract({months: numberOfMonths - 1});
+      if (latestMonth != null && plainDateIsAfter(nextMonth, latestMonth)) {
+        nextMonth = latestMonth;
+      }
+      const earliestMonth = min?.with({day: 1});
+      if (
+        earliestMonth != null &&
+        plainDateIsBefore(nextMonth, earliestMonth)
+      ) {
+        nextMonth = earliestMonth;
+      }
+
+      showMonth(nextMonth, nextFocus);
+    },
+    [baseMonth, max, min, numberOfMonths, showMonth],
   );
 
   useImperativeHandle(
@@ -575,6 +622,7 @@ export function Calendar({
             onDayHover={setHoveredDate}
             onNavigateNext={handleNavigateNext}
             onNavigatePrevious={handleNavigatePrevious}
+            onNavigateYear={navigateYear}
             onPendingFocusHandled={handlePendingFocusHandled}
             pendingFocus={pendingFocus}
             rangeSelectionStart={rangeSelectionStart}
@@ -603,6 +651,7 @@ interface MonthGridProps {
   onDayHover: (date: PlainDate | null) => void;
   onNavigateNext: (nextFocus: PlainDate) => void;
   onNavigatePrevious: (nextFocus: PlainDate) => void;
+  onNavigateYear: (focusedDate: PlainDate, years: number) => void;
   onPendingFocusHandled: () => void;
   pendingFocus: PlainDate | null;
   rangeSelectionStart: PlainDate | null;
@@ -630,6 +679,7 @@ const MonthGrid = memo(function MonthGrid({
   today,
   onNavigatePrevious,
   onNavigateNext,
+  onNavigateYear,
   pendingFocus,
   onPendingFocusHandled,
   rangeSpanBounds,
@@ -690,15 +740,26 @@ const MonthGrid = memo(function MonthGrid({
     },
     // Page keys move a whole month, keeping the same day. Temporal's default
     // `constrain` overflow clamps to the month's last day (e.g. Jan 31 -> Feb 28).
-    onPageUp: () => {
+    // With Shift held they move a whole year instead.
+    onPageUp: event => {
       const focusedDate = getFocusedDate();
-      if (focusedDate != null) {
+      if (focusedDate == null) {
+        return;
+      }
+      if (event.shiftKey) {
+        onNavigateYear(focusedDate, -1);
+      } else {
         onNavigatePrevious(focusedDate.subtract({months: 1}));
       }
     },
-    onPageDown: () => {
+    onPageDown: event => {
       const focusedDate = getFocusedDate();
-      if (focusedDate != null) {
+      if (focusedDate == null) {
+        return;
+      }
+      if (event.shiftKey) {
+        onNavigateYear(focusedDate, 1);
+      } else {
         onNavigateNext(focusedDate.add({months: 1}));
       }
     },

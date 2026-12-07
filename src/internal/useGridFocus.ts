@@ -8,8 +8,8 @@ export interface UseGridFocusOptions {
   getIsCellDisabled?: (cell: HTMLElement) => boolean;
   onNavigateAfter?: (column: number, offset: number) => void;
   onNavigateBefore?: (column: number, offset: number) => void;
-  onPageDown?: () => void;
-  onPageUp?: () => void;
+  onPageDown?: (event: React.KeyboardEvent) => void;
+  onPageUp?: (event: React.KeyboardEvent) => void;
 }
 
 export interface UseGridFocusReturn<T extends HTMLElement = HTMLElement> {
@@ -130,10 +130,10 @@ export function useGridFocus<T extends HTMLElement = HTMLElement>({
           searchStep = -1;
           break;
         case 'PageUp':
-          onPageUp?.();
+          onPageUp?.(event);
           break;
         case 'PageDown':
-          onPageDown?.();
+          onPageDown?.(event);
           break;
         default:
           return;
