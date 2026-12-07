@@ -17,14 +17,20 @@ import {fileURLToPath} from 'node:url';
  *   2. `[data-theme=light] { …light… }` so an explicit light theme nested
  *      inside a dark/system subtree still wins.
  *
- * Both are appended inside a trailing `@layer tokens { … }` block so they land
- * after Panda's base + dark declarations in the same cascade layer — later
+ * Both are appended inside a trailing `@layer silver.tokens { … }` block so
+ * they land after Panda's base + dark declarations in the same layer — later
  * source order within the layer lets them override the base light values while
  * still losing to nothing that matters (an element only ever carries one
  * `data-theme` value). Explicit `[data-theme=dark]` / `[data-theme=light]`
  * always win because a rule matching an element directly beats values
  * inherited from an ancestor, regardless of specificity.
  */
+
+/**
+ * The cascade layer Panda writes tokens into: `layers.tokens` in
+ * panda.config.ts (the test pins the two together).
+ */
+export const TOKENS_LAYER = 'silver.tokens';
 
 const ROOT_BLOCK = /:where\(:root,\s*:host\)\s*\{([^}]*)\}/;
 const DARK_BLOCK = /:where\(\[data-theme=dark\]\)\s*\{([^}]*)\}/;
@@ -101,7 +107,7 @@ export function injectSystemThemeCss(css) {
     lightDeclarations,
   )}}`;
 
-  return `${css}@layer tokens{${systemBlock}${lightBlock}}`;
+  return `${css}@layer ${TOKENS_LAYER}{${systemBlock}${lightBlock}}`;
 }
 
 async function main() {

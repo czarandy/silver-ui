@@ -13,7 +13,7 @@ const packageJson = JSON.parse(
 // an explicit dark block, and an unrelated trailing rule. Includes a
 // `color-mix(...)` value (commas + parens, no braces) to exercise parsing.
 const SAMPLE_CSS = [
-  '@layer tokens{',
+  '@layer silver.tokens{',
   ':where(:root,:host){',
   '--silver-colors-bg:var(--silver-colors-white);',
   '--silver-colors-fg:var(--silver-colors-gray-900);',
@@ -26,7 +26,7 @@ const SAMPLE_CSS = [
   '--silver-colors-primary-subtle:color-mix(in srgb, var(--silver-colors-primary) 45%, transparent);',
   '}',
   '}',
-  '@layer utilities{.text-fg{color:var(--silver-colors-fg)}}',
+  '@layer silver.utilities{.text-fg{color:var(--silver-colors-fg)}}',
 ].join('');
 
 function mediaSystemBlock(css) {
@@ -74,7 +74,7 @@ describe('injectSystemThemeCss', () => {
     const out = injectSystemThemeCss(SAMPLE_CSS);
 
     expect(out.startsWith(SAMPLE_CSS)).toBe(true);
-    expect(out).toContain('@layer utilities{.text-fg');
+    expect(out).toContain('@layer silver.utilities{.text-fg');
   });
 
   it('is idempotent', () => {
@@ -84,7 +84,7 @@ describe('injectSystemThemeCss', () => {
 
   it('handles pretty-printed (unminified) CSS', () => {
     const pretty = [
-      '@layer tokens {',
+      '@layer silver.tokens {',
       '  :where(:root, :host) {',
       '    --silver-colors-bg: var(--silver-colors-white);',
       '  }',
