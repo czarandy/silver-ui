@@ -291,16 +291,16 @@ Each scale has steps `50` through `900`.
 
 | Variable                   | Name     | Value                              |
 | -------------------------- | -------- | ---------------------------------- |
-| `--silver-colors-teal-50`  | teal-50  | ![](swatches/dff8f7.svg) `#dff8f7` |
-| `--silver-colors-teal-100` | teal-100 | ![](swatches/c0f1ef.svg) `#c0f1ef` |
-| `--silver-colors-teal-200` | teal-200 | ![](swatches/8be5e1.svg) `#8be5e1` |
-| `--silver-colors-teal-300` | teal-300 | ![](swatches/4ad7d1.svg) `#4ad7d1` |
-| `--silver-colors-teal-400` | teal-400 | ![](swatches/29b9b3.svg) `#29b9b3` |
-| `--silver-colors-teal-500` | teal-500 | ![](swatches/1ca49e.svg) `#1ca49e` |
-| `--silver-colors-teal-600` | teal-600 | ![](swatches/178682.svg) `#178682` |
-| `--silver-colors-teal-700` | teal-700 | ![](swatches/126b67.svg) `#126b67` |
-| `--silver-colors-teal-800` | teal-800 | ![](swatches/0d4f4c.svg) `#0d4f4c` |
-| `--silver-colors-teal-900` | teal-900 | ![](swatches/093433.svg) `#093433` |
+| `--silver-colors-teal-50`  | teal-50  | ![](swatches/ddf9f8.svg) `#ddf9f8` |
+| `--silver-colors-teal-100` | teal-100 | ![](swatches/bdf4f2.svg) `#bdf4f2` |
+| `--silver-colors-teal-200` | teal-200 | ![](swatches/83e9e6.svg) `#83e9e6` |
+| `--silver-colors-teal-300` | teal-300 | ![](swatches/3addd7.svg) `#3addd7` |
+| `--silver-colors-teal-400` | teal-400 | ![](swatches/1eaea9.svg) `#1eaea9` |
+| `--silver-colors-teal-500` | teal-500 | ![](swatches/0f7a76.svg) `#0f7a76` |
+| `--silver-colors-teal-600` | teal-600 | ![](swatches/0c6461.svg) `#0c6461` |
+| `--silver-colors-teal-700` | teal-700 | ![](swatches/0a4f4d.svg) `#0a4f4d` |
+| `--silver-colors-teal-800` | teal-800 | ![](swatches/073b39.svg) `#073b39` |
+| `--silver-colors-teal-900` | teal-900 | ![](swatches/052726.svg) `#052726` |
 
 #### yellow
 
@@ -323,12 +323,12 @@ Each scale has steps `50` through `900`.
 
 The main brand color used for buttons, links, focus rings, and selected states.
 
-| Variable                         | Light                             | Dark                              |
-| -------------------------------- | --------------------------------- | --------------------------------- |
-| `--silver-colors-primary`        | ![](swatches/1ca49e.svg) teal-500 | ![](swatches/1ca49e.svg) teal-500 |
-| `--silver-colors-primary-hover`  | ![](swatches/178682.svg) teal-600 | ![](swatches/178682.svg) teal-600 |
-| `--silver-colors-primary-active` | ![](swatches/126b67.svg) teal-700 | ![](swatches/126b67.svg) teal-700 |
-| `--silver-colors-primary-subtle` | ![](swatches/c0f1ef.svg) teal-100 | ![](swatches/093433.svg) teal-900 |
+| Variable                         | Light                             | Dark                                                                |
+| -------------------------------- | --------------------------------- | ------------------------------------------------------------------- |
+| `--silver-colors-primary`        | ![](swatches/0f7a76.svg) teal-500 | ![](swatches/0f7a76.svg) teal-500                                   |
+| `--silver-colors-primary-hover`  | ![](swatches/0c6461.svg) teal-600 | ![](swatches/1eaea9.svg) teal-400                                   |
+| `--silver-colors-primary-active` | ![](swatches/0a4f4d.svg) teal-700 | ![](swatches/3addd7.svg) teal-300                                   |
+| `--silver-colors-primary-subtle` | ![](swatches/bdf4f2.svg) teal-100 | `color-mix(in srgb, var(--silver-colors-primary) 45%, transparent)` |
 
 ### Destructive colors
 
@@ -339,7 +339,7 @@ Used for destructive actions (delete buttons, error confirmations).
 | `--silver-colors-destructive`        | ![](swatches/e31a3b.svg) red-600 | ![](swatches/d92644.svg) red-500 |
 | `--silver-colors-destructive-hover`  | ![](swatches/842e3d.svg) red-700 | ![](swatches/da4e65.svg) red-400 |
 | `--silver-colors-destructive-active` | ![](swatches/6b2e38.svg) red-800 | ![](swatches/e28d9b.svg) red-300 |
-| `--silver-colors-destructive-fg`     | ![](swatches/fff.svg) #fff       | ![](swatches/fff.svg) #fff       |
+| `--silver-colors-destructive-fg`     | ![](swatches/fff.svg) white      | ![](swatches/fff.svg) white      |
 
 ### Foreground colors
 
@@ -350,27 +350,36 @@ Text and icon colors.
 | `--silver-colors-fg`            | ![](swatches/22272d.svg) gray-900 | ![](swatches/f1f4f7.svg) gray-50  |
 | `--silver-colors-fg-muted`      | ![](swatches/576573.svg) gray-600 | ![](swatches/b1bac3.svg) gray-200 |
 | `--silver-colors-fg-disabled`   | ![](swatches/b1bac3.svg) gray-200 | ![](swatches/576573.svg) gray-600 |
-| `--silver-colors-fg-on-primary` | ![](swatches/fff.svg) #fff        | ![](swatches/fff.svg) #fff        |
+| `--silver-colors-fg-on-primary` | ![](swatches/fff.svg) white       | ![](swatches/fff.svg) white       |
 
 ### Background colors
 
 Surface and container backgrounds.
 
-| Variable                          | Light                             | Dark                              |
-| --------------------------------- | --------------------------------- | --------------------------------- |
-| `--silver-colors-bg`              | ![](swatches/ffffff.svg) #ffffff  | ![](swatches/22272d.svg) gray-900 |
-| `--silver-colors-bg-subtle`       | ![](swatches/f1f4f7.svg) gray-50  | ![](swatches/333b43.svg) gray-800 |
-| `--silver-colors-bg-hover`        | ![](swatches/f1f4f7.svg) gray-50  | ![](swatches/22272d.svg) gray-900 |
-| `--silver-colors-bg-selected`     | ![](swatches/c0f1ef.svg) teal-100 | ![](swatches/093433.svg) teal-900 |
-| `--silver-colors-bg-ghost-hover`  | `rgba(0,0,0,0.06)`                | `rgba(255,255,255,0.08)`          |
-| `--silver-colors-bg-ghost-active` | `rgba(0,0,0,0.1)`                 | `rgba(255,255,255,0.12)`          |
+| Variable                          | Light                             | Dark                                                                |
+| --------------------------------- | --------------------------------- | ------------------------------------------------------------------- |
+| `--silver-colors-bg`              | ![](swatches/fff.svg) white       | ![](swatches/22272d.svg) gray-900                                   |
+| `--silver-colors-bg-subtle`       | ![](swatches/f1f4f7.svg) gray-50  | ![](swatches/333b43.svg) gray-800                                   |
+| `--silver-colors-bg-hover`        | ![](swatches/d5d9de.svg) gray-100 | ![](swatches/45505b.svg) gray-700                                   |
+| `--silver-colors-bg-selected`     | ![](swatches/bdf4f2.svg) teal-100 | `color-mix(in srgb, var(--silver-colors-primary) 45%, transparent)` |
+| `--silver-colors-bg-ghost-hover`  | `rgba(0, 0, 0, 0.06)`             | `rgba(255, 255, 255, 0.08)`                                         |
+| `--silver-colors-bg-ghost-active` | `rgba(0, 0, 0, 0.1)`              | `rgba(255, 255, 255, 0.12)`                                         |
 
 ### Border colors
 
 | Variable                            | Light                             | Dark                              |
 | ----------------------------------- | --------------------------------- | --------------------------------- |
-| `--silver-colors-border`            | ![](swatches/d5d9de.svg) gray-100 | ![](swatches/22272d.svg) gray-900 |
+| `--silver-colors-border`            | ![](swatches/d5d9de.svg) gray-100 | ![](swatches/333b43.svg) gray-800 |
 | `--silver-colors-border-emphasized` | ![](swatches/d5d9de.svg) gray-100 | ![](swatches/45505b.svg) gray-700 |
+
+### Highlight colors
+
+Highlighted text, such as search matches.
+
+| Variable                       | Light                             | Dark                                                                |
+| ------------------------------ | --------------------------------- | ------------------------------------------------------------------- |
+| `--silver-colors-highlight-bg` | ![](swatches/bdf4f2.svg) teal-100 | `color-mix(in srgb, var(--silver-colors-primary) 45%, transparent)` |
+| `--silver-colors-highlight-fg` | ![](swatches/22272d.svg) gray-900 | ![](swatches/f1f4f7.svg) gray-50                                    |
 
 ### Track colors
 
@@ -386,11 +395,11 @@ Slider tracks, progress bars, and similar range indicators.
 
 Backdrops for modals, drawers, and dialogs.
 
-| Variable                               | Value              |
-| -------------------------------------- | ------------------ |
-| `--silver-colors-overlay-scrim`        | `rgba(0,0,0,0.45)` |
-| `--silver-colors-overlay-scrim-subtle` | `rgba(0,0,0,0.35)` |
-| `--silver-colors-overlay-scrim-strong` | `rgba(0,0,0,0.76)` |
+| Variable                               | Value                 |
+| -------------------------------------- | --------------------- |
+| `--silver-colors-overlay-scrim`        | `rgba(0, 0, 0, 0.45)` |
+| `--silver-colors-overlay-scrim-subtle` | `rgba(0, 0, 0, 0.35)` |
+| `--silver-colors-overlay-scrim-strong` | `rgba(0, 0, 0, 0.76)` |
 
 ### Skeleton colors
 
@@ -405,27 +414,30 @@ Loading placeholder pulse animation.
 
 Used by Alert, Badge, Toast, Stepper, and form validation states.
 
-| Variable                                   | Light                               | Dark                                |
-| ------------------------------------------ | ----------------------------------- | ----------------------------------- |
-| `--silver-colors-status-success-fg`        | ![](swatches/1f8629.svg) green-600  | ![](swatches/1f8629.svg) green-600  |
-| `--silver-colors-status-success-border`    | ![](swatches/1f8629.svg) green-600  | ![](swatches/33b33f.svg) green-400  |
-| `--silver-colors-status-success-solid`     | ![](swatches/1f8629.svg) green-600  | ![](swatches/26a332.svg) green-500  |
-| `--silver-colors-status-success-solid-fg`  | ![](swatches/fff.svg) #fff          | ![](swatches/fff.svg) #fff          |
-| `--silver-colors-status-error-fg`          | ![](swatches/d92644.svg) red-500    | ![](swatches/d92644.svg) red-500    |
-| `--silver-colors-status-error-border`      | ![](swatches/e31a3b.svg) red-600    | ![](swatches/da4e65.svg) red-400    |
-| `--silver-colors-status-error-solid`       | ![](swatches/e31a3b.svg) red-600    | ![](swatches/d92644.svg) red-500    |
-| `--silver-colors-status-error-solid-fg`    | ![](swatches/fff.svg) #fff          | ![](swatches/fff.svg) #fff          |
-| `--silver-colors-status-warning-fg`        | ![](swatches/f0aa00.svg) yellow-500 | ![](swatches/f0aa00.svg) yellow-500 |
-| `--silver-colors-status-warning-border`    | ![](swatches/f0aa00.svg) yellow-500 | ![](swatches/efad0d.svg) yellow-400 |
-| `--silver-colors-status-warning-solid`     | ![](swatches/f0aa00.svg) yellow-500 | ![](swatches/efad0d.svg) yellow-400 |
-| `--silver-colors-status-warning-solid-fg`  | ![](swatches/fff.svg) #fff          | ![](swatches/fff.svg) #fff          |
-| `--silver-colors-status-info-fg`           | ![](swatches/005cd6.svg) blue-700   | ![](swatches/005cd6.svg) blue-700   |
-| `--silver-colors-status-info-solid`        | ![](swatches/1ca49e.svg) teal-500   | ![](swatches/1ca49e.svg) teal-500   |
-| `--silver-colors-status-info-solid-fg`     | ![](swatches/fff.svg) #fff          | ![](swatches/fff.svg) #fff          |
-| `--silver-colors-status-neutral-solid`     | ![](swatches/6a7b8c.svg) gray-500   | ![](swatches/708090.svg) gray-400   |
-| `--silver-colors-status-neutral-solid-fg`  | ![](swatches/fff.svg) #fff          | ![](swatches/fff.svg) #fff          |
-| `--silver-colors-status-disabled-solid`    | ![](swatches/708090.svg) gray-400   | ![](swatches/576573.svg) gray-600   |
-| `--silver-colors-status-disabled-solid-fg` | ![](swatches/fff.svg) #fff          | ![](swatches/fff.svg) #fff          |
+| Variable                                      | Light                               | Dark                                |
+| --------------------------------------------- | ----------------------------------- | ----------------------------------- |
+| `--silver-colors-status-success-fg`           | ![](swatches/1f8629.svg) green-600  | ![](swatches/1f8629.svg) green-600  |
+| `--silver-colors-status-success-border`       | ![](swatches/1f8629.svg) green-600  | ![](swatches/33b33f.svg) green-400  |
+| `--silver-colors-status-success-border-hover` | ![](swatches/196a21.svg) green-700  | ![](swatches/54cf60.svg) green-300  |
+| `--silver-colors-status-success-solid`        | ![](swatches/1f8629.svg) green-600  | ![](swatches/1f8629.svg) green-600  |
+| `--silver-colors-status-success-solid-fg`     | ![](swatches/fff.svg) white         | ![](swatches/fff.svg) white         |
+| `--silver-colors-status-error-fg`             | ![](swatches/d92644.svg) red-500    | ![](swatches/d92644.svg) red-500    |
+| `--silver-colors-status-error-border`         | ![](swatches/e31a3b.svg) red-600    | ![](swatches/da4e65.svg) red-400    |
+| `--silver-colors-status-error-border-hover`   | ![](swatches/842e3d.svg) red-700    | ![](swatches/e28d9b.svg) red-300    |
+| `--silver-colors-status-error-solid`          | ![](swatches/e31a3b.svg) red-600    | ![](swatches/d92644.svg) red-500    |
+| `--silver-colors-status-error-solid-fg`       | ![](swatches/fff.svg) white         | ![](swatches/fff.svg) white         |
+| `--silver-colors-status-warning-fg`           | ![](swatches/f0aa00.svg) yellow-500 | ![](swatches/f0aa00.svg) yellow-500 |
+| `--silver-colors-status-warning-border`       | ![](swatches/f0aa00.svg) yellow-500 | ![](swatches/efad0d.svg) yellow-400 |
+| `--silver-colors-status-warning-border-hover` | ![](swatches/c58b00.svg) yellow-600 | ![](swatches/f4bd37.svg) yellow-300 |
+| `--silver-colors-status-warning-solid`        | ![](swatches/f0aa00.svg) yellow-500 | ![](swatches/efad0d.svg) yellow-400 |
+| `--silver-colors-status-warning-solid-fg`     | ![](swatches/22272d.svg) gray-900   | ![](swatches/22272d.svg) gray-900   |
+| `--silver-colors-status-info-fg`              | ![](swatches/005cd6.svg) blue-700   | ![](swatches/005cd6.svg) blue-700   |
+| `--silver-colors-status-info-solid`           | ![](swatches/0f7a76.svg) teal-500   | ![](swatches/0f7a76.svg) teal-500   |
+| `--silver-colors-status-info-solid-fg`        | ![](swatches/fff.svg) white         | ![](swatches/fff.svg) white         |
+| `--silver-colors-status-neutral-solid`        | ![](swatches/576573.svg) gray-600   | ![](swatches/576573.svg) gray-600   |
+| `--silver-colors-status-neutral-solid-fg`     | ![](swatches/fff.svg) white         | ![](swatches/fff.svg) white         |
+| `--silver-colors-status-disabled-solid`       | ![](swatches/708090.svg) gray-400   | ![](swatches/576573.svg) gray-600   |
+| `--silver-colors-status-disabled-solid-fg`    | ![](swatches/fff.svg) white         | ![](swatches/fff.svg) white         |
 
 ### Presence colors
 
@@ -446,7 +458,7 @@ Each color has four sub-tokens: default (background), `fg` (text), `hover`, and
 | Variable                                | Light                               | Dark                                |
 | --------------------------------------- | ----------------------------------- | ----------------------------------- |
 | `--silver-colors-surface-blue`          | ![](swatches/bad6fb.svg) blue-100   | ![](swatches/002d69.svg) blue-900   |
-| `--silver-colors-surface-blue-fg`       | ![](swatches/00449e.svg) blue-800   | ![](swatches/bad6fb.svg) blue-100   |
+| `--silver-colors-surface-blue-fg`       | ![](swatches/002d69.svg) blue-900   | ![](swatches/bad6fb.svg) blue-100   |
 | `--silver-colors-surface-blue-hover`    | ![](swatches/87b8f9.svg) blue-200   | ![](swatches/00449e.svg) blue-800   |
 | `--silver-colors-surface-blue-accent`   | ![](swatches/005cd6.svg) blue-700   | ![](swatches/4a98ff.svg) blue-500   |
 | `--silver-colors-surface-cyan`          | ![](swatches/c3e7f1.svg) cyan-100   | ![](swatches/0e3f4d.svg) cyan-900   |
@@ -458,7 +470,7 @@ Each color has four sub-tokens: default (background), `fg` (text), `hover`, and
 | `--silver-colors-surface-gray-hover`    | ![](swatches/d5d9de.svg) gray-100   | ![](swatches/45505b.svg) gray-700   |
 | `--silver-colors-surface-gray-accent`   | ![](swatches/576573.svg) gray-600   | ![](swatches/708090.svg) gray-400   |
 | `--silver-colors-surface-green`         | ![](swatches/c4eec8.svg) green-100  | ![](swatches/0c3410.svg) green-900  |
-| `--silver-colors-surface-green-fg`      | ![](swatches/124e18.svg) green-800  | ![](swatches/91e098.svg) green-200  |
+| `--silver-colors-surface-green-fg`      | ![](swatches/0c3410.svg) green-900  | ![](swatches/91e098.svg) green-200  |
 | `--silver-colors-surface-green-hover`   | ![](swatches/91e098.svg) green-200  | ![](swatches/124e18.svg) green-800  |
 | `--silver-colors-surface-green-accent`  | ![](swatches/1f8629.svg) green-600  | ![](swatches/33b33f.svg) green-400  |
 | `--silver-colors-surface-orange`        | ![](swatches/fbd7b8.svg) orange-100 | ![](swatches/4b2301.svg) orange-900 |
@@ -477,10 +489,10 @@ Each color has four sub-tokens: default (background), `fg` (text), `hover`, and
 | `--silver-colors-surface-red-fg`        | ![](swatches/6b2e38.svg) red-800    | ![](swatches/f1bcc5.svg) red-200    |
 | `--silver-colors-surface-red-hover`     | ![](swatches/f1bcc5.svg) red-200    | ![](swatches/6b2e38.svg) red-800    |
 | `--silver-colors-surface-red-accent`    | ![](swatches/e31a3b.svg) red-600    | ![](swatches/da4e65.svg) red-400    |
-| `--silver-colors-surface-teal`          | ![](swatches/c0f1ef.svg) teal-100   | ![](swatches/093433.svg) teal-900   |
-| `--silver-colors-surface-teal-fg`       | ![](swatches/0d4f4c.svg) teal-800   | ![](swatches/4ad7d1.svg) teal-300   |
-| `--silver-colors-surface-teal-hover`    | ![](swatches/8be5e1.svg) teal-200   | ![](swatches/0d4f4c.svg) teal-800   |
-| `--silver-colors-surface-teal-accent`   | ![](swatches/1ca49e.svg) teal-500   | ![](swatches/126b67.svg) teal-700   |
+| `--silver-colors-surface-teal`          | ![](swatches/bdf4f2.svg) teal-100   | ![](swatches/052726.svg) teal-900   |
+| `--silver-colors-surface-teal-fg`       | ![](swatches/073b39.svg) teal-800   | ![](swatches/3addd7.svg) teal-300   |
+| `--silver-colors-surface-teal-hover`    | ![](swatches/83e9e6.svg) teal-200   | ![](swatches/073b39.svg) teal-800   |
+| `--silver-colors-surface-teal-accent`   | ![](swatches/0f7a76.svg) teal-500   | ![](swatches/0a4f4d.svg) teal-700   |
 | `--silver-colors-surface-yellow`        | ![](swatches/fbe7b7.svg) yellow-100 | ![](swatches/4d3600.svg) yellow-900 |
 | `--silver-colors-surface-yellow-fg`     | ![](swatches/735200.svg) yellow-800 | ![](swatches/efad0d.svg) yellow-400 |
 | `--silver-colors-surface-yellow-hover`  | ![](swatches/f8d47b.svg) yellow-200 | ![](swatches/735200.svg) yellow-800 |
@@ -494,10 +506,10 @@ other semantic tokens so overriding the source token is usually sufficient.
 | Variable                         | Light                               | Dark                                |
 | -------------------------------- | ----------------------------------- | ----------------------------------- |
 | `--silver-colors-icon-primary`   | ![](swatches/22272d.svg) gray-900   | ![](swatches/f1f4f7.svg) gray-50    |
-| `--silver-colors-icon-secondary` | ![](swatches/576573.svg) gray-600   | ![](swatches/708090.svg) gray-400   |
+| `--silver-colors-icon-secondary` | ![](swatches/576573.svg) gray-600   | ![](swatches/b1bac3.svg) gray-200   |
 | `--silver-colors-icon-tertiary`  | ![](swatches/6a7b8c.svg) gray-500   | ![](swatches/6a7b8c.svg) gray-500   |
 | `--silver-colors-icon-disabled`  | ![](swatches/708090.svg) gray-400   | ![](swatches/576573.svg) gray-600   |
-| `--silver-colors-icon-accent`    | ![](swatches/1ca49e.svg) teal-500   | ![](swatches/1ca49e.svg) teal-500   |
+| `--silver-colors-icon-accent`    | ![](swatches/0f7a76.svg) teal-500   | ![](swatches/0f7a76.svg) teal-500   |
 | `--silver-colors-icon-success`   | ![](swatches/1f8629.svg) green-600  | ![](swatches/1f8629.svg) green-600  |
 | `--silver-colors-icon-error`     | ![](swatches/d92644.svg) red-500    | ![](swatches/d92644.svg) red-500    |
 | `--silver-colors-icon-warning`   | ![](swatches/f0aa00.svg) yellow-500 | ![](swatches/f0aa00.svg) yellow-500 |
@@ -507,7 +519,7 @@ other semantic tokens so overriding the source token is usually sufficient.
 | `--silver-colors-icon-green`     | ![](swatches/1f8629.svg) green-600  | ![](swatches/1f8629.svg) green-600  |
 | `--silver-colors-icon-gray`      | ![](swatches/576573.svg) gray-600   | ![](swatches/b1bac3.svg) gray-200   |
 | `--silver-colors-icon-cyan`      | ![](swatches/23a1c6.svg) cyan-600   | ![](swatches/40b9dd.svg) cyan-500   |
-| `--silver-colors-icon-teal`      | ![](swatches/1ca49e.svg) teal-500   | ![](swatches/1ca49e.svg) teal-500   |
+| `--silver-colors-icon-teal`      | ![](swatches/0f7a76.svg) teal-500   | ![](swatches/0f7a76.svg) teal-500   |
 | `--silver-colors-icon-yellow`    | ![](swatches/f4bd37.svg) yellow-300 | ![](swatches/f8d47b.svg) yellow-200 |
 | `--silver-colors-icon-orange`    | ![](swatches/eb6d02.svg) orange-500 | ![](swatches/eb6d02.svg) orange-500 |
 | `--silver-colors-icon-pink`      | ![](swatches/c92c90.svg) pink-600   | ![](swatches/d951a8.svg) pink-500   |
@@ -519,12 +531,12 @@ other semantic tokens so overriding the source token is usually sufficient.
 
 #### Fonts
 
-| Variable               | Default                                     |
-| ---------------------- | ------------------------------------------- |
-| `--silver-fonts-body`  | `system-ui, -apple-system, sans-serif`      |
-| `--silver-fonts-mono`  | `ui-monospace, monospace`                   |
-| `--silver-fonts-sans`  | `ui-sans-serif, system-ui, sans-serif, ...` |
-| `--silver-fonts-serif` | `ui-serif, Georgia, Cambria, ...`           |
+| Variable               | Value                                                                                                                                                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--silver-fonts-sans`  | `ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"` |
+| `--silver-fonts-serif` | `ui-serif, Georgia, Cambria, "Times New Roman", Times, serif`                                                                                                                                                     |
+| `--silver-fonts-body`  | `system-ui, -apple-system, sans-serif`                                                                                                                                                                            |
+| `--silver-fonts-mono`  | `ui-monospace, monospace`                                                                                                                                                                                         |
 
 #### Font sizes
 
@@ -590,11 +602,11 @@ selects, etc.). Override these to change the size system globally.
 
 #### Heights
 
-| Variable                      | Value           |
-| ----------------------------- | --------------- |
-| `--silver-sizes-component-sm` | `2rem` (32px)   |
-| `--silver-sizes-component-md` | `2.5rem` (40px) |
-| `--silver-sizes-component-lg` | `3rem` (48px)   |
+| Variable                      | Value            |
+| ----------------------------- | ---------------- |
+| `--silver-sizes-component-sm` | `1.75rem` (28px) |
+| `--silver-sizes-component-md` | `2.25rem` (36px) |
+| `--silver-sizes-component-lg` | `2.75rem` (44px) |
 
 #### Icon sizes
 
@@ -617,8 +629,16 @@ selects, etc.). Override these to change the size system globally.
 | Variable                           | Value             |
 | ---------------------------------- | ----------------- |
 | `--silver-font-sizes-component-sm` | `0.875rem` (14px) |
-| `--silver-font-sizes-component-md` | `1rem` (16px)     |
+| `--silver-font-sizes-component-md` | `0.875rem` (14px) |
 | `--silver-font-sizes-component-lg` | `1rem` (16px)     |
+
+#### Icon font sizes
+
+| Variable                      | Value            |
+| ----------------------------- | ---------------- |
+| `--silver-font-sizes-icon-sm` | `1rem` (16px)    |
+| `--silver-font-sizes-icon-md` | `1.25rem` (20px) |
+| `--silver-font-sizes-icon-lg` | `1.5rem` (24px)  |
 
 ---
 
@@ -633,6 +653,7 @@ selects, etc.). Override these to change the size system globally.
 | `--silver-radii-xl`   | `0.75rem`  |
 | `--silver-radii-2xl`  | `1rem`     |
 | `--silver-radii-3xl`  | `1.5rem`   |
+| `--silver-radii-4xl`  | `2rem`     |
 | `--silver-radii-full` | `9999px`   |
 
 #### Component radii
@@ -659,30 +680,40 @@ selects, etc.). Override these to change the size system globally.
 
 #### Elevation
 
-| Variable               | Value                                    |
-| ---------------------- | ---------------------------------------- |
-| `--silver-shadows-2xs` | `0 1px rgb(0 0 0 / 0.05)`                |
-| `--silver-shadows-xs`  | `0 1px 2px 0 rgb(0 0 0 / 0.05)`          |
-| `--silver-shadows-sm`  | `0 1px 3px 0 rgb(0 0 0 / 0.1), ...`      |
-| `--silver-shadows-md`  | `0 4px 6px -1px rgb(0 0 0 / 0.1), ...`   |
-| `--silver-shadows-lg`  | `0 10px 15px -3px rgb(0 0 0 / 0.1), ...` |
-| `--silver-shadows-xl`  | `0 20px 25px -5px rgb(0 0 0 / 0.1), ...` |
-| `--silver-shadows-2xl` | `0 25px 50px -12px rgb(0 0 0 / 0.25)`    |
+| Variable               | Value                                                                 |
+| ---------------------- | --------------------------------------------------------------------- |
+| `--silver-shadows-2xs` | `0 1px rgb(0 0 0 / 0.05)`                                             |
+| `--silver-shadows-xs`  | `0 1px 2px 0 rgb(0 0 0 / 0.05)`                                       |
+| `--silver-shadows-sm`  | `0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)`       |
+| `--silver-shadows-md`  | `0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)`    |
+| `--silver-shadows-lg`  | `0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)`  |
+| `--silver-shadows-xl`  | `0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)` |
+| `--silver-shadows-2xl` | `0 25px 50px -12px rgb(0 0 0 / 0.25)`                                 |
+
+#### Inset
+
+| Variable                     | Value                               |
+| ---------------------------- | ----------------------------------- |
+| `--silver-shadows-inset-2xs` | `inset 0 1px rgb(0 0 0 / 0.05)`     |
+| `--silver-shadows-inset-xs`  | `inset 0 1px 1px rgb(0 0 0 / 0.05)` |
+| `--silver-shadows-inset-sm`  | `inset 0 2px 4px rgb(0 0 0 / 0.05)` |
 
 #### Overlay elevation
 
-| Variable                   | Description                                   |
-| -------------------------- | --------------------------------------------- |
-| `--silver-shadows-overlay` | Floating surface shadow (10% light, 20% dark) |
+Floating surfaces such as popovers, menus, and tooltips.
+
+| Variable                   | Light                                                     | Dark                                                      |
+| -------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
+| `--silver-shadows-overlay` | `0 1px 2px rgb(0 0 0 / 0.1), 0 2px 12px rgb(0 0 0 / 0.1)` | `0 1px 2px rgb(0 0 0 / 0.2), 0 2px 12px rgb(0 0 0 / 0.2)` |
 
 #### Focus rings
 
-| Variable                         | Description                                  |
-| -------------------------------- | -------------------------------------------- |
-| `--silver-shadows-focus`         | Primary focus ring (uses `primary.subtle`)   |
-| `--silver-shadows-focus-error`   | Error-state focus ring (uses `red.100`)      |
-| `--silver-shadows-focus-warning` | Warning-state focus ring (uses `yellow.100`) |
-| `--silver-shadows-focus-success` | Success-state focus ring (uses `green.100`)  |
+| Variable                         | Value                                                                               |
+| -------------------------------- | ----------------------------------------------------------------------------------- |
+| `--silver-shadows-focus`         | `inset 0 0 0 var(--silver-border-widths-focus) var(--silver-colors-primary-subtle)` |
+| `--silver-shadows-focus-error`   | `inset 0 0 0 var(--silver-border-widths-focus) var(--silver-colors-surface-red)`    |
+| `--silver-shadows-focus-warning` | `inset 0 0 0 var(--silver-border-widths-focus) var(--silver-colors-surface-yellow)` |
+| `--silver-shadows-focus-success` | `inset 0 0 0 var(--silver-border-widths-focus) var(--silver-colors-surface-green)`  |
 
 ---
 

@@ -89,7 +89,7 @@ pnpm test && pnpm smoke:package
 | `pnpm format:check`    | Check formatting                         |
 | `pnpm typecheck`       | Type-check with TypeScript               |
 | `pnpm check:exports`   | Build and validate package exports       |
-| `pnpm theme`           | Regenerate theme artifacts               |
+| `pnpm theme`           | Regenerate THEME.md and `swatches/`      |
 | `pnpm clean`           | Remove build artifacts                   |
 | `pnpm release`         | Run the release workflow                 |
 
