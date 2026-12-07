@@ -304,6 +304,7 @@ mode details, scoped theming examples, and per-instance overrides.
 - **Dialog** — modal dialog with header and content
 - **Drawer** — slide-in panel from screen edge
 - **HoverCard** — rich content popup on hover
+- **InfoTip** — info-icon button that previews help on hover and pins it on press
 - **Lightbox** — full-screen media viewer
 - **Popover** — anchored popup with arbitrary content
 - **Tooltip** — informational popup on hover or focus

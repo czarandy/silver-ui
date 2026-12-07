@@ -126,7 +126,7 @@ describe('CheckboxInput', () => {
   });
 
   it('keeps a disabled label tooltip centered, hoverable, and spaced', () => {
-    const {container} = render(
+    render(
       <CheckboxInput
         isDisabled
         label="Accept"
@@ -142,16 +142,44 @@ describe('CheckboxInput', () => {
       css({display: 'inline-flex'}),
       css({alignItems: 'center'}),
     );
-    expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
-      'Why this is required',
-    );
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- the decorative icon is intentionally hidden from the accessibility tree
-    const tooltipIcon = container.querySelector('.lucide-info')?.parentElement;
-    expect(tooltipIcon).toHaveClass(classes.tooltipIcon ?? '');
-    expect(tooltipIcon).toHaveClass(
-      css({marginInlineStart: '1'}),
+    expect(screen.getByText('Why this is required')).toBeInTheDocument();
+    const button = screen.getByRole('button', {name: 'More information'});
+    // A disabled row turns off pointer events; the help must stay reachable.
+    expect(button).toHaveClass(
+      classes.infoTip ?? '',
       css({pointerEvents: 'auto'}),
     );
+    // eslint-disable-next-line testing-library/no-node-access -- the label and info button share the label group
+    expect(button.parentElement).toHaveClass(
+      classes.labelGroup ?? '',
+      css({alignItems: 'center'}),
+      css({gap: '1'}),
+    );
+  });
+
+  it('does not toggle the checkbox when the info button is pressed', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <CheckboxInput
+        label="Accept"
+        labelTooltip="Why this is required"
+        onChange={onChange}
+        value={false}
+      />,
+    );
+
+    const button = screen.getByRole('button', {name: 'More information'});
+    // eslint-disable-next-line testing-library/no-node-access -- checking the button is not inside the <label>
+    expect(screen.getByText('Accept').closest('label')).not.toContainElement(
+      button,
+    );
+
+    await user.click(button);
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('checkbox')).not.toHaveFocus();
+    expect(button).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('disables the input when isDisabled is true', () => {

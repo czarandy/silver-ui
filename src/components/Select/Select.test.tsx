@@ -1236,9 +1236,12 @@ describe('Select', () => {
       />,
     );
 
-    expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
-      'Pick one fruit from the list',
-    );
+    expect(
+      screen.getByRole('button', {name: 'More information'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Pick one fruit from the list'),
+    ).toBeInTheDocument();
   });
 
   it('renders labelEnd without changing the accessible name', () => {

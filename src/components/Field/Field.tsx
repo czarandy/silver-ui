@@ -1,14 +1,13 @@
 'use client';
 
-import {Info} from 'lucide-react';
 import type {CSSProperties, ReactNode, Ref} from 'react';
 import {fieldRecipe} from 'components/Field/Field.recipe';
 import type {InputStatusType} from 'components/Field/types';
 import {useFieldset} from 'components/Fieldset/FieldsetContext';
 import {Icon, type IconComponent} from 'components/Icon';
+import {InfoTip} from 'components/InfoTip';
 import {useInputGroup} from 'components/InputGroup/InputGroupContext';
 import {Text} from 'components/Text';
-import {Tooltip} from 'components/Tooltip';
 import {VisuallyHidden} from 'components/VisuallyHidden';
 import {NecessityIndicator} from 'internal/NecessityIndicator';
 import {StatusMessage} from 'internal/StatusMessage';
@@ -98,7 +97,9 @@ interface FieldBaseProps {
    */
   labelId?: string;
   /**
-   * Tooltip content shown next to the label.
+   * Help shown from an info button after the label (see `InfoTip`). The
+   * button sits outside the label element, so pressing it never focuses the
+   * control. It is not rendered while `isLabelHidden` is true.
    */
   labelTooltip?: ReactNode;
   /**
@@ -219,14 +220,17 @@ export function Field({
         isRequired={isRequired}
         size="xs"
       />
-      {isNonEmptyReactNode(labelTooltip) ? (
-        <Tooltip content={labelTooltip}>
-          <span className={classes.tooltipIcon}>
-            <Icon icon={Info} size="sm" />
-          </span>
-        </Tooltip>
-      ) : null}
     </LabelComponent>
+  );
+  // The info button is a sibling of the label, never inside it: a press on
+  // anything inside a <label> also activates the control it names.
+  const visibleLabelNode = isNonEmptyReactNode(labelTooltip) ? (
+    <div className={classes.labelGroup}>
+      {labelNode}
+      <InfoTip content={labelTooltip} />
+    </div>
+  ) : (
+    labelNode
   );
   const labelEndNode = isNonEmptyReactNode(labelEnd) ? (
     <div className={classes.labelEnd}>{labelEnd}</div>
@@ -265,10 +269,10 @@ export function Field({
       ) : (
         <>
           {labelEndNode == null ? (
-            labelNode
+            visibleLabelNode
           ) : (
             <div className={classes.labelRow}>
-              {labelNode}
+              {visibleLabelNode}
               {labelEndNode}
             </div>
           )}

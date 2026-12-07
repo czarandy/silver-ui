@@ -5,9 +5,9 @@ export const switchRecipe = sva({
     'field',
     'row',
     'labelWrapper',
+    'labelGroup',
     'label',
     'labelIcon',
-    'tooltipIcon',
     'status',
     'control',
     'input',
@@ -32,6 +32,14 @@ export const switchRecipe = sva({
       gap: '0.5',
       minW: 0,
     },
+    // Holds the label and the info button beside it, spaced like the label's
+    // own parts so the button reads as the label's last item.
+    labelGroup: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '1',
+      w: 'fit-content',
+    },
     label: {
       display: 'inline-flex',
       alignItems: 'center',
@@ -43,10 +51,6 @@ export const switchRecipe = sva({
     labelIcon: {
       display: 'inline-flex',
       alignItems: 'center',
-    },
-    tooltipIcon: {
-      display: 'inline-flex',
-      color: 'fg.muted',
     },
     status: {
       fontFamily: 'body',

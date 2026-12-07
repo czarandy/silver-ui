@@ -1,6 +1,5 @@
 'use client';
 
-import {Info} from 'lucide-react';
 import {
   useId,
   useEffect,
@@ -15,10 +14,10 @@ import type {FieldNecessity, InputStatus} from 'components/Field';
 import {getDescribedBy, getStatusMessageID} from 'components/Field/inputUtils';
 import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
+import {InfoTip} from 'components/InfoTip';
 import {Spinner} from 'components/Spinner';
 import {switchRecipe} from 'components/Switch/Switch.recipe';
 import {Text} from 'components/Text';
-import {Tooltip} from 'components/Tooltip';
 import {VisuallyHidden} from 'components/VisuallyHidden';
 import useMergeRefs from 'hooks/useMergeRefs';
 import {NecessityIndicator} from 'internal/NecessityIndicator';
@@ -90,7 +89,9 @@ export type SwitchProps = {
    */
   labelSpacing?: SwitchLabelSpacing;
   /**
-   * Tooltip content shown next to the label.
+   * Help shown from an info button after the label (see `InfoTip`). The
+   * button sits outside the label element, so pressing it never toggles the
+   * switch. It is not rendered while `isLabelHidden` is true.
    */
   labelTooltip?: ReactNode;
   /**
@@ -255,13 +256,6 @@ export function Switch({
         {label}
       </Text>
       <NecessityIndicator isOptional={isOptional} isRequired={isRequired} />
-      {isNonEmptyReactNode(labelTooltip) ? (
-        <Tooltip content={labelTooltip}>
-          <span className={classes.tooltipIcon}>
-            <Icon icon={Info} size="sm" />
-          </span>
-        </Tooltip>
-      ) : null}
     </>
   );
   const labelElement = isLabelHidden ? (
@@ -270,6 +264,15 @@ export function Switch({
         {labelContent}
       </label>
     </VisuallyHidden>
+  ) : isNonEmptyReactNode(labelTooltip) ? (
+    // The info button is a sibling of the label, never inside it: a press on
+    // anything inside a <label> also toggles the switch it names.
+    <span className={classes.labelGroup}>
+      <label className={classes.label} htmlFor={inputId}>
+        {labelContent}
+      </label>
+      <InfoTip content={labelTooltip} />
+    </span>
   ) : (
     <label className={classes.label} htmlFor={inputId}>
       {labelContent}

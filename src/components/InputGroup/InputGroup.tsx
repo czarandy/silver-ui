@@ -64,7 +64,7 @@ export type InputGroupProps = {
    */
   labelEnd?: ReactNode;
   /**
-   * Tooltip content shown next to the label.
+   * Help shown from an info button after the label (see `InfoTip`).
    */
   labelTooltip?: ReactNode;
   /**

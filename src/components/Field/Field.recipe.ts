@@ -4,9 +4,9 @@ export const fieldRecipe = sva({
   slots: [
     'root',
     'labelRow',
+    'labelGroup',
     'label',
     'labelIcon',
-    'tooltipIcon',
     'labelEnd',
     'inputWrapper',
   ],
@@ -22,6 +22,14 @@ export const fieldRecipe = sva({
       alignItems: 'baseline',
       gap: '2',
     },
+    // Holds the label and the info button beside it, spaced like the label's
+    // own parts so the button reads as the label's last item.
+    labelGroup: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: '1',
+      w: 'fit-content',
+    },
     label: {
       display: 'inline-flex',
       alignItems: 'baseline',
@@ -32,11 +40,6 @@ export const fieldRecipe = sva({
     },
     labelIcon: {
       alignSelf: 'center',
-    },
-    tooltipIcon: {
-      display: 'inline-flex',
-      alignSelf: 'center',
-      color: 'fg.muted',
     },
     // `marginInlineStart: auto` pushes the content to the inline end both
     // inside the label row and, when the label is hidden, as a direct child

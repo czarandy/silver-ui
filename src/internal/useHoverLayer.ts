@@ -19,6 +19,12 @@ export interface UseHoverLayerOptions {
   focusTrigger?: HoverLayerFocusTrigger;
   hideDelay?: number;
   isEnabled?: boolean;
+  /**
+   * Forwarded to the underlying layer: while open, the layer joins the shared
+   * Escape-dismiss stack, so Escape closes it before any layer beneath it (a
+   * dialog it sits in, say). Defaults to `false`.
+   */
+  isEscapeDismissEnabled?: boolean;
   isHiddenOnPress?: boolean;
   /**
    * Forwarded to the underlying layer: children are not mounted until the
@@ -27,6 +33,11 @@ export interface UseHoverLayerOptions {
    * Defaults to `true`.
    */
   isLazy?: boolean;
+  /**
+   * Forwarded to the underlying layer: called when Escape reaches this layer
+   * through the Escape-dismiss stack. Defaults to hiding the layer.
+   */
+  onEscape?: () => void;
   onFocusIn?: (event: FocusEvent) => boolean;
   onFocusOut?: (event: FocusEvent) => boolean;
   onHide?: () => void;
@@ -76,8 +87,10 @@ export function useHoverLayer({
   focusTrigger = 'auto',
   hideDelay = 0,
   isEnabled = true,
+  isEscapeDismissEnabled,
   isHiddenOnPress = false,
   isLazy,
+  onEscape,
   onFocusIn,
   onFocusOut,
   onHide,
@@ -85,7 +98,13 @@ export function useHoverLayer({
   onTriggerEscape,
   shouldHide,
 }: UseHoverLayerOptions = {}): UseHoverLayerReturn {
-  const layer = useLayer({isLazy, onShow, onHide});
+  const layer = useLayer({
+    isEscapeDismissEnabled,
+    isLazy,
+    onEscape,
+    onHide,
+    onShow,
+  });
   const showTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
