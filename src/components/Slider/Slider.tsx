@@ -21,6 +21,7 @@ import {
 import {useFieldset} from 'components/Fieldset';
 import {sliderRecipe} from 'components/Slider/Slider.recipe';
 import {Tooltip} from 'components/Tooltip';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {toPixelSize, type SizeValue} from 'internal/toPixelSize';
 import {cx} from 'utils/cx';
 
@@ -260,8 +261,9 @@ export function Slider({
     isRange && 'minStepsBetweenThumbs' in props
       ? (props.minStepsBetweenThumbs ?? 0)
       : 0;
-  const descriptionID =
-    description != null ? `${inputId}-description` : undefined;
+  const descriptionID = isNonEmptyReactNode(description)
+    ? `${inputId}-description`
+    : undefined;
   const statusMessageID =
     status?.message != null ? `${inputId}-status` : undefined;
   const ariaDescribedBy =

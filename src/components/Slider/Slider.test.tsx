@@ -221,6 +221,21 @@ describe('Slider', () => {
     );
   });
 
+  it('does not reference a missing description element when the description is empty', () => {
+    render(
+      <Slider description="" label="Volume" onChange={noop} value={[20, 80]} />,
+    );
+
+    for (const thumb of screen.getAllByRole('slider')) {
+      const ids = thumb.getAttribute('aria-describedby')?.split(' ') ?? [];
+      for (const id of ids) {
+        // Every ID the thumb references must resolve to a rendered element.
+        // eslint-disable-next-line testing-library/no-node-access
+        expect(document.getElementById(id)).not.toBeNull();
+      }
+    }
+  });
+
   it('supports formatted aria value text and visible value text', () => {
     render(
       <Slider
