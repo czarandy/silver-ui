@@ -42,6 +42,12 @@ export function App() {
 Palette references can use either `teal-500` or `teal.500` syntax. Custom CSS
 values like `#225bff`, `oklch(...)`, or `var(...)` are also supported.
 
+When a `<Theme>` overrides `fonts.body` (in `tokens` or in `themes`), it also
+sets that font as its root's `font-family`, so plain HTML inside the theme
+inherits the same font as library typography. A `className` or `style`
+`font-family` on the `<Theme>` itself still wins. A `<Theme>` that leaves the
+body font alone does not touch `font-family`.
+
 ## Dark mode
 
 Dark-mode tokens activate under `[data-theme="dark"]` or
