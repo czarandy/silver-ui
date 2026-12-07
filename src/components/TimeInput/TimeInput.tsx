@@ -39,6 +39,7 @@ import {
   preventReadOnlyInteraction,
 } from 'internal/readOnlyInteraction';
 import {Temporal} from 'internal/temporal';
+import {roundTimeBound} from 'internal/time';
 import {cx} from 'utils/cx';
 
 const styles = timeInputRecipe();
@@ -331,8 +332,14 @@ export function TimeInput({
           data-testid={dataTestId}
           disabled={isDisabled}
           id={inputId}
-          max={toInputString(max, hasSeconds)}
-          min={toInputString(min, hasSeconds)}
+          max={toInputString(
+            max == null ? max : roundTimeBound(max, 'max', hasSeconds),
+            hasSeconds,
+          )}
+          min={toInputString(
+            min == null ? min : roundTimeBound(min, 'min', hasSeconds),
+            hasSeconds,
+          )}
           name={htmlName}
           onBlur={onBlur}
           onChange={event => {

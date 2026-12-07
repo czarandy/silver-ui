@@ -159,6 +159,35 @@ describe('TimeInput', () => {
     expect(input).toHaveAttribute('max', '17:00');
   });
 
+  it('rounds min and max between whole minutes inward without seconds', () => {
+    const {rerender} = render(
+      <TimeInput
+        label="Time"
+        max={T('17:00:30')}
+        min={T('09:00:30')}
+        onChange={vi.fn()}
+        value={null}
+      />,
+    );
+
+    const input = screen.getByLabelText('Time');
+    expect(input).toHaveAttribute('min', '09:01');
+    expect(input).toHaveAttribute('max', '17:00');
+
+    rerender(
+      <TimeInput
+        hasSeconds
+        label="Time"
+        max={T('17:00:30')}
+        min={T('09:00:30')}
+        onChange={vi.fn()}
+        value={null}
+      />,
+    );
+    expect(input).toHaveAttribute('min', '09:00:30');
+    expect(input).toHaveAttribute('max', '17:00:30');
+  });
+
   it('disables the input when isDisabled is true', () => {
     const onChange = vi.fn();
 

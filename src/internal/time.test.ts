@@ -1,0 +1,34 @@
+import {describe, expect, it} from 'vitest';
+import {Temporal} from 'internal/temporal';
+import {roundTimeBound} from 'internal/time';
+
+const T = (value: string): Temporal.PlainTime => Temporal.PlainTime.from(value);
+
+describe('roundTimeBound', () => {
+  it('rounds min up and max down to whole minutes without seconds', () => {
+    expect(roundTimeBound(T('09:00:30'), 'min', false).toString()).toBe(
+      '09:01:00',
+    );
+    expect(roundTimeBound(T('09:00:30'), 'max', false).toString()).toBe(
+      '09:00:00',
+    );
+    expect(roundTimeBound(T('09:00'), 'min', false).toString()).toBe(
+      '09:00:00',
+    );
+  });
+
+  it('leaves bounds unchanged with seconds', () => {
+    expect(roundTimeBound(T('09:00:30'), 'min', true).toString()).toBe(
+      '09:00:30',
+    );
+    expect(roundTimeBound(T('09:00:30'), 'max', true).toString()).toBe(
+      '09:00:30',
+    );
+  });
+
+  it('does not round a min past midnight', () => {
+    expect(roundTimeBound(T('23:59:30'), 'min', false).toString()).toBe(
+      '23:59:30',
+    );
+  });
+});
