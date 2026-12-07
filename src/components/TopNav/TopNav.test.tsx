@@ -13,6 +13,7 @@ import {
 } from 'components/TopNav/TopNavContext';
 import {TopNavHeading} from 'components/TopNav/TopNavHeading';
 import {TopNavItem} from 'components/TopNav/TopNavItem';
+import {expectSameMarkup} from 'internal/testHelpers';
 
 describe('TopNav', () => {
   it('renders heading, start content, and end content', () => {
@@ -610,5 +611,39 @@ describe('TopNavItem onClick', () => {
     link.click();
     expect(onClick).not.toHaveBeenCalled();
     expect(closeMobileNav).not.toHaveBeenCalled();
+  });
+});
+
+describe('TopNav empty values', () => {
+  it('renders empty heading slots as if they were omitted', () => {
+    expectSameMarkup(
+      <TopNavHeading heading="" subheading="" superheading="" />,
+      <TopNavHeading />,
+    );
+  });
+
+  it.each([
+    ['an empty string', ''],
+    ['false', false],
+  ])('keeps the item label when children is %s', (_, children) => {
+    render(
+      <TopNav label="Main navigation">
+        <TopNavItem href="/home" label="Home">
+          {children}
+        </TopNavItem>
+      </TopNav>,
+    );
+
+    expect(screen.getByRole('link', {name: 'Home'})).toBeInTheDocument();
+  });
+
+  it('renders children when startContent is empty', () => {
+    render(
+      <TopNav label="Main navigation" startContent="">
+        <TopNavItem href="/home" label="Home" />
+      </TopNav>,
+    );
+
+    expect(screen.getByRole('link', {name: 'Home'})).toBeInTheDocument();
   });
 });

@@ -275,11 +275,11 @@ export function TreeViewItem({
       <span className={styles.label} id={labelId}>
         {label}
       </span>
-      {description == null ? null : (
+      {isNonEmptyReactNode(description) ? (
         <span className={styles.description} id={descriptionId}>
           {description}
         </span>
-      )}
+      ) : null}
     </>
   );
 
@@ -313,7 +313,9 @@ export function TreeViewItem({
       )}
       {href != null || onClick != null ? (
         <ActionElement
-          aria-describedby={description == null ? undefined : descriptionId}
+          aria-describedby={
+            isNonEmptyReactNode(description) ? descriptionId : undefined
+          }
           aria-disabled={href != null && isDisabled ? true : undefined}
           aria-labelledby={labelId}
           className={styles.invisibleAction}
@@ -341,7 +343,9 @@ export function TreeViewItem({
 
   return (
     <li
-      aria-describedby={description == null ? undefined : descriptionId}
+      aria-describedby={
+        isNonEmptyReactNode(description) ? descriptionId : undefined
+      }
       aria-disabled={isDisabled || undefined}
       aria-expanded={hasChildren ? isExpanded : undefined}
       aria-labelledby={labelId}

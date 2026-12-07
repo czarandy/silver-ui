@@ -9,6 +9,7 @@ import type {TextColor, TextSize, TextWeight} from 'components/Text';
 import {Tooltip} from 'components/Tooltip';
 import {VisuallyHidden} from 'components/VisuallyHidden';
 import {ActionElement} from 'internal/ActionElement';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {getAriaLabel, useRel} from 'internal/linkAccessibility';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
@@ -268,7 +269,7 @@ export function Link({
     </ActionElement>
   );
 
-  if (tooltip != null) {
+  if (isNonEmptyReactNode(tooltip)) {
     return <Tooltip content={tooltip}>{element}</Tooltip>;
   }
 

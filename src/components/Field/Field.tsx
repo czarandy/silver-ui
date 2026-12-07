@@ -194,7 +194,7 @@ export function Field({
     (isNonEmptyReactNode(description) ? `${inputId}-description` : undefined);
   const resolvedStatusID =
     status?.messageID ??
-    (status?.message != null ? `${inputId}-status` : undefined);
+    (isNonEmptyReactNode(status?.message) ? `${inputId}-status` : undefined);
   const classes = fieldRecipe({
     isDisabled,
     isReadOnly,

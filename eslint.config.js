@@ -471,7 +471,7 @@ export default tseslint.config(
       // as an assertion for the no-empty-test heuristic.
       'vitest/expect-expect': [
         'error',
-        {assertFunctionNames: ['expect', 'assertNonNull']},
+        {assertFunctionNames: ['expect', 'assertNonNull', 'expectSameMarkup']},
       ],
     },
   },

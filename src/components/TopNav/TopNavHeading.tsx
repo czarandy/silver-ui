@@ -62,17 +62,17 @@ export function TopNavHeading({
         <span className={classes.logo}>{logo}</span>
       ) : null}
       <span className={classes.text}>
-        {superheading != null ? (
+        {isNonEmptyReactNode(superheading) ? (
           <Text color="secondary" type="supporting">
             {superheading}
           </Text>
         ) : null}
-        {heading != null ? (
+        {isNonEmptyReactNode(heading) ? (
           <Text type="large" weight="semibold">
             {heading}
           </Text>
         ) : null}
-        {subheading != null ? (
+        {isNonEmptyReactNode(subheading) ? (
           <Text color="secondary" type="supporting">
             {subheading}
           </Text>

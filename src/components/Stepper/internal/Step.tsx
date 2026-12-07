@@ -120,7 +120,7 @@ export function Step({
       <Text as="span" className={classes.label} color="inherit" type="label">
         {label}
       </Text>
-      {description != null ? (
+      {isNonEmptyReactNode(description) ? (
         <Text
           as="span"
           className={classes.description}

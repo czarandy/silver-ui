@@ -701,7 +701,7 @@ export function CalendarMonthEventPill({
         dataTestId={`schedule-event-${event.id}`}
         pluginProps={pluginProps}
         triggerProps={triggerProps}>
-        {startTimeLabel != null ? (
+        {isNonEmptyReactNode(startTimeLabel) ? (
           <span className={classes.time}>{startTimeLabel}</span>
         ) : null}
         <span className={classes.title}>{event.title}</span>

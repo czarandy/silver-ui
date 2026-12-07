@@ -7,7 +7,7 @@ import {Switch} from 'components/Switch/Switch';
 import {switchRecipe} from 'components/Switch/Switch.recipe';
 import {necessityIndicatorRecipe} from 'internal/NecessityIndicator.recipe';
 import {SizeContext} from 'internal/SizeContext';
-import {assertNonNull} from 'internal/testHelpers';
+import {assertNonNull, expectSameMarkup} from 'internal/testHelpers';
 import {css} from 'styled-system/css';
 
 function LabelIcon(props: LucideProps): React.JSX.Element {
@@ -638,5 +638,24 @@ describe('Switch', () => {
     );
 
     expect(ref).toHaveBeenCalledWith(expect.any(HTMLInputElement));
+  });
+});
+
+describe('Switch empty values', () => {
+  it('renders an empty status message as if it were omitted', () => {
+    expectSameMarkup(
+      <Switch
+        isSelected={false}
+        label="Setting"
+        onChange={() => {}}
+        status={{message: '', type: 'error'}}
+      />,
+      <Switch
+        isSelected={false}
+        label="Setting"
+        onChange={() => {}}
+        status={{type: 'error'}}
+      />,
+    );
   });
 });

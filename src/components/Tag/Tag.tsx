@@ -15,6 +15,7 @@ import {Tooltip} from 'components/Tooltip';
 import {VisuallyHidden} from 'components/VisuallyHidden';
 import {ActionElement} from 'internal/ActionElement';
 import type {ColorName} from 'internal/colorNames';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {cx} from 'utils/cx';
 
 export type TagColor = ColorName;
@@ -277,7 +278,7 @@ export function Tag({
     );
   }
 
-  if (tooltip != null) {
+  if (isNonEmptyReactNode(tooltip)) {
     return <Tooltip content={tooltip}>{element}</Tooltip>;
   }
 

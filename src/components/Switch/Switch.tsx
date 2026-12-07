@@ -297,7 +297,7 @@ export function Switch({
         {labelPosition === 'start' ? labelNode : control}
         {labelPosition === 'start' ? control : labelNode}
       </div>
-      {status?.message != null ? (
+      {status != null && isNonEmptyReactNode(status.message) ? (
         <div
           aria-live={status.type === 'error' ? 'assertive' : 'polite'}
           className={classes.status}

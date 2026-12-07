@@ -9,6 +9,7 @@ import {toggleButtonRecipe} from 'components/ToggleButton/ToggleButton.recipe';
 import {useToggleButtonGroup} from 'components/ToggleButton/ToggleButtonGroup';
 import {Tooltip} from 'components/Tooltip';
 import {useResolvedSize} from 'internal/SizeContext';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
 
@@ -186,7 +187,7 @@ export function ToggleButton({
     </button>
   );
 
-  if (tooltip != null) {
+  if (isNonEmptyReactNode(tooltip)) {
     return <Tooltip content={tooltip}>{button}</Tooltip>;
   }
 

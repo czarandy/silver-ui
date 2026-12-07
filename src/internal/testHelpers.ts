@@ -1,5 +1,7 @@
 'use client';
 
+import type {ReactElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
 import {expect, vi, type Mock} from 'vitest';
 import {gapVariants} from 'internal/spacingTokens';
 import {css} from 'styled-system/css';
@@ -14,6 +16,18 @@ export function assertNonNull<T>(value: T, message?: string): NonNullable<T> {
   expect(value, message).not.toBeNull();
   expect(value, message).not.toBeUndefined();
   return value as NonNullable<T>;
+}
+
+/**
+ * Asserts two elements server-render to identical markup. Use it to check that
+ * an empty value such as `''` renders exactly as if the prop were omitted, with
+ * no empty wrapper element and no ID reference to one.
+ */
+export function expectSameMarkup(
+  actual: ReactElement,
+  expected: ReactElement,
+): void {
+  expect(renderToStaticMarkup(actual)).toBe(renderToStaticMarkup(expected));
 }
 
 export interface PopoverFocusShim {

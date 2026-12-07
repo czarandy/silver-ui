@@ -8,6 +8,7 @@ import {Skeleton} from 'components/Skeleton';
 import {Spinner} from 'components/Spinner';
 import {thumbnailRecipe} from 'components/Thumbnail/Thumbnail.recipe';
 import {Tooltip} from 'components/Tooltip';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import useImageLoadState from 'internal/useImageLoadState';
 import {cx} from 'utils/cx';
 
@@ -168,7 +169,7 @@ export function Thumbnail({
       ref={ref}
       role="group"
       style={style}>
-      {label != null ? (
+      {isNonEmptyReactNode(label) ? (
         <Tooltip content={label}>{imageArea}</Tooltip>
       ) : (
         imageArea

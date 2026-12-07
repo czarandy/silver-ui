@@ -6,6 +6,7 @@ import {
   type TooltipFocusTrigger,
 } from 'components/Tooltip/useTooltip';
 import {HoverLayerTrigger} from 'internal/HoverLayerTrigger';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import type {LayerAlignment, LayerPlacement} from 'internal/useLayer';
 
 export type {TooltipFocusTrigger} from 'components/Tooltip/useTooltip';
@@ -112,7 +113,8 @@ export function Tooltip({
     delay,
     hideDelay,
     focusTrigger,
-    isEnabled,
+    // Empty content would open an empty bubble.
+    isEnabled: isEnabled && isNonEmptyReactNode(content),
     isHiddenOnPress,
   });
 

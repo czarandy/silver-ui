@@ -8,6 +8,7 @@ import {
   type SliderRangeProps,
   type SliderSingleProps,
 } from 'components/Slider/Slider';
+import {expectSameMarkup} from 'internal/testHelpers';
 
 const popoverOpenState = new WeakMap<HTMLElement, boolean>();
 
@@ -791,5 +792,45 @@ describe('Slider', () => {
       await user.keyboard('{ArrowLeft}');
       expect(getFilledMarkValues()).toEqual([0, 25, 50, 75]);
     });
+  });
+});
+
+describe('Slider empty values', () => {
+  it('renders an empty mark label as if it were omitted', () => {
+    expectSameMarkup(
+      <Slider
+        label="Volume"
+        marks={[{label: '', value: 100}]}
+        onChange={() => {}}
+        value={50}
+        valueDisplay="none"
+      />,
+      <Slider
+        label="Volume"
+        marks={[{value: 100}]}
+        onChange={() => {}}
+        value={50}
+        valueDisplay="none"
+      />,
+    );
+  });
+
+  it('renders an empty status message as if it were omitted', () => {
+    expectSameMarkup(
+      <Slider
+        label="Volume"
+        onChange={() => {}}
+        status={{message: '', type: 'error'}}
+        value={50}
+        valueDisplay="none"
+      />,
+      <Slider
+        label="Volume"
+        onChange={() => {}}
+        status={{type: 'error'}}
+        value={50}
+        valueDisplay="none"
+      />,
+    );
   });
 });

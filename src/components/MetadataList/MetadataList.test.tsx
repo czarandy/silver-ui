@@ -3,7 +3,7 @@ import {CircleCheck} from 'lucide-react';
 import {describe, expect, it, vi} from 'vitest';
 import {MetadataList} from 'components/MetadataList/MetadataList';
 import {MetadataListItem} from 'components/MetadataList/MetadataListItem';
-import {assertNonNull} from 'internal/testHelpers';
+import {assertNonNull, expectSameMarkup} from 'internal/testHelpers';
 
 describe('MetadataList', () => {
   it('renders semantic metadata items', () => {
@@ -173,5 +173,18 @@ describe('MetadataList', () => {
         </MetadataListItem>,
       ),
     ).toThrow('MetadataListItem must be rendered inside a MetadataList.');
+  });
+});
+
+describe('MetadataList empty values', () => {
+  it('renders an empty title as if it were omitted', () => {
+    expectSameMarkup(
+      <MetadataList title="">
+        <MetadataListItem label="Status">Active</MetadataListItem>
+      </MetadataList>,
+      <MetadataList>
+        <MetadataListItem label="Status">Active</MetadataListItem>
+      </MetadataList>,
+    );
   });
 });

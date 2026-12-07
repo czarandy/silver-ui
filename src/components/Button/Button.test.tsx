@@ -740,3 +740,13 @@ describe('Button', () => {
     expect(onFocus).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('Button empty values', () => {
+  it('keeps native disabled when the tooltip is empty', () => {
+    render(<Button isDisabled label="Test" tooltip="" />);
+
+    const button = screen.getByRole('button', {name: 'Test'});
+    expect(button).toBeDisabled();
+    expect(button).not.toHaveAttribute('aria-disabled');
+  });
+});

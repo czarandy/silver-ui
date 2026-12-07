@@ -156,7 +156,7 @@ export function LayoutHeader({
             tabIndex={dialogContext != null ? -1 : undefined}>
             {title}
           </Heading>
-          {subtitle != null ? (
+          {isNonEmptyReactNode(subtitle) ? (
             <Text as="p" color="secondary" type="supporting">
               {subtitle}
             </Text>

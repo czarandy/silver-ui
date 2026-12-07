@@ -97,7 +97,7 @@ export function EmptyState({
         <Heading id={headingId} level={headingLevel}>
           {title}
         </Heading>
-        {description != null ? (
+        {isNonEmptyReactNode(description) ? (
           <Text as="div" color="secondary" role="paragraph" size="sm">
             {description}
           </Text>

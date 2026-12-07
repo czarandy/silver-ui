@@ -634,10 +634,41 @@ tester.run('prefer-is-non-empty-react-node', preferIsNonEmptyReactNodeRule, {
       languageOptions: typeAwareLanguageOptions,
     },
     {
-      name: 'ignores non-ReactNode null checks',
+      name: 'ignores string null checks that do not guard rendering the string',
       code: `
-        export function Example({label}: {label?: string}) {
-          return label != null ? <div>{label}</div> : null;
+        export function Example({href, label}: {href?: string; label?: string}) {
+          const id = label != null ? 'example-label' : undefined;
+          return href != null ? <a aria-describedby={id} href="/">Go</a> : null;
+        }
+      `,
+      filename: 'src/components/Example/Example.tsx',
+      languageOptions: typeAwareLanguageOptions,
+    },
+    {
+      name: 'ignores strings passed to non-slot attributes',
+      code: `
+        export function Example({href}: {href?: string}) {
+          return href != null ? <a href={href}>Go</a> : null;
+        }
+      `,
+      filename: 'src/components/Example/Example.tsx',
+      languageOptions: typeAwareLanguageOptions,
+    },
+    {
+      name: 'ignores string literal unions, which cannot be empty',
+      code: `
+        export function Example({text}: {text: 'Optional' | 'Required' | null}) {
+          return text != null ? <span>{text}</span> : null;
+        }
+      `,
+      filename: 'src/components/Example/Example.tsx',
+      languageOptions: typeAwareLanguageOptions,
+    },
+    {
+      name: 'ignores non-string, non-ReactNode null checks',
+      code: `
+        export function Example({count}: {count?: number}) {
+          return count != null ? <span>{count}</span> : null;
         }
       `,
       filename: 'src/components/Example/Example.tsx',
@@ -714,6 +745,96 @@ export function Example({slot}: {slot?: React.ReactNode}) {
       filename: 'src/components/Example/Example.tsx',
       languageOptions: typeAwareLanguageOptions,
       errors: [{messageId: 'preferIsNonEmptyReactNode', data: {name: 'slot'}}],
+    },
+    {
+      name: 'replaces null checks on a string slot rendered as JSX content',
+      code: `
+        import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+
+        export function Example({label}: {label?: string}) {
+          return label != null ? <div>{label}</div> : null;
+        }
+      `,
+      output: `
+        import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+
+        export function Example({label}: {label?: string}) {
+          return isNonEmptyReactNode(label) ? <div>{label}</div> : null;
+        }
+      `,
+      filename: 'src/components/Example/Example.tsx',
+      languageOptions: typeAwareLanguageOptions,
+      errors: [{messageId: 'preferIsNonEmptyReactNode', data: {name: 'label'}}],
+    },
+    {
+      name: 'replaces negative null checks on a string slot in the alternate branch',
+      code: `
+        import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+
+        export function Example({item}: {item: {title?: string}}) {
+          return item.title == null ? null : <h2>{item.title}</h2>;
+        }
+      `,
+      output: `
+        import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+
+        export function Example({item}: {item: {title?: string}}) {
+          return !isNonEmptyReactNode(item.title) ? null : <h2>{item.title}</h2>;
+        }
+      `,
+      filename: 'src/components/Example/Example.tsx',
+      languageOptions: typeAwareLanguageOptions,
+      errors: [
+        {messageId: 'preferIsNonEmptyReactNode', data: {name: 'item.title'}},
+      ],
+    },
+    {
+      name: 'replaces string null checks guarding a JSX attribute in an if statement',
+      code: `
+        import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+
+        export function Example({tooltip}: {tooltip?: string}) {
+          if (tooltip != null) {
+            return <Tip content={tooltip}>Go</Tip>;
+          }
+          return null;
+        }
+      `,
+      output: `
+        import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+
+        export function Example({tooltip}: {tooltip?: string}) {
+          if (isNonEmptyReactNode(tooltip)) {
+            return <Tip content={tooltip}>Go</Tip>;
+          }
+          return null;
+        }
+      `,
+      filename: 'src/components/Example/Example.tsx',
+      languageOptions: typeAwareLanguageOptions,
+      errors: [
+        {messageId: 'preferIsNonEmptyReactNode', data: {name: 'tooltip'}},
+      ],
+    },
+    {
+      name: 'replaces string null checks inside an && chain',
+      code: `
+        import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+
+        export function Example({isOpen, units}: {isOpen: boolean; units?: string | null}) {
+          return isOpen && units != null && <span>{units}</span>;
+        }
+      `,
+      output: `
+        import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+
+        export function Example({isOpen, units}: {isOpen: boolean; units?: string | null}) {
+          return isOpen && isNonEmptyReactNode(units) && <span>{units}</span>;
+        }
+      `,
+      filename: 'src/components/Example/Example.tsx',
+      languageOptions: typeAwareLanguageOptions,
+      errors: [{messageId: 'preferIsNonEmptyReactNode', data: {name: 'units'}}],
     },
   ],
 });

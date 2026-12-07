@@ -264,8 +264,9 @@ export function Slider({
   const descriptionID = isNonEmptyReactNode(description)
     ? `${inputId}-description`
     : undefined;
-  const statusMessageID =
-    status?.message != null ? `${inputId}-status` : undefined;
+  const statusMessageID = isNonEmptyReactNode(status?.message)
+    ? `${inputId}-status`
+    : undefined;
   const ariaDescribedBy =
     [descriptionID, statusMessageID].filter(Boolean).join(' ') || undefined;
 
@@ -616,7 +617,7 @@ export function Slider({
                       data-testid="slider-mark"
                       style={markStyle}
                     />
-                    {mark.label == null ? null : (
+                    {isNonEmptyReactNode(mark.label) ? (
                       <span
                         className={classes.markLabel}
                         data-mark-value={mark.value}
@@ -624,7 +625,7 @@ export function Slider({
                         style={markStyle}>
                         {mark.label}
                       </span>
-                    )}
+                    ) : null}
                   </div>
                 );
               })}

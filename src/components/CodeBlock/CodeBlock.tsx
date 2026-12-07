@@ -5,6 +5,7 @@ import {Card} from 'components/Card';
 import {codeBlockRecipe} from 'components/CodeBlock/CodeBlock.recipe';
 import {CopyButton} from 'components/CopyButton';
 import {Divider} from 'components/Divider';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import type {SpacingToken} from 'internal/spacingTokens';
 import {toPixelSize, type SizeValue} from 'internal/toPixelSize';
 import {token} from 'styled-system/tokens';
@@ -159,7 +160,7 @@ export function CodeBlock({
     [highlightLineKey],
   );
   const isInline = container === 'inline';
-  const showHeader = !isInline && title != null;
+  const showHeader = !isInline && isNonEmptyReactNode(title);
   const groupLabel = getGroupLabel({label, title});
 
   const classes = codeBlockRecipe({

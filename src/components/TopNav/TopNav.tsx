@@ -78,7 +78,9 @@ export function TopNav({
   const renderMode = useTopNavRenderMode();
   const mobileContent = useTopNavMobileContent();
   const {hasAutoToggle} = useAppShellMobile();
-  const resolvedStartContent = startContent ?? children;
+  const resolvedStartContent = isNonEmptyReactNode(startContent)
+    ? startContent
+    : children;
 
   if (process.env.NODE_ENV !== 'production') {
     if (isNonEmptyReactNode(startContent) && isNonEmptyReactNode(children)) {

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import {describe, expect, it, vi} from 'vitest';
 import {TreeView} from 'components/TreeView/TreeView';
 import type {TreeViewItemData} from 'components/TreeView/types';
+import {expectSameMarkup} from 'internal/testHelpers';
 
 const simpleItems: TreeViewItemData[] = [
   {id: 'a', label: 'Item A'},
@@ -1042,5 +1043,14 @@ describe('TreeView', () => {
     await user.keyboard('{ArrowLeft}');
     expect(screen.queryByText('Child')).not.toBeInTheDocument();
     expect(onClick).not.toHaveBeenCalled();
+  });
+});
+
+describe('TreeView empty values', () => {
+  it('renders an empty item description as if it were omitted', () => {
+    expectSameMarkup(
+      <TreeView items={[{description: '', id: 'item', label: 'Label'}]} />,
+      <TreeView items={[{id: 'item', label: 'Label'}]} />,
+    );
   });
 });
