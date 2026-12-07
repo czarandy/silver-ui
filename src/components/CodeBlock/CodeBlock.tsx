@@ -117,11 +117,12 @@ function getGroupLabel({
   label?: string;
   title?: string;
 }): string {
-  if (label != null) {
-    return label;
+  const resolvedLabel = isNonEmptyReactNode(label) ? label : undefined;
+  if (resolvedLabel != null) {
+    return resolvedLabel;
   }
 
-  if (title != null && title.length > 0) {
+  if (isNonEmptyReactNode(title)) {
     return `${title} code block`;
   }
 

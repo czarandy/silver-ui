@@ -91,8 +91,11 @@ function collectExpandedKeys(items: TreeViewItemData[]): string[] {
 }
 
 function getTextLabel(item: TreeViewItemData): string {
-  if (item.ariaLabel != null) {
-    return item.ariaLabel;
+  const ariaLabel = isNonEmptyReactNode(item.ariaLabel)
+    ? item.ariaLabel
+    : undefined;
+  if (ariaLabel != null) {
+    return ariaLabel;
   }
   if (typeof item.label === 'string' || typeof item.label === 'number') {
     return String(item.label);

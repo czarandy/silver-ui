@@ -180,11 +180,11 @@ export function TreeViewItem({
     isFocused,
     isExpanded,
   });
-  const textLabel =
-    ariaLabel ??
-    (typeof label === 'string' || typeof label === 'number'
+  const textLabel = isNonEmptyReactNode(ariaLabel)
+    ? ariaLabel
+    : typeof label === 'string' || typeof label === 'number'
       ? String(label)
-      : id);
+      : id;
 
   const handleToggle = useCallback(
     (event: React.MouseEvent) => {

@@ -321,3 +321,19 @@ describe('HoverCard', () => {
     );
   });
 });
+
+describe('HoverCard empty label', () => {
+  it('stays an unlabelled group when the label is empty', () => {
+    render(
+      <HoverCard content="Details" label="">
+        Hover target
+      </HoverCard>,
+    );
+
+    const hoverCard = screen.getByRole('group', {hidden: true});
+    expect(hoverCard).not.toHaveAttribute('aria-label');
+    expect(
+      screen.queryByRole('dialog', {hidden: true}),
+    ).not.toBeInTheDocument();
+  });
+});

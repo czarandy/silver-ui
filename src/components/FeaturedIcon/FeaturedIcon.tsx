@@ -1,6 +1,7 @@
 import type {CSSProperties, HTMLAttributes, Ref} from 'react';
 import {featuredIconRecipe} from 'components/FeaturedIcon/FeaturedIcon.recipe';
 import {Icon, type IconComponent} from 'components/Icon';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {cx} from 'utils/cx';
 
 export type FeaturedIconColor =
@@ -78,13 +79,14 @@ export function FeaturedIcon({
   style,
   ...htmlProps
 }: FeaturedIconProps): React.JSX.Element {
-  const isDecorative = ariaLabel == null;
+  // An empty aria-label names nothing, so the icon stays decorative.
+  const isDecorative = !isNonEmptyReactNode(ariaLabel);
 
   return (
     <span
       {...htmlProps}
       aria-hidden={isDecorative ? true : undefined}
-      aria-label={ariaLabel}
+      aria-label={isDecorative ? undefined : ariaLabel}
       className={cx(featuredIconRecipe({color, size}), className)}
       data-testid={dataTestId}
       ref={ref}

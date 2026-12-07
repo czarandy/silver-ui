@@ -1,16 +1,17 @@
 'use client';
 
 import {useMemo} from 'react';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 
 export function getAriaLabel(
   label: string | undefined,
   opensInNewTab: boolean,
 ): string | undefined {
-  if (!opensInNewTab) {
-    return label;
+  if (!isNonEmptyReactNode(label)) {
+    return undefined;
   }
 
-  return label != null ? `${label} (opens in new tab)` : undefined;
+  return opensInNewTab ? `${label} (opens in new tab)` : label;
 }
 
 export function useRel({

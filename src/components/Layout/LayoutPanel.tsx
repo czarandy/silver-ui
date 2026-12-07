@@ -6,6 +6,7 @@ import {
   layoutRegionRecipe,
 } from 'components/Layout/Layout.recipe';
 import {useLayoutArea, useLayoutRegions} from 'components/Layout/LayoutContext';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import type {SpacingToken} from 'internal/spacingTokens';
 import {toPixelSize, type SizeValue} from 'internal/toPixelSize';
 import {cx} from 'utils/cx';
@@ -60,10 +61,13 @@ export function LayoutPanel({
   const divider =
     hasDivider && (area === 'start' || area === 'end') ? area : 'none';
 
+  // An empty label names nothing, so it doesn't make a region.
+  const ariaLabel = isNonEmptyReactNode(label) ? label : undefined;
+
   return (
     <div
       {...rest}
-      aria-label={label}
+      aria-label={ariaLabel}
       className={cx(
         layoutPanelRecipe({isScrollable, divider}),
         layoutRegionRecipe({padding}),
@@ -71,7 +75,7 @@ export function LayoutPanel({
       )}
       data-testid={dataTestId}
       ref={ref}
-      role={role ?? (label != null ? 'region' : undefined)}
+      role={role ?? (ariaLabel != null ? 'region' : undefined)}
       style={{width: toPixelSize(width), ...style}}>
       {children}
     </div>

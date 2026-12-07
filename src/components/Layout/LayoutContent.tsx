@@ -6,6 +6,7 @@ import {
   layoutRegionRecipe,
 } from 'components/Layout/Layout.recipe';
 import {useLayoutRegions} from 'components/Layout/LayoutContext';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import type {SpacingToken} from 'internal/spacingTokens';
 import {cx} from 'utils/cx';
 
@@ -60,10 +61,13 @@ export function LayoutContent({
   const collapseAgainst =
     regions != null && !regions.hasDividers ? regions : null;
 
+  // An empty label names nothing, so it doesn't make a region.
+  const ariaLabel = isNonEmptyReactNode(label) ? label : undefined;
+
   return (
     <Element
       {...rest}
-      aria-label={label}
+      aria-label={ariaLabel}
       className={cx(
         layoutContentRecipe({
           hasCollapsedBlockEnd: collapseAgainst?.hasFooter ?? false,
@@ -75,7 +79,7 @@ export function LayoutContent({
       )}
       data-testid={dataTestId}
       ref={ref}
-      role={role ?? (label != null ? 'region' : undefined)}
+      role={role ?? (ariaLabel != null ? 'region' : undefined)}
       style={style}>
       {children}
     </Element>

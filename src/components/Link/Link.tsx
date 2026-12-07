@@ -197,7 +197,7 @@ export function Link({
   const target = targetFromProps ?? (isExternalLink ? '_blank' : undefined);
   const opensInNewTab = renderAsLink && target === '_blank';
   const rel = useRel({isExternalLink, target, rel: relFromProps});
-  const hasHiddenSuffix = opensInNewTab && label == null;
+  const hasHiddenSuffix = opensInNewTab && !isNonEmptyReactNode(label);
   const isInlineExternalLink = display === 'inline' && isExternalLink;
 
   const suffix = (

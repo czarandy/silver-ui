@@ -790,3 +790,16 @@ describe('dialogRecipe animation atoms', () => {
     expect(atoms).not.toContain('[&[open]]:silver-d_flex');
   });
 });
+
+describe('Dialog empty label', () => {
+  it('falls back to the title when the label is empty', () => {
+    render(
+      <Dialog isOpen label="" onOpenChange={() => {}}>
+        <LayoutHeader title="Preferences" />
+      </Dialog>,
+    );
+
+    const dialog = screen.getByRole('dialog', {name: 'Preferences'});
+    expect(dialog).not.toHaveAttribute('aria-label');
+  });
+});

@@ -568,3 +568,19 @@ describe('LayoutHeader empty values', () => {
     );
   });
 });
+
+describe('Layout regions with an empty label', () => {
+  it('does not make an unnamed region of LayoutContent', () => {
+    expectSameMarkup(
+      <LayoutContent label="">Content</LayoutContent>,
+      <LayoutContent>Content</LayoutContent>,
+    );
+  });
+
+  it('does not make an unnamed region of LayoutPanel', () => {
+    expectSameMarkup(
+      <LayoutPanel label="">Panel</LayoutPanel>,
+      <LayoutPanel>Panel</LayoutPanel>,
+    );
+  });
+});

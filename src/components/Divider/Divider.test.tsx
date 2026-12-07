@@ -154,3 +154,12 @@ describe('Divider', () => {
     expect(ref).toHaveBeenCalledWith(expect.any(HTMLDivElement));
   });
 });
+
+describe('Divider empty aria-label', () => {
+  it('falls back to the visible label when aria-label is empty', () => {
+    render(<Divider aria-label="" label="Details" />);
+
+    const separator = screen.getByRole('separator', {name: 'Details'});
+    expect(separator).not.toHaveAttribute('aria-label');
+  });
+});
