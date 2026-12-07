@@ -9,6 +9,7 @@ import {
 } from 'components/FeaturedIcon/FeaturedIcon';
 import {featuredIconRecipe} from 'components/FeaturedIcon/FeaturedIcon.recipe';
 import {iconRecipe} from 'components/Icon/Icon.recipe';
+import {expectSameMarkup} from 'internal/testHelpers';
 
 function Glyph(props: SVGProps<SVGSVGElement>): React.JSX.Element {
   return <svg {...props} data-testid="featured-glyph" />;
@@ -123,5 +124,14 @@ describe('featuredIconRecipe', () => {
     expect(className).toContain('silver-bg_primary');
     expect(className).toContain('silver-c_fg.onPrimary');
     expect(className).not.toContain('surface.red');
+  });
+});
+
+describe('FeaturedIcon empty aria-label', () => {
+  it('stays decorative when aria-label is empty', () => {
+    expectSameMarkup(
+      <FeaturedIcon aria-label="" icon={X} />,
+      <FeaturedIcon icon={X} />,
+    );
   });
 });

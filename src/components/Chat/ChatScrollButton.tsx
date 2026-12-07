@@ -4,6 +4,7 @@ import {ChevronDown} from 'lucide-react';
 import type {CSSProperties, Ref} from 'react';
 import {Button, type ButtonPassthroughProps} from 'components/Button';
 import {chatScrollButtonRecipe} from 'components/Chat/ChatScrollButton.recipe';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {cx} from 'utils/cx';
 
 export interface ChatScrollButtonProps extends ButtonPassthroughProps {
@@ -53,8 +54,10 @@ export function ChatScrollButton({
   style,
   ...passthrough
 }: ChatScrollButtonProps): React.JSX.Element {
+  const resolvedLabel = isNonEmptyReactNode(label) ? label : undefined;
+  const hasLabel = resolvedLabel != null;
   const classes = chatScrollButtonRecipe({
-    isExpanded: label != null,
+    isExpanded: hasLabel,
     isVisible,
   });
 
@@ -69,8 +72,8 @@ export function ChatScrollButton({
           {...passthrough}
           className={classes.button}
           icon={ChevronDown}
-          isIconOnly={label == null}
-          label={label ?? 'Scroll to bottom'}
+          isIconOnly={!hasLabel}
+          label={resolvedLabel ?? 'Scroll to bottom'}
           onClick={onClick}
           size="md"
           variant="ghost"

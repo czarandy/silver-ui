@@ -288,3 +288,13 @@ describe('CodeBlock empty values', () => {
     );
   });
 });
+
+describe('CodeBlock empty label', () => {
+  it('falls back to the title-based name when the label is empty', () => {
+    render(<CodeBlock code="const value = 1;" label="" title="Example" />);
+
+    expect(
+      screen.getByRole('group', {name: 'Example code block'}),
+    ).toBeInTheDocument();
+  });
+});

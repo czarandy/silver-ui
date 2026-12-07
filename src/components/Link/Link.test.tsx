@@ -597,3 +597,29 @@ describe('useLinkComponent', () => {
     expect(link).not.toHaveAttribute('data-another-link');
   });
 });
+
+describe('Link empty label', () => {
+  it('keeps the link text in the name of a new-tab link', () => {
+    render(
+      <Link href="https://example.com" isExternalLink label="">
+        Docs
+      </Link>,
+    );
+
+    expect(
+      screen.getByRole('link', {name: 'Docs (opens in new tab)'}),
+    ).not.toHaveAttribute('aria-label');
+  });
+
+  it('omits aria-label for an empty label', () => {
+    render(
+      <Link href="/docs" label="">
+        Docs
+      </Link>,
+    );
+
+    expect(screen.getByRole('link', {name: 'Docs'})).not.toHaveAttribute(
+      'aria-label',
+    );
+  });
+});

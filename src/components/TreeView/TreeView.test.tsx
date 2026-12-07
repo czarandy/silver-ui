@@ -1054,3 +1054,26 @@ describe('TreeView empty values', () => {
     );
   });
 });
+
+describe('TreeView empty ariaLabel', () => {
+  it('names the toggle from the visible label when ariaLabel is empty', () => {
+    render(
+      <TreeView
+        items={[
+          {
+            ariaLabel: '',
+            children: [{id: 'child', label: 'Child'}],
+            id: 'parent',
+            label: 'Parent',
+          },
+        ]}
+        onSelectionChange={vi.fn()}
+        selectedKey={null}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', {name: 'Toggle Parent children'}),
+    ).toBeInTheDocument();
+  });
+});

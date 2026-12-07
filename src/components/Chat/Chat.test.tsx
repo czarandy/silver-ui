@@ -351,6 +351,14 @@ describe('ChatLayout', () => {
 });
 
 describe('ChatScrollButton', () => {
+  it('uses the icon-only default name when the label is empty', () => {
+    render(<ChatScrollButton isVisible label="" onClick={vi.fn()} />);
+
+    expect(
+      screen.getByRole('button', {name: 'Scroll to bottom'}),
+    ).toBeInTheDocument();
+  });
+
   it('calls onClick when pressed', async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();

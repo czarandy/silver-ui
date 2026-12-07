@@ -86,11 +86,18 @@ export function Divider({
     height: !isHorizontal ? toPixelSize(height) : undefined,
   };
 
+  // An empty aria-label falls back to the visible label.
+  const resolvedAriaLabel = isNonEmptyReactNode(ariaLabel)
+    ? ariaLabel
+    : undefined;
+
   return (
     <div
-      aria-label={ariaLabel}
+      aria-label={resolvedAriaLabel}
       aria-labelledby={
-        isNonEmptyReactNode(label) && ariaLabel == null ? labelId : undefined
+        isNonEmptyReactNode(label) && resolvedAriaLabel == null
+          ? labelId
+          : undefined
       }
       aria-orientation={orientation}
       className={cx(classes.root, className)}

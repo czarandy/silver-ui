@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type RefCallback,
 } from 'react';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {layerPlacementGapRecipe} from 'internal/layerPlacementGap.recipe';
 import {
   useHoverLayer,
@@ -136,7 +137,13 @@ export function useHoverCard({
   const renderHoverCard = useCallback(
     (children: ReactNode, props?: ContextRenderProps): ReactNode => {
       const renderPlacement = props?.placement ?? placement;
-      const ariaLabel = props?.['aria-label'] ?? label;
+      const labelFromProps = props?.['aria-label'];
+      // Empty names fall through, so the card isn't an unnamed dialog.
+      const ariaLabel = isNonEmptyReactNode(labelFromProps)
+        ? labelFromProps
+        : isNonEmptyReactNode(label)
+          ? label
+          : undefined;
 
       return layer.render(
         // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions
