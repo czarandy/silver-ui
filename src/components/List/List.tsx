@@ -32,9 +32,10 @@ export interface ListProps {
   /**
    * Cancels the item inset on the list's inline edges so item text lines up
    * with content around the list, such as a heading inside a padded Card.
-   * Each edge moves out by the smaller of the item inset and the Card's
-   * padding, so a list outside a padded Card stays in place. Hover and
-   * selection backgrounds keep their full size.
+   * Each edge moves out by the item inset. Inside a Card the move is capped
+   * at the Card's padding, so the list never reaches past the Card's edge;
+   * outside a Card the container must leave room for it. Hover and selection
+   * backgrounds keep their full size.
    * @default 'none'
    */
   edgeCompensation?: ListEdgeCompensation;
