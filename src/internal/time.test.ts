@@ -1,8 +1,10 @@
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Temporal} from 'internal/temporal';
-import {roundTimeBound} from 'internal/time';
+import {getBrowserTimezoneID, roundTimeBound} from 'internal/time';
 
 const T = (value: string): Temporal.PlainTime => Temporal.PlainTime.from(value);
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('roundTimeBound', () => {
   it('rounds min up and max down to whole minutes without seconds', () => {
@@ -30,5 +32,21 @@ describe('roundTimeBound', () => {
     expect(roundTimeBound(T('23:59:30'), 'min', false).toString()).toBe(
       '23:59:30',
     );
+  });
+});
+
+describe('getBrowserTimezoneID', () => {
+  it('returns the resolved browser timezone', () => {
+    expect(getBrowserTimezoneID()).toBe(
+      new Intl.DateTimeFormat().resolvedOptions().timeZone,
+    );
+  });
+
+  it('does not construct a formatter on repeated calls', () => {
+    getBrowserTimezoneID();
+    const construct = vi.spyOn(Intl, 'DateTimeFormat');
+    getBrowserTimezoneID();
+    getBrowserTimezoneID();
+    expect(construct).not.toHaveBeenCalled();
   });
 });

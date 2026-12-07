@@ -3,6 +3,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {Button} from 'components/Button';
 import {timeInputRecipe} from 'components/TimeInput/TimeInput.recipe';
+import {getCachedDateTimeFormat} from 'internal/dateTimeFormat';
 import {Temporal} from 'internal/temporal';
 
 const styles = timeInputRecipe();
@@ -157,8 +158,8 @@ export function TimePickerPanel({
   const minute = Math.floor(selected / 60) % 60;
   const second = selected % 60;
   const is12Hour =
-    new Intl.DateTimeFormat(undefined, {hour: 'numeric'}).resolvedOptions()
-      .hour12 === true;
+    getCachedDateTimeFormat({hour: 'numeric'}).resolvedOptions().hour12 ===
+    true;
   const period = Math.floor(hour / 12);
   const periodTimes = validTimes.filter(
     time => !is12Hour || Math.floor(time / 43200) === period,

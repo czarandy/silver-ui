@@ -1,11 +1,16 @@
+import {getCachedDateTimeFormat} from 'internal/dateTimeFormat';
 import {Temporal} from 'internal/temporal';
 
 export function nowEpochMilliseconds(): number {
   return Temporal.Now.instant().epochMilliseconds;
 }
 
+/**
+ * The browser's timezone, read from a shared formatter so the render paths
+ * that call this don't construct an `Intl.DateTimeFormat` each time.
+ */
 export function getBrowserTimezoneID(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  return getCachedDateTimeFormat({}).resolvedOptions().timeZone || 'UTC';
 }
 
 export function nowMonotonicMilliseconds(): number {
