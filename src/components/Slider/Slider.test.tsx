@@ -675,4 +675,106 @@ describe('Slider', () => {
 
     expect(onChange).toHaveBeenCalledWith(100);
   });
+
+  describe('mark fill state', () => {
+    const marks = [0, 25, 50, 75, 100].map(value => ({value}));
+
+    function getFilledMarkValues(): number[] {
+      return screen
+        .getAllByTestId('slider-mark')
+        .filter(mark => mark.hasAttribute('data-filled'))
+        .map(mark => Number(mark.dataset.markValue));
+    }
+
+    it('fills marks from min through a single value, inclusive', () => {
+      render(
+        <Slider
+          label="Volume"
+          marks={marks}
+          onChange={vi.fn()}
+          value={50}
+          valueDisplay="none"
+        />,
+      );
+
+      expect(getFilledMarkValues()).toEqual([0, 25, 50]);
+    });
+
+    it('fills only marks within a range, including both endpoints', () => {
+      render(
+        <Slider
+          label="Price"
+          marks={marks}
+          onChange={vi.fn()}
+          value={[25, 75]}
+          valueDisplay="none"
+        />,
+      );
+
+      expect(getFilledMarkValues()).toEqual([25, 50, 75]);
+    });
+
+    it('fills marks the same way in vertical orientation', () => {
+      render(
+        <Slider
+          label="Price"
+          marks={marks}
+          onChange={vi.fn()}
+          orientation="vertical"
+          value={[30, 100]}
+          valueDisplay="none"
+        />,
+      );
+
+      expect(getFilledMarkValues()).toEqual([50, 75, 100]);
+    });
+
+    it('respects a custom min when filling a single value', () => {
+      render(
+        <Slider
+          label="Temperature"
+          marks={[{value: -20}, {value: -10}, {value: 0}, {value: 10}]}
+          max={10}
+          min={-20}
+          onChange={vi.fn()}
+          value={-10}
+          valueDisplay="none"
+        />,
+      );
+
+      expect(getFilledMarkValues()).toEqual([-20, -10]);
+    });
+
+    it('updates filled marks when the value changes', async () => {
+      const user = userEvent.setup();
+      function Controlled(): React.JSX.Element {
+        const [value, setValue] = useState<[number, number]>([25, 50]);
+        return (
+          <Slider
+            label="Price"
+            marks={marks}
+            onChange={setValue}
+            step={25}
+            value={value}
+            valueDisplay="none"
+          />
+        );
+      }
+      render(<Controlled />);
+
+      expect(getFilledMarkValues()).toEqual([25, 50]);
+
+      act(() => {
+        screen.getByRole('slider', {name: 'Price, maximum value'}).focus();
+      });
+      await user.keyboard('{ArrowRight}');
+      expect(getFilledMarkValues()).toEqual([25, 50, 75]);
+
+      act(() => {
+        screen.getByRole('slider', {name: 'Price, minimum value'}).focus();
+      });
+      await user.keyboard('{ArrowLeft}');
+      expect(getFilledMarkValues()).toEqual([0, 25, 50, 75]);
+    });
+  });
 });

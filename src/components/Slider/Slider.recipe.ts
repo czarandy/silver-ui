@@ -70,8 +70,11 @@ export const sliderRecipe = sva({
     },
     mark: {
       position: 'absolute',
-      bg: 'border.emphasized',
+      bg: 'track',
       borderRadius: 'full',
+      '&[data-filled]': {
+        bg: 'primary',
+      },
     },
     markLabel: {
       position: 'absolute',

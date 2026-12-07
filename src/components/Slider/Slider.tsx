@@ -520,6 +520,12 @@ export function Slider({
       : {bottom: '0%', height: `${percent}%`};
   })();
 
+  // Marks take the color of the rail segment they sit on. The filled interval
+  // is inclusive at both ends: [min, value] for a single value, and
+  // [lower, upper] for a range.
+  const filledStart = isRange ? values[0] : min;
+  const filledEnd = isRange ? values[1] : values[0];
+
   const classes = sliderRecipe({
     orientation,
     isDisabled: isDisabled || undefined,
@@ -599,6 +605,11 @@ export function Slider({
                   <div key={mark.value}>
                     <div
                       className={classes.mark}
+                      data-filled={
+                        (mark.value >= filledStart &&
+                          mark.value <= filledEnd) ||
+                        undefined
+                      }
                       data-mark-value={mark.value}
                       data-testid="slider-mark"
                       style={markStyle}
