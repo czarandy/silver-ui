@@ -151,7 +151,9 @@ export interface AvatarProps extends Omit<
    */
   hasTooltip?: boolean;
   /**
-   * User name used as fallback accessible text and initials.
+   * User name used as fallback accessible text and initials. Each initial is
+   * a word's first letter, number, or emoji, so punctuation is skipped; a name
+   * with none of those shows the default icon.
    */
   name?: string;
   /**
@@ -182,31 +184,46 @@ export interface AvatarProps extends Omit<
   style?: CSSProperties;
 }
 
-function getFirstGrapheme(value: string): string {
+// A grapheme that can stand as an initial: it starts with a letter, a number,
+// or an emoji (flags are pairs of regional indicators). Punctuation and other
+// symbols, like the parentheses in "(automation)", never can.
+const INITIAL_GRAPHEME_PATTERN =
+  /^[\p{L}\p{N}\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
+
+function getGraphemes(value: string): Iterable<string> {
   if (GRAPHEME_SEGMENTER == null) {
-    return value[Symbol.iterator]().next().value ?? '';
+    return value;
   }
 
-  const segments = GRAPHEME_SEGMENTER.segment(value);
-  const firstSegment = segments[Symbol.iterator]().next();
+  return Array.from(GRAPHEME_SEGMENTER.segment(value), ({segment}) => segment);
+}
 
-  return firstSegment.done ? '' : firstSegment.value.segment;
+/**
+ * Returns the word's first grapheme that can stand as an initial, skipping
+ * leading punctuation such as quotes and brackets, or '' when it has none.
+ */
+function getWordInitial(word: string): string {
+  for (const grapheme of getGraphemes(word)) {
+    if (INITIAL_GRAPHEME_PATTERN.test(grapheme)) {
+      return grapheme;
+    }
+  }
+
+  return '';
 }
 
 function getInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .map(getWordInitial)
+    .filter(initial => initial !== '');
 
-  if (words.length === 0) {
-    return '';
+  if (initials.length <= 1) {
+    return (initials[0] ?? '').toUpperCase();
   }
 
-  if (words.length === 1) {
-    return getFirstGrapheme(words[0]).toUpperCase();
-  }
-
-  return `${getFirstGrapheme(words[0])}${getFirstGrapheme(
-    words[words.length - 1],
-  )}`.toUpperCase();
+  return `${initials[0]}${initials[initials.length - 1]}`.toUpperCase();
 }
 
 export function Avatar({

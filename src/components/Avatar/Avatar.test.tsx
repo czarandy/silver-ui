@@ -92,6 +92,35 @@ describe('Avatar', () => {
     expect(screen.getByText(expectedInitials)).toBeInTheDocument();
   });
 
+  it.each([
+    ['a parenthesized word', 'Northwind Workbench (automation)', 'NA'],
+    ['curly quotes', '“Ada” Lovelace', 'AL'],
+    ['a punctuation-only word', 'Ada — Lovelace', 'AL'],
+    ['a trailing punctuation-only word', 'Ada Lovelace ...', 'AL'],
+    ['a single word after punctuation', '@ada', 'A'],
+    ['a leading digit', '3M Company', '3C'],
+    ['an emoji after punctuation', '(😀) Rivera', '😀R'],
+  ])('skips punctuation in initials for %s', (_description, name, expected) => {
+    render(<Avatar name={name} />);
+
+    expect(screen.getByText(expected)).toBeInTheDocument();
+  });
+
+  it.each([['???'], ['— —'], ['()']])(
+    'shows the default icon for %s, which has no usable initial',
+    name => {
+      render(<Avatar data-testid="avatar" name={name} />);
+
+      const avatar = screen.getByTestId('avatar');
+      expect(avatar).toHaveAccessibleName('Avatar');
+      expect(screen.queryByText(name)).not.toBeInTheDocument();
+      // eslint-disable-next-line testing-library/no-node-access -- the fallback icon is decorative
+      expect(avatar.querySelector('svg')).toBeInTheDocument();
+      // eslint-disable-next-line testing-library/no-node-access -- inner content div has no role or testid
+      expect(avatar.firstElementChild).toHaveClass('silver-bg_surface.gray');
+    },
+  );
+
   it('nudges initials up with bottom padding', () => {
     render(<Avatar name="Ada Lovelace" />);
 
