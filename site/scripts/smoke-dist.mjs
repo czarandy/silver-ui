@@ -29,6 +29,33 @@ function assertContains(haystack, needle, label) {
   }
 }
 
+/**
+ * Top-level cascade layer names in the order a stylesheet registers them.
+ * Nested `@layer` rules (inside a block) don't register top-level names, so
+ * only those at brace depth 0 count; `a.b` registers `a`.
+ */
+function topLevelLayerOrder(css) {
+  const order = [];
+  let depth = 0;
+  for (let i = 0; i < css.length; i++) {
+    if (css[i] === '{') {
+      depth++;
+    } else if (css[i] === '}') {
+      depth--;
+    } else if (depth === 0 && css.startsWith('@layer', i)) {
+      const end = css.slice(i).search(/[{;]/);
+      for (const name of css.slice(i + '@layer'.length, i + end).split(',')) {
+        const topLevel = name.trim().split('.')[0];
+        if (topLevel !== '' && !order.includes(topLevel)) {
+          order.push(topLevel);
+        }
+      }
+      i += end - 1;
+    }
+  }
+  return order;
+}
+
 check('landing page is prerendered with SEO content', () => {
   const html = read('index.html');
   assertContains(
@@ -103,15 +130,31 @@ check('docs CSS preserves the cross-library cascade layer order', () => {
     throw new Error('could not find the combined Panda and Starlight CSS');
   }
 
-  // The production CSS optimizer may consume the order statement and emit
-  // the layer blocks in that order, so assert the browser-observable result.
-  const starlightReset = css.indexOf('@layer starlight.reset{');
-  const pandaUtilities = css.indexOf('@layer utilities{');
-  if (starlightReset < 0 || pandaUtilities < 0) {
-    throw new Error('missing Starlight reset or Panda utilities layer');
+  // A top-level layer ranks by the first time its name appears, whether in an
+  // order statement or a block, so read the order the browser will see.
+  const order = topLevelLayerOrder(css);
+  const starlight = order.indexOf('starlight');
+  const silver = order.indexOf('silver');
+  if (starlight < 0 || silver < 0) {
+    throw new Error(`missing starlight or silver layer in [${order}]`);
   }
-  if (pandaUtilities < starlightReset) {
-    throw new Error('Starlight reset outranks Panda utilities');
+  if (silver < starlight) {
+    throw new Error(`Starlight outranks silver-ui: [${order}]`);
+  }
+});
+
+check('docs CSS scopes the Panda preflight to the demos', () => {
+  const css = readdirSync(resolve(dist, '_astro'))
+    .filter(file => file.endsWith('.css'))
+    .map(file => readFileSync(resolve(dist, '_astro', file), 'utf-8'))
+    .find(stylesheet => stylesheet.includes('@layer starlight.reset'));
+  if (css == null) {
+    throw new Error('could not find the docs CSS');
+  }
+  // An unscoped copy (e.g. a PostCSS Panda plugin expanding panda.css with
+  // the library config) would strip Starlight's prose lists and links.
+  if (/[{}]ol,ul,menu\{list-style:none\}/.test(css)) {
+    throw new Error('unscoped Panda preflight reaches Starlight prose');
   }
 });
 

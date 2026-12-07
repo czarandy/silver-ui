@@ -378,8 +378,9 @@ section(
   'all visual tokens. Override any variable at `:root` to change the default theme,',
   'or scope overrides to a container for branded areas.',
   '',
-  'All library styles use CSS `@layer`, so your custom CSS always takes precedence',
-  'without specificity battles.',
+  'All library styles live in the `silver` CSS cascade layer, so your unlayered',
+  'CSS always takes precedence without specificity battles (see',
+  '[Cascade layers](#cascade-layers)).',
 );
 
 section(
@@ -495,6 +496,40 @@ section(
   "  style={{'--silver-radii-component-md': '9999px'}}",
   '/>',
   '```',
+);
+
+section(
+  '## Cascade layers',
+  '',
+  "All of silver-ui's CSS lives in one top-level cascade layer, `silver`, split",
+  'into sublayers in this fixed order:',
+  '',
+  '```css',
+  '@layer silver.reset, silver.base, silver.tokens, silver.recipes, silver.utilities;',
+  '```',
+  '',
+  'Unlayered CSS beats any layered CSS, so your own unlayered rules override',
+  'silver-ui. That includes global element resets such as `a { color: inherit }`:',
+  'scope them to your own classes so they cannot restyle silver-ui components.',
+  '',
+  'If your app uses cascade layers too, rank `silver` among them with an order',
+  "statement that loads before silver-ui's stylesheet. A layer's position is",
+  'fixed the first time its name appears, and later layers win, so without one',
+  '`silver` lands wherever it happens to be seen first. Imported before Tailwind',
+  "CSS v4, for example, it ranks below Tailwind's `base` layer, whose preflight",
+  "then strips silver-ui's padding and margins. With Tailwind, rank silver-ui",
+  "between Tailwind's base styles and its utilities, so utility classes can still",
+  'adjust silver-ui components:',
+  '',
+  '```css',
+  '@layer theme, base, silver, components, utilities;',
+  '',
+  "@import 'tailwindcss';",
+  "@import 'silver-ui/styles.css';",
+  '```',
+  '',
+  'Import `silver-ui/styles.css` from this file, after the statement, rather than',
+  'from JavaScript, so the statement is always seen first.',
 );
 
 section(

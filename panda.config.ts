@@ -41,6 +41,20 @@ const purple = generateColorScale('#7952ff');
 export default defineConfig({
   preflight: true,
   prefix: 'silver',
+  // Cascade layer names are global to the document, so Panda's default
+  // `reset`/`base`/`utilities` would merge with a host app's same-named layers
+  // (Tailwind v4 declares `base` and `utilities`) and reorder silver-ui's own.
+  // Nesting them under one `silver` layer keeps their internal order intact
+  // and gives consumers a single name to place. See issue #841 and the
+  // "Cascade layers" section of THEME.md. scripts/inject-system-theme.mjs
+  // writes into `silver.tokens`; its test pins it to this map.
+  layers: {
+    reset: 'silver.reset',
+    base: 'silver.base',
+    tokens: 'silver.tokens',
+    recipes: 'silver.recipes',
+    utilities: 'silver.utilities',
+  },
   include: ['./src/**/*.{ts,tsx}', './.storybook/**/*.{ts,tsx}'],
   exclude: [],
   staticCss: {

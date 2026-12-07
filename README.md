@@ -163,8 +163,10 @@ Palette references (`teal-500`) and custom CSS values (`#e11d48`, `oklch(...)`,
 one page.
 
 Prefer plain CSS? Every component is driven by `--silver-*` variables, so you
-can override them directly. All library styles use CSS `@layer`, so your
-overrides always win without specificity battles.
+can override them directly. All library styles live in the `silver` CSS
+cascade layer, so your unlayered overrides always win without specificity
+battles. Apps with their own cascade layers can rank `silver` among them; see
+[Cascade layers](THEME.md#cascade-layers).
 
 ```css
 :root {
