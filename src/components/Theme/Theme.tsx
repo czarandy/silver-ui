@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
+import {themeRecipe} from 'components/Theme/Theme.recipe';
 import {cx} from 'utils/cx';
 
 export type ThemeMode = 'dark' | 'light' | 'system';
@@ -541,6 +542,17 @@ function createThemeCss(
   return `${baseCss}@media (prefers-color-scheme: dark){${selector}{${darkVariables}}}${darkCss}`;
 }
 
+function overridesBodyFont(
+  tokens: ThemeTokens | undefined,
+  themes: ThemeModeTokens | undefined,
+): boolean {
+  return (
+    tokens?.fonts?.body != null ||
+    themes?.light?.fonts?.body != null ||
+    themes?.dark?.fonts?.body != null
+  );
+}
+
 /**
  * Scoped Silver UI theme provider backed by CSS custom properties.
  */
@@ -568,7 +580,11 @@ export function Theme({
   return (
     <Element
       {...htmlProps}
-      className={cx(themeClassName, className)}
+      className={cx(
+        themeRecipe({appliesBodyFont: overridesBodyFont(tokens, themes)}),
+        themeClassName,
+        className,
+      )}
       data-testid={dataTestId}
       // Always emit `data-theme` — including `data-theme="system"`, which the
       // shipped styles.css targets under `@media (prefers-color-scheme: dark)`

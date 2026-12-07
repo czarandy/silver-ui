@@ -190,3 +190,26 @@ export const SolarizedTheme: Story = {
     </Theme>
   ),
 };
+
+export const BodyFont: Story = {
+  render: () => (
+    <Theme
+      tokens={{
+        fonts: {
+          body: 'Georgia, "Times New Roman", serif',
+        },
+      }}>
+      <ThemePreview>
+        <VStack gap={3}>
+          <div>A plain div inherits the themed body font.</div>
+          <p style={{margin: 0}}>So does a plain paragraph.</p>
+          <Text>Library typography uses the same font.</Text>
+          <Button label="Themed button" />
+          <div style={{fontFamily: 'ui-monospace, monospace'}}>
+            An explicit font-family on a descendant still wins.
+          </div>
+        </VStack>
+      </ThemePreview>
+    </Theme>
+  ),
+};
