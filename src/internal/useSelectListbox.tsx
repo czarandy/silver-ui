@@ -479,13 +479,12 @@ export function renderSelectListboxOptions<
       // Counted even when the section is dropped so that keys stay stable as
       // the query changes.
       sectionCount += 1;
-      const sectionHeadingId =
-        option.title == null
-          ? undefined
-          : `${inputId}-section-${sectionKey.replace(
-              /[^a-zA-Z0-9_-]/g,
-              '-',
-            )}-${sectionCount}`;
+      const sectionHeadingId = isNonEmptyReactNode(option.title)
+        ? `${inputId}-section-${sectionKey.replace(
+            /[^a-zA-Z0-9_-]/g,
+            '-',
+          )}-${sectionCount}`
+        : undefined;
       const sectionOptionNodes = option.options
         .map((sectionOption): ReactNode =>
           renderOption(normalizeSelectListboxOption<TOption>(sectionOption)),
@@ -501,7 +500,7 @@ export function renderSelectListboxOptions<
             aria-labelledby={sectionHeadingId}
             key={`section-${sectionKey}-${sectionCount}`}
             role="group">
-            {option.title != null ? (
+            {isNonEmptyReactNode(option.title) ? (
               <div className={sectionHeadingClassName} id={sectionHeadingId}>
                 {option.title}
               </div>

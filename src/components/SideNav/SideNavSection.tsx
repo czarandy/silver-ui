@@ -81,7 +81,7 @@ export function SideNavSection({
           weight="semibold">
           {title}
         </Text>
-        {subtitle != null ? (
+        {isNonEmptyReactNode(subtitle) ? (
           <Text as="span" color="secondary" type="supporting">
             {subtitle}
           </Text>

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import {describe, expect, it, vi} from 'vitest';
 import {Stepper, type StepConfig} from 'components/Stepper/Stepper';
 import {stepRecipe} from 'components/Stepper/internal/Step.recipe';
+import {expectSameMarkup} from 'internal/testHelpers';
 
 const threeSteps: StepConfig[] = [
   {id: 'account', label: 'Step 1'},
@@ -301,5 +302,20 @@ describe('stepRecipe', () => {
     expect(
       stepRecipe({orientation: 'vertical'}).labelRow?.split(' '),
     ).toContain('silver-pt_3px');
+  });
+});
+
+describe('Stepper empty values', () => {
+  it('renders an empty step description as if it were omitted', () => {
+    expectSameMarkup(
+      <Stepper
+        activeStep="account"
+        steps={[{description: '', id: 'account', label: 'Account'}]}
+      />,
+      <Stepper
+        activeStep="account"
+        steps={[{id: 'account', label: 'Account'}]}
+      />,
+    );
   });
 });

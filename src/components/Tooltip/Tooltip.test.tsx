@@ -362,3 +362,24 @@ describe('Tooltip', () => {
     },
   );
 });
+
+describe('Tooltip empty values', () => {
+  it('does not open for empty content', async () => {
+    showPopoverMock.mockClear();
+
+    render(
+      <Tooltip content="" delay={0}>
+        <button type="button">Trigger</button>
+      </Tooltip>,
+    );
+
+    const trigger = screen.getByRole('button', {name: 'Trigger'});
+    fireEvent.mouseEnter(trigger);
+    fireEvent.focus(trigger);
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(showPopoverMock).not.toHaveBeenCalled();
+  });
+});

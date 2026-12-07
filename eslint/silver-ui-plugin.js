@@ -1,4 +1,5 @@
 import eslintReact from '@eslint-react/eslint-plugin';
+import ts from 'typescript';
 import noRawMergeRefs from './no-raw-merge-refs.js';
 
 /**
@@ -9,7 +10,7 @@ import noRawMergeRefs from './no-raw-merge-refs.js';
  * - silver-ui/boolean-prop-naming: Boolean props must start with is or has
  * - silver-ui/no-direct-color-tokens: Source must use semantic color tokens instead of primitive color tokens
  * - silver-ui/exhaustive-deps: React exhaustive deps with silver-ui stable hook support
- * - silver-ui/prefer-is-non-empty-react-node: ReactNode null checks must use isNonEmptyReactNode
+ * - silver-ui/prefer-is-non-empty-react-node: ReactNode and rendered string slot null checks must use isNonEmptyReactNode
  * - silver-ui/no-recipe-type-imports: Public types must not depend on Panda recipe modules
  * - silver-ui/prefer-hoisted-recipes: Zero-argument recipe calls must be hoisted to module scope
  * - silver-ui/no-raw-merge-refs: Components and hooks must use useMergeRefs with stable inputs
@@ -597,6 +598,138 @@ function isReactNodeType(type, checker) {
   return false;
 }
 
+function getTypeChecker(context) {
+  const services = context.sourceCode.parserServices;
+  if (services?.program == null || services.esTreeNodeToTSNodeMap == null) {
+    return null;
+  }
+  return services.program.getTypeChecker();
+}
+
+/**
+ * A plain `string` slot (optionally nullable). String literal unions such as
+ * `'Optional' | 'Required'` can't be empty, so they don't count.
+ */
+function hasStringSlotType(context, node) {
+  const checker = getTypeChecker(context);
+  if (checker == null) {
+    return false;
+  }
+
+  const tsNode =
+    context.sourceCode.parserServices.esTreeNodeToTSNodeMap.get(node);
+  const type = checker.getTypeAtLocation(tsNode);
+  const parts = type.isUnion() ? type.types : [type];
+  const nullish = ts.TypeFlags.Null | ts.TypeFlags.Undefined;
+  const stringLike =
+    ts.TypeFlags.String |
+    ts.TypeFlags.StringLiteral |
+    ts.TypeFlags.TemplateLiteral;
+  const nonNullishParts = parts.filter(part => (part.flags & nullish) === 0);
+
+  return (
+    nonNullishParts.length > 0 &&
+    nonNullishParts.every(part => (part.flags & stringLike) !== 0) &&
+    nonNullishParts.some(
+      part =>
+        (part.flags & (ts.TypeFlags.String | ts.TypeFlags.TemplateLiteral)) !==
+        0,
+    )
+  );
+}
+
+/**
+ * The branch a null comparison guards: what runs when the value is present.
+ */
+function getGuardedBranch(node, isPositiveCheck) {
+  let test = node;
+  while (
+    isPositiveCheck &&
+    test.parent?.type === 'LogicalExpression' &&
+    test.parent.operator === '&&'
+  ) {
+    // `value != null && <X/>`, or `a && value != null && <X/>`, which parses
+    // as `(a && value != null) && <X/>`.
+    if (test.parent.left === test) {
+      return test.parent.right;
+    }
+    test = test.parent;
+  }
+
+  const parent = test.parent;
+  if (
+    parent != null &&
+    (parent.type === 'ConditionalExpression' ||
+      parent.type === 'IfStatement') &&
+    parent.test === test
+  ) {
+    return isPositiveCheck ? parent.consequent : parent.alternate;
+  }
+
+  return null;
+}
+
+// Props that render their value as visible or announced content. Other
+// attributes (href, name, src, ...) don't render an empty element for ''.
+const SLOT_ATTRIBUTE_NAMES = new Set([
+  'content',
+  'description',
+  'heading',
+  'label',
+  'subheading',
+  'subtitle',
+  'superheading',
+  'title',
+  'tooltip',
+]);
+
+function isRenderedPosition(container) {
+  const parent = container.parent;
+  if (parent?.type === 'JSXElement' || parent?.type === 'JSXFragment') {
+    return true;
+  }
+
+  return (
+    parent?.type === 'JSXAttribute' &&
+    parent.name.type === 'JSXIdentifier' &&
+    SLOT_ATTRIBUTE_NAMES.has(parent.name.name)
+  );
+}
+
+/**
+ * Whether `branch` renders `text` as JSX content or as a slot prop's value.
+ */
+function rendersExpression(sourceCode, branch, text) {
+  if (branch == null) {
+    return false;
+  }
+
+  const visitorKeys = sourceCode.visitorKeys;
+  const stack = [branch];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (
+      current.type === 'JSXExpressionContainer' &&
+      current.expression.type !== 'JSXEmptyExpression' &&
+      sourceCode.getText(current.expression) === text &&
+      isRenderedPosition(current)
+    ) {
+      return true;
+    }
+
+    for (const key of visitorKeys[current.type] ?? []) {
+      const child = current[key];
+      if (Array.isArray(child)) {
+        stack.push(...child.filter(Boolean));
+      } else if (child != null && typeof child.type === 'string') {
+        stack.push(child);
+      }
+    }
+  }
+
+  return false;
+}
+
 function getImportSource() {
   // The 'internal/*' alias is the import style no-restricted-imports enforces,
   // so the fix must insert it rather than a relative path.
@@ -672,12 +805,12 @@ const preferIsNonEmptyReactNode = {
     type: 'suggestion',
     docs: {
       description:
-        'Require isNonEmptyReactNode for ReactNode null checks so boolean and empty-string values are excluded from JSX rendering branches',
+        'Require isNonEmptyReactNode for ReactNode null checks, and for null checks on string slots that guard rendering them, so boolean and empty-string values are excluded from JSX rendering branches',
     },
     fixable: 'code',
     messages: {
       preferIsNonEmptyReactNode:
-        'Use isNonEmptyReactNode({{name}}) instead of comparing a ReactNode value to null.',
+        'Use isNonEmptyReactNode({{name}}) instead of comparing a rendered slot to null, so an empty string counts as absent.',
     },
     schema: [],
   },
@@ -713,7 +846,7 @@ const preferIsNonEmptyReactNode = {
             ? node.left
             : null;
 
-        if (comparedNode == null || !hasReactNodeType(context, comparedNode)) {
+        if (comparedNode == null) {
           return;
         }
 
@@ -721,6 +854,22 @@ const preferIsNonEmptyReactNode = {
         const comparedText = sourceCode.getText(comparedNode);
         const isPositiveCheck =
           node.operator === '!=' || node.operator === '!==';
+
+        // A `string` slot only needs the check where its guarded branch
+        // renders it: '' would otherwise render an empty element.
+        if (
+          !hasReactNodeType(context, comparedNode) &&
+          !(
+            hasStringSlotType(context, comparedNode) &&
+            rendersExpression(
+              sourceCode,
+              getGuardedBranch(node, isPositiveCheck),
+              comparedText,
+            )
+          )
+        ) {
+          return;
+        }
         const replacement = isPositiveCheck
           ? `isNonEmptyReactNode(${comparedText})`
           : `!isNonEmptyReactNode(${comparedText})`;

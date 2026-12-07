@@ -3,6 +3,7 @@ import {Inbox} from 'lucide-react';
 import {describe, expect, it, vi} from 'vitest';
 import {Button} from 'components/Button';
 import {EmptyState} from 'components/EmptyState/EmptyState';
+import {expectSameMarkup} from 'internal/testHelpers';
 
 describe('EmptyState', () => {
   it('renders title, description, illustration, and actions', () => {
@@ -173,5 +174,14 @@ describe('EmptyState', () => {
     expect(root).toHaveClass('silver-px_4');
     expect(root).toHaveClass('silver-py_4');
     expect(screen.getByRole('button', {name: 'Create'})).toBeInTheDocument();
+  });
+});
+
+describe('EmptyState empty values', () => {
+  it('renders an empty description as if it were omitted', () => {
+    expectSameMarkup(
+      <EmptyState description="" title="No items" />,
+      <EmptyState title="No items" />,
+    );
   });
 });

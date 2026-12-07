@@ -9,7 +9,7 @@ import {
   inputStyles,
   statusBorderColor,
 } from 'components/Field/inputStyles';
-import {assertNonNull} from 'internal/testHelpers';
+import {assertNonNull, expectSameMarkup} from 'internal/testHelpers';
 import {token} from 'styled-system/tokens';
 
 describe('Field', () => {
@@ -424,6 +424,22 @@ describe('Field', () => {
           `hover:silver-bd-c_${statusBorderColor[status]}`,
         );
       },
+    );
+  });
+});
+
+describe('Field empty values', () => {
+  it('renders an empty status message as if it were omitted', () => {
+    expectSameMarkup(
+      <Field
+        inputId="email"
+        label="Email"
+        status={{message: '', type: 'error'}}>
+        <input id="email" />
+      </Field>,
+      <Field inputId="email" label="Email" status={{type: 'error'}}>
+        <input id="email" />
+      </Field>,
     );
   });
 });

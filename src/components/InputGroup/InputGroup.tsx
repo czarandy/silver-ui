@@ -119,7 +119,9 @@ export function InputGroup({
   const descriptionID = isNonEmptyReactNode(description)
     ? `${inputId}-description`
     : undefined;
-  const statusID = status?.message != null ? `${inputId}-status` : undefined;
+  const statusID = isNonEmptyReactNode(status?.message)
+    ? `${inputId}-status`
+    : undefined;
   const describedBy =
     [descriptionID, statusID].filter(Boolean).join(' ') || undefined;
   const contextValue = useMemo(

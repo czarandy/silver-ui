@@ -622,7 +622,9 @@ export function NumberInput({
         type="text"
         value={displayValue}
       />
-      {units != null ? <span className={styles.units}>{units}</span> : null}
+      {isNonEmptyReactNode(units) ? (
+        <span className={styles.units}>{units}</span>
+      ) : null}
       {hasClear === true && value != null && !isDisabled && !isReadOnly ? (
         <Button
           icon={X}

@@ -10,6 +10,7 @@ import {
 import {metadataListRecipe} from 'components/MetadataList/MetadataList.recipe';
 import {MetadataListContext} from 'components/MetadataList/MetadataListContext';
 import {Heading} from 'components/Text';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {cx} from 'utils/cx';
 
 export type MetadataListLabelPosition = 'start' | 'top';
@@ -69,13 +70,13 @@ export function MetadataList({
         data-testid={dataTestId}
         ref={ref}
         style={style}>
-        {title != null ? (
+        {isNonEmptyReactNode(title) ? (
           <Heading className={styles.title} id={titleId} level={5}>
             {title}
           </Heading>
         ) : null}
         <dl
-          aria-labelledby={title != null ? titleId : undefined}
+          aria-labelledby={isNonEmptyReactNode(title) ? titleId : undefined}
           className={styles.dl}>
           {children}
         </dl>

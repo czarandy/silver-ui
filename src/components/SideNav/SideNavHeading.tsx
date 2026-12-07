@@ -93,17 +93,17 @@ export function SideNavHeading({
       ) : null}
       {!isCollapsed ? (
         <span className={styles.text}>
-          {superheading != null ? (
+          {isNonEmptyReactNode(superheading) ? (
             <Text color="secondary" type="supporting">
               {superheading}
             </Text>
           ) : null}
-          {heading != null ? (
+          {isNonEmptyReactNode(heading) ? (
             <Text type="large" weight="semibold">
               {heading}
             </Text>
           ) : null}
-          {subheading != null ? (
+          {isNonEmptyReactNode(subheading) ? (
             <Text color="secondary" type="supporting">
               {subheading}
             </Text>

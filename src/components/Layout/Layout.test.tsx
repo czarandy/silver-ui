@@ -8,6 +8,7 @@ import {LayoutContent} from 'components/Layout/LayoutContent';
 import {LayoutFooter} from 'components/Layout/LayoutFooter';
 import {LayoutHeader} from 'components/Layout/LayoutHeader';
 import {LayoutPanel} from 'components/Layout/LayoutPanel';
+import {expectSameMarkup} from 'internal/testHelpers';
 
 describe('Layout', () => {
   it('renders header, start, content, end, and footer slots', () => {
@@ -556,5 +557,14 @@ describe('LayoutPanel', () => {
     expect(el).toHaveClass('custom');
     expect(el).toHaveStyle({color: 'rgb(255, 0, 0)'});
     expect(ref).toHaveBeenCalledWith(expect.any(HTMLDivElement));
+  });
+});
+
+describe('LayoutHeader empty values', () => {
+  it('renders an empty subtitle as if it were omitted', () => {
+    expectSameMarkup(
+      <LayoutHeader subtitle="" title="Header" />,
+      <LayoutHeader title="Header" />,
+    );
   });
 });

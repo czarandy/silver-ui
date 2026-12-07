@@ -10,6 +10,7 @@ import {SideNavRenderContext} from 'components/SideNav/SideNavContext';
 import {SideNavHeading} from 'components/SideNav/SideNavHeading';
 import {SideNavItem} from 'components/SideNav/SideNavItem';
 import {SideNavSection} from 'components/SideNav/SideNavSection';
+import {expectSameMarkup} from 'internal/testHelpers';
 
 function createMatchMedia(matches: boolean) {
   return vi.fn().mockImplementation((query: string) => ({
@@ -1210,5 +1211,25 @@ describe('SideNavItem collapsible', () => {
     await user.click(screen.getByRole('button', {name: 'Collapse sidebar'}));
 
     expect(screen.queryByText('General')).not.toBeInTheDocument();
+  });
+});
+
+describe('SideNav empty values', () => {
+  it('renders empty heading slots as if they were omitted', () => {
+    expectSameMarkup(
+      <SideNavHeading heading="" subheading="" superheading="" />,
+      <SideNavHeading />,
+    );
+  });
+
+  it('renders an empty section subtitle as if it were omitted', () => {
+    expectSameMarkup(
+      <SideNavSection subtitle="" title="Main">
+        <SideNavItem href="/home" icon={Home} label="Home" />
+      </SideNavSection>,
+      <SideNavSection title="Main">
+        <SideNavItem href="/home" icon={Home} label="Home" />
+      </SideNavSection>,
+    );
   });
 });

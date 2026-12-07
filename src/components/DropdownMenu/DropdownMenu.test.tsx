@@ -1060,3 +1060,27 @@ describe('DropdownMenu', () => {
     consoleError.mockRestore();
   });
 });
+
+describe('DropdownMenu empty values', () => {
+  it('renders an empty section title as if it were omitted', async () => {
+    const user = userEvent.setup();
+    const renderSectionMarkup = async (title?: string) => {
+      const {unmount} = render(
+        <DropdownMenu
+          button={{label: 'Actions'}}
+          items={[{items: [{label: 'Edit'}], title, type: 'section'}]}
+        />,
+      );
+      await user.click(screen.getByRole('button', {name: 'Actions'}));
+      const markup = screen
+        .getByRole('group', {hidden: true})
+        .innerHTML.replaceAll(/_r_\w+_/g, 'id');
+      unmount();
+      return markup;
+    };
+
+    expect(await renderSectionMarkup('')).toBe(
+      await renderSectionMarkup(undefined),
+    );
+  });
+});

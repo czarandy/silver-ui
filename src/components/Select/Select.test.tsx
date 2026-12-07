@@ -1718,3 +1718,30 @@ describe('SelectOption', () => {
     });
   });
 });
+
+describe('Select empty values', () => {
+  it('does not label a section group by an empty title', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <Select
+        label="Person"
+        onChange={vi.fn()}
+        options={[
+          {
+            options: [{label: 'Ada Lovelace', value: 'ada'}],
+            title: '',
+            type: 'section',
+          },
+        ]}
+        value={null}
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox', {name: 'Person'}));
+
+    expect(screen.getByRole('group', {hidden: true})).not.toHaveAttribute(
+      'aria-labelledby',
+    );
+  });
+});

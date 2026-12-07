@@ -1,5 +1,6 @@
 import type {InputStatus} from 'components/Field/types';
 import {statusMessageRecipe} from 'internal/StatusMessage.recipe';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 
 interface StatusMessageProps {
   /**
@@ -27,7 +28,7 @@ export function StatusMessage({
   status,
   variant = 'attached',
 }: StatusMessageProps): React.JSX.Element | null {
-  if (status?.message == null) {
+  if (status == null || !isNonEmptyReactNode(status.message)) {
     return null;
   }
   return (

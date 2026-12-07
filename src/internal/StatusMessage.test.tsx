@@ -55,3 +55,11 @@ describe('StatusMessage', () => {
     },
   );
 });
+
+describe('StatusMessage empty values', () => {
+  it('renders nothing when the message is an empty string', () => {
+    render(<StatusMessage status={{message: '', type: 'error'}} />);
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

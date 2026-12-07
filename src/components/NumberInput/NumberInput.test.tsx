@@ -7,6 +7,7 @@ import {InputGroup} from 'components/InputGroup';
 import {NumberInput} from 'components/NumberInput/NumberInput';
 import {numberInputRecipe} from 'components/NumberInput/NumberInput.recipe';
 import {SizeContext} from 'internal/SizeContext';
+import {expectSameMarkup} from 'internal/testHelpers';
 
 function ControlledClearableNumberInput({
   initialValue,
@@ -776,5 +777,14 @@ describe('NumberInput', () => {
 
     expect(screen.getByRole('spinbutton', {name: 'Count'})).toBeInTheDocument();
     expect(screen.getByRole('link', {name: 'Help'})).toBeInTheDocument();
+  });
+});
+
+describe('NumberInput empty values', () => {
+  it('renders empty units as if they were omitted', () => {
+    expectSameMarkup(
+      <NumberInput label="Size" onChange={vi.fn()} units="" value={10} />,
+      <NumberInput label="Size" onChange={vi.fn()} value={10} />,
+    );
   });
 });

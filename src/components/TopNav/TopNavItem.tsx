@@ -9,6 +9,7 @@ import {useTopNavRenderMode} from 'components/TopNav/TopNavContext';
 import {topNavItemRecipe} from 'components/TopNav/TopNavItem.recipe';
 import {VisuallyHidden} from 'components/VisuallyHidden';
 import {ActionElement} from 'internal/ActionElement';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {getAriaLabel, useRel} from 'internal/linkAccessibility';
 import {cx} from 'utils/cx';
 
@@ -109,7 +110,9 @@ export function TopNavItem({
   const isDrawer = renderMode === 'drawer';
   const opensInNewTab = target === '_blank';
   const linkRel = useRel({target, rel});
-  const labelContent = children ?? (
+  const labelContent = isNonEmptyReactNode(children) ? (
+    children
+  ) : (
     <Text color="inherit" size="md" type="body" weight="inherit">
       {label}
     </Text>

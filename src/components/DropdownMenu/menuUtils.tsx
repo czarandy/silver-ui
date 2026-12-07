@@ -19,6 +19,7 @@ import {Text} from 'components/Text';
 import useListFocus from 'hooks/useListFocus';
 import useTypeahead from 'hooks/useTypeahead';
 import {isComposingEvent} from 'internal/isComposingEvent';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {css} from 'styled-system/css';
 
 const menuStyles = {
@@ -58,7 +59,7 @@ export function renderMenuItems(
           className={menuStyles.section}
           key={`section-${item.title ?? index}`}
           role="group">
-          {item.title != null ? (
+          {isNonEmptyReactNode(item.title) ? (
             <Text
               as="span"
               className={menuStyles.heading}

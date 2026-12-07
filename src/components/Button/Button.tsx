@@ -310,7 +310,8 @@ export function Button({
   // Only an explicit tooltip swaps native `disabled` for `aria-disabled` (to
   // keep the tooltip hoverable while disabled); the icon-only default must not
   // change disabled semantics.
-  const useAriaDisabled = tooltipFromProps != null && buttonDisabled;
+  const useAriaDisabled =
+    isNonEmptyReactNode(tooltipFromProps) && buttonDisabled;
   const renderAsLink = href != null && !buttonDisabled;
   const opensInNewTab = renderAsLink && target === '_blank';
   const ariaLabel =
@@ -442,7 +443,7 @@ export function Button({
     </ActionElement>
   );
 
-  if (tooltip != null) {
+  if (isNonEmptyReactNode(tooltip)) {
     return <Tooltip content={tooltip}>{element}</Tooltip>;
   }
 

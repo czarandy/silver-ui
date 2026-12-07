@@ -2,6 +2,7 @@ import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {CodeBlock} from 'components/CodeBlock/CodeBlock';
+import {expectSameMarkup} from 'internal/testHelpers';
 
 describe('CodeBlock', () => {
   afterEach(() => {
@@ -276,5 +277,14 @@ describe('CodeBlock', () => {
     );
 
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
+  });
+});
+
+describe('CodeBlock empty values', () => {
+  it('renders an empty title as if it were omitted', () => {
+    expectSameMarkup(
+      <CodeBlock code="const value = 1;" title="" />,
+      <CodeBlock code="const value = 1;" />,
+    );
   });
 });

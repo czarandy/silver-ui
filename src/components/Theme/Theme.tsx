@@ -9,6 +9,7 @@ import {
   type Ref,
 } from 'react';
 import {themeRecipe} from 'components/Theme/Theme.recipe';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {cx} from 'utils/cx';
 
 export type ThemeMode = 'dark' | 'light' | 'system';
@@ -592,7 +593,7 @@ export function Theme({
       data-theme={mode}
       ref={ref}
       style={themeStyle}>
-      {themeCss == null ? (
+      {!isNonEmptyReactNode(themeCss) ? (
         children
       ) : (
         <>

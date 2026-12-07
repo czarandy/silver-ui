@@ -7,6 +7,7 @@ import {NumberInput} from 'components/NumberInput';
 import {TextInput} from 'components/TextInput';
 import {SizeContext} from 'internal/SizeContext';
 import {statusMessageRecipe} from 'internal/StatusMessage.recipe';
+import {expectSameMarkup} from 'internal/testHelpers';
 
 describe('InputGroup', () => {
   it('renders a labeled group with addon text and an input', () => {
@@ -225,5 +226,20 @@ describe('InputGroup', () => {
     const input = screen.getByRole('textbox', {name: 'URL'});
     // eslint-disable-next-line testing-library/no-node-access -- the size recipe is applied to the input wrapper
     expect(input.parentElement).toHaveClass(inputRecipe({size: 'sm'}));
+  });
+});
+
+describe('InputGroup empty values', () => {
+  it('renders an empty status message as if it were omitted', () => {
+    expectSameMarkup(
+      <InputGroup label="Price" status={{message: '', type: 'error'}}>
+        <InputGroupText>$</InputGroupText>
+        <TextInput isLabelHidden label="Amount" onChange={() => {}} value="" />
+      </InputGroup>,
+      <InputGroup label="Price" status={{type: 'error'}}>
+        <InputGroupText>$</InputGroupText>
+        <TextInput isLabelHidden label="Amount" onChange={() => {}} value="" />
+      </InputGroup>,
+    );
   });
 });
