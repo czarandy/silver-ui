@@ -37,10 +37,11 @@ export const listRecipe = sva({
     },
     // Pulls the list outward on each inline edge by the item inset (Item's
     // default `padding` of 2), so item text lines up with content around the
-    // list while hover and selection backgrounds keep their full size. The
-    // pull is clamped to the enclosing Card's padding so it never reaches past
-    // the container's edge: outside a padded Card it is zero and the list
-    // stays in place. The margin goes on the list rather than its items
+    // list while hover and selection backgrounds keep their full size. Inside
+    // a Card the pull is clamped to the Card's padding so it never reaches
+    // past the Card's edge (a Card without padding keeps the list in place).
+    // Outside a Card there is no padding to read, so the list takes the full
+    // inset and the caller leaves room for it. The margin goes on the list rather than its items
     // because each item pins its own width to 100%. Panda extracts this
     // statically, so the value must be a literal here, not an imported
     // constant.
@@ -49,7 +50,7 @@ export const listRecipe = sva({
       inline: {
         list: {
           marginInline:
-            'calc(-1 * min(token(spacing.2), var(--card-padding, 0px)))',
+            'calc(-1 * min(token(spacing.2), var(--card-padding, token(spacing.2))))',
         },
       },
     },

@@ -256,3 +256,23 @@ export const EdgeCompensation: Story = {
     </Grid>
   ),
 };
+
+/**
+ * Outside a Card there is no padding to clamp to, so
+ * `edgeCompensation="inline"` takes the full item inset. The container must
+ * leave room for the backgrounds, as this padded section does.
+ */
+export const EdgeCompensationOutsideCard: Story = {
+  render: () => (
+    <div style={{padding: 24}}>
+      <VStack gap={2}>
+        <Text type="label">Settings</Text>
+        <List edgeCompensation="inline" hasDividers>
+          <ListItem label="Profile" onClick={() => {}} />
+          <ListItem isSelected label="Notifications" onClick={() => {}} />
+          <ListItem label="Security" onClick={() => {}} />
+        </List>
+      </VStack>
+    </div>
+  ),
+};

@@ -85,9 +85,12 @@ describe('List edgeCompensation', () => {
     expect(item.right).toBeCloseTo(inner.right);
   });
 
-  it('stays in place outside a Card', () => {
+  it('lines item text up with the heading outside a Card', () => {
     render(
       <div data-testid="container" style={{padding: 24, width: 400}}>
+        <p data-testid="heading" style={{margin: 0}}>
+          Heading
+        </p>
         <List edgeCompensation="inline">
           <ListItem data-testid="First" label="First" />
         </List>
@@ -95,9 +98,12 @@ describe('List edgeCompensation', () => {
     );
 
     const container = boxOf(screen.getByTestId('container'));
+    const heading = boxOf(screen.getByTestId('heading'));
+    expect(boxOf(screen.getByText('First')).left).toBeCloseTo(heading.left);
+    // The item takes the full inset of the container's padding on both sides.
     const item = boxOf(itemOf('First'));
-    expect(item.left).toBeCloseTo(container.left + 24);
-    expect(item.right).toBeCloseTo(container.right - 24);
+    expect(item.left).toBeCloseTo(container.left + 24 - ITEM_INSET);
+    expect(item.right).toBeCloseTo(container.right - 24 + ITEM_INSET);
   });
 
   it('leaves the item inset in place by default', () => {
