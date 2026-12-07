@@ -2,14 +2,22 @@ import type {Meta, StoryObj} from '@storybook/react-vite';
 import {Bell, ChevronRight, Shield, Star, User} from 'lucide-react';
 import {Badge} from 'components/Badge';
 import {Button} from 'components/Button';
+import {Card} from 'components/Card';
+import {Grid} from 'components/Grid';
 import {Icon} from 'components/Icon';
 import {List} from 'components/List/List';
 import {ListItem} from 'components/List/ListItem';
+import {VStack} from 'components/Stack';
+import {Text} from 'components/Text';
 
 const meta: Meta<typeof List> = {
   title: 'Components/List',
   component: List,
   argTypes: {
+    edgeCompensation: {
+      control: {type: 'select'},
+      options: ['none', 'inline'],
+    },
     hasDividers: {control: 'boolean'},
     listStyle: {
       control: {type: 'select'},
@@ -219,5 +227,32 @@ export const NarrowEndContent: Story = {
         />
       </List>
     </div>
+  ),
+};
+
+/**
+ * Items inset their text so hover and selection backgrounds have room. Inside a
+ * padded Card, `edgeCompensation="inline"` pulls the list out by that inset so
+ * item text lines up with the heading, while the backgrounds extend into the
+ * card padding.
+ */
+export const EdgeCompensation: Story = {
+  render: () => (
+    <Grid columns={2} gap={4}>
+      {(['none', 'inline'] as const).map(edgeCompensation => (
+        <Card key={edgeCompensation} padding={4}>
+          <VStack gap={2}>
+            <Text type="label">
+              edgeCompensation=&quot;{edgeCompensation}&quot;
+            </Text>
+            <List edgeCompensation={edgeCompensation}>
+              <ListItem label="Profile" onClick={() => {}} />
+              <ListItem isSelected label="Notifications" onClick={() => {}} />
+              <ListItem label="Security" onClick={() => {}} />
+            </List>
+          </VStack>
+        </Card>
+      ))}
+    </Grid>
   ),
 };

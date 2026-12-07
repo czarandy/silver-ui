@@ -14,6 +14,8 @@ import {cx} from 'utils/cx';
 
 export type {ListStyle};
 
+export type ListEdgeCompensation = 'none' | 'inline';
+
 export interface ListProps {
   /**
    * List items.
@@ -27,6 +29,15 @@ export interface ListProps {
    * Test ID applied to the list element.
    */
   'data-testid'?: string;
+  /**
+   * Cancels the item inset on the list's inline edges so item text lines up
+   * with content around the list, such as a heading inside a padded Card.
+   * Each edge moves out by the smaller of the item inset and the Card's
+   * padding, so a list outside a padded Card stays in place. Hover and
+   * selection backgrounds keep their full size.
+   * @default 'none'
+   */
+  edgeCompensation?: ListEdgeCompensation;
   /**
    * Whether to show dividers between list items.
    * @default false
@@ -63,6 +74,7 @@ export function List({
   children,
   className,
   'data-testid': dataTestId,
+  edgeCompensation = 'none',
   hasDividers = false,
   header,
   listStyle = 'none',
@@ -87,6 +99,7 @@ export function List({
     hasDividers,
     hasCounter,
     hasMarkers: listStyle !== 'none',
+    edgeCompensation,
   });
 
   const listElement = (
