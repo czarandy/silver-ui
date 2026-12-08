@@ -230,13 +230,14 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
    */
   maxMenuItems?: number;
   /**
-   * Minimum number of trimmed characters before `searchSource.search` runs.
-   * Below it, any pending or in-flight search is abandoned and fetched
-   * suggestions are hidden; the "Create …" suggestion from `hasCreate` is
-   * still offered. An empty query is not affected: with `hasEntriesOnFocus`
-   * it still shows bootstrap results, which hide once typing starts and stay
-   * hidden until the threshold is reached. The threshold is checked on every
-   * keystroke; `debounceMs` only delays searches at or above it.
+   * Minimum number of trimmed characters before `searchSource.search` runs
+   * and the "Create …" suggestion from `hasCreate` is offered. Below it, any
+   * pending or in-flight search is abandoned and the menu closes. The
+   * threshold never applies to an empty query: with `hasEntriesOnFocus`,
+   * focusing an empty input still shows the entries from
+   * `searchSource.bootstrap()`. Those entries hide once typing starts and the
+   * menu stays closed until the threshold is reached. The threshold is checked on every keystroke;
+   * `debounceMs` only delays searches at or above it.
    * @default 0
    */
   minQueryLength?: number;
@@ -457,31 +458,6 @@ export function TagsInput<T extends SearchableItem>({
     [],
   );
 
-  // The "Create …" suggestion for the typed text, unless creation is off, the
-  // text is blank or declined, or a result already has that label.
-  const getCreateSuggestions = useCallback(
-    (searchQuery: string, results: T[]): T[] => {
-      if (!hasCreate || searchQuery.trim() === '' || isAtMaxRef.current) {
-        return [];
-      }
-      const existing = results.some(
-        item => item.label.toLowerCase() === searchQuery.trim().toLowerCase(),
-      );
-      if (existing || buildCreatedItem(searchQuery) == null) {
-        return [];
-      }
-      return [
-        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-        {
-          id: `${CREATABLE_ID_PREFIX}${searchQuery}`,
-          label: `Create "${searchQuery}"`,
-          auxiliaryData: {value: searchQuery},
-        } as T,
-      ];
-    },
-    [buildCreatedItem, hasCreate],
-  );
-
   const filteredSource = useMemo<SearchSource<T>>(
     () => ({
       cancel: () => searchSource.cancel?.(),
@@ -498,13 +474,27 @@ export function TagsInput<T extends SearchableItem>({
         const filteredResults = results.filter(
           item => !selectedIDsRef.current.has(item.id),
         );
+        if (!hasCreate || searchQuery.trim() === '' || isAtMaxRef.current) {
+          return filteredResults;
+        }
+        const existing = filteredResults.some(
+          item => item.label.toLowerCase() === searchQuery.trim().toLowerCase(),
+        );
+        if (existing || buildCreatedItem(searchQuery) == null) {
+          return filteredResults;
+        }
         return [
-          ...getCreateSuggestions(searchQuery, filteredResults),
+          // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+          {
+            id: `${CREATABLE_ID_PREFIX}${searchQuery}`,
+            label: `Create "${searchQuery}"`,
+            auxiliaryData: {value: searchQuery},
+          } as T,
           ...filteredResults,
         ];
       },
     }),
-    [getCreateSuggestions, searchSource],
+    [buildCreatedItem, hasCreate, searchSource],
   );
 
   useImperativeHandle(
@@ -701,9 +691,6 @@ export function TagsInput<T extends SearchableItem>({
         className={classes.input}
         debounceMs={debounceMs}
         emptySearchResultsText={emptySearchResultsText}
-        getItemsBelowMinQueryLength={searchQuery =>
-          getCreateSuggestions(searchQuery, [])
-        }
         hasAutoFocus={hasAutoFocus}
         hasEntriesOnFocus={hasEntriesOnFocus}
         hasReopenOnSelect={hasEntriesOnFocus}

@@ -166,7 +166,7 @@ export const AsyncSearch: Story = {
 export const CreatableWithMinQueryLength: Story = {
   args: {
     description:
-      'Suggestions load after 3 characters; you can create a tag at any length.',
+      'Type at least 3 characters to see suggestions or create a tag.',
     hasCreate: true,
     minQueryLength: 3,
   },

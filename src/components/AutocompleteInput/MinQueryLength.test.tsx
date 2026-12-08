@@ -320,15 +320,14 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
 );
 
 describe('TagsInput minQueryLength with hasCreate', () => {
-  function getInput(): HTMLElement {
-    return screen.getByRole('combobox', {name: 'Tags'});
-  }
-
-  it('offers Create below the threshold without searching', async () => {
-    const user = userEvent.setup();
-    const onChange = vi.fn();
-    const source = spySource();
-    render(
+  function Example({
+    onChange = noop,
+    source,
+  }: {
+    onChange?: (items: SearchableItem[]) => void;
+    source: SearchSource;
+  }) {
+    return (
       <TagsInput
         debounceMs={0}
         hasCreate
@@ -337,87 +336,71 @@ describe('TagsInput minQueryLength with hasCreate', () => {
         onChange={onChange}
         searchSource={source}
         value={[]}
-      />,
+      />
     );
+  }
+
+  function getInput(): HTMLElement {
+    return screen.getByRole('combobox', {name: 'Tags'});
+  }
+
+  function getOptionLabels(): (string | null)[] {
+    return screen
+      .getAllByRole('option', {hidden: true})
+      .map(option => option.textContent);
+  }
+
+  it('does not offer Create below the threshold', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const source = spySource();
+    render(<Example onChange={onChange} source={source} />);
 
     await user.type(getInput(), 'gr');
 
     expect(source.search).not.toHaveBeenCalled();
-    expect(screen.getAllByRole('option', {hidden: true})).toHaveLength(1);
-    expect(screen.getByRole('option', {hidden: true})).toHaveTextContent(
-      'Create "gr"',
-    );
+    expect(getInput()).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.queryByRole('option', {hidden: true}),
+    ).not.toBeInTheDocument();
 
     await user.keyboard('{Enter}');
 
-    expect(onChange).toHaveBeenCalledWith([{id: 'gr', label: 'gr'}], {
-      item: {id: 'gr', label: 'gr'},
-      type: 'create',
-    });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(getInput()).toHaveValue('gr');
   });
 
-  it('adds fetched suggestions once the threshold is reached', async () => {
+  it('offers Create with fetched suggestions once the threshold is reached', async () => {
     const user = userEvent.setup();
     const source = spySource();
-    render(
-      <TagsInput
-        debounceMs={0}
-        hasCreate
-        label="Tags"
-        minQueryLength={3}
-        onChange={() => {}}
-        searchSource={source}
-        value={[]}
-      />,
-    );
+    render(<Example source={source} />);
 
     await user.type(getInput(), 'gra');
 
     expect(source.search).toHaveBeenCalledWith('gra');
-    const options = screen.getAllByRole('option', {hidden: true});
-    expect(options.map(option => option.textContent)).toEqual([
-      'Create "gra"',
-      'Grace Hopper',
-    ]);
+    expect(getOptionLabels()).toEqual(['Create "gra"', 'Grace Hopper']);
 
     await user.type(getInput(), '{Backspace}');
-
-    expect(
-      screen
-        .getAllByRole('option', {hidden: true})
-        .map(option => option.textContent),
-    ).toEqual(['Create "gr"']);
-  });
-
-  it('keeps the menu closed below the threshold when createItem declines the text', async () => {
-    const user = userEvent.setup();
-    const source = spySource();
-    render(
-      <TagsInput
-        createItem={rawValue =>
-          rawValue.length > 1 ? null : {id: rawValue, label: rawValue}
-        }
-        debounceMs={0}
-        hasCreate
-        label="Tags"
-        minQueryLength={3}
-        onChange={() => {}}
-        searchSource={source}
-        value={[]}
-      />,
-    );
-
-    await user.type(getInput(), 'g');
-    expect(screen.getByRole('option', {hidden: true})).toHaveTextContent(
-      'Create "g"',
-    );
-
-    await user.type(getInput(), 'r');
 
     expect(getInput()).toHaveAttribute('aria-expanded', 'false');
     expect(
       screen.queryByRole('option', {hidden: true}),
     ).not.toBeInTheDocument();
-    expect(source.search).not.toHaveBeenCalled();
+  });
+
+  it('creates a tag at the threshold when nothing matches', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Example onChange={onChange} source={spySource()} />);
+
+    await user.type(getInput(), 'xyz');
+    expect(getOptionLabels()).toEqual(['Create "xyz"']);
+
+    await user.keyboard('{Enter}');
+
+    expect(onChange).toHaveBeenCalledWith([{id: 'xyz', label: 'xyz'}], {
+      item: {id: 'xyz', label: 'xyz'},
+      type: 'create',
+    });
   });
 });

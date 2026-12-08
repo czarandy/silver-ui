@@ -76,11 +76,6 @@ export interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   errorText?: string;
   /**
-   * Local items offered for a non-empty query below `minQueryLength`, such as
-   * TagsInput's "Create …" suggestion. They need no search source.
-   */
-  getItemsBelowMinQueryLength?: (query: string) => T[];
-  /**
    * Whether to focus the input on mount.
    * @default false
    */
@@ -122,10 +117,11 @@ export interface BaseAutocompleteInputProps<T extends SearchableItem> {
   maxMenuItems?: number;
   /**
    * Fewer trimmed characters than this, other than an empty query, do not
-   * query `searchSource`: abandoned searches are invalidated and only
-   * `getItemsBelowMinQueryLength` items are offered. An empty query still
-   * bootstraps when `hasEntriesOnFocus` is set. The threshold is checked on
-   * every keystroke; `debounceMs` only delays searches at or above it.
+   * call `searchSource.search`: abandoned searches are invalidated and the
+   * menu closes. It never gates `searchSource.bootstrap()`, which still
+   * supplies the empty-query entries when `hasEntriesOnFocus` is set. The
+   * threshold is checked on every keystroke; `debounceMs` only delays
+   * searches at or above it.
    * @default 0
    */
   minQueryLength?: number;
@@ -214,7 +210,6 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   debounceMs = 150,
   emptySearchResultsText = 'No results found',
   errorText = 'Something went wrong',
-  getItemsBelowMinQueryLength,
   hasAutoFocus = false,
   hasEntriesOnFocus = false,
   hasReopenOnSelect = false,
@@ -330,39 +325,19 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   );
 
   // Below the threshold no search runs: drop any pending or in-flight search
-  // and offer only the local items.
-  const showBelowMinQueryItems = useCallback(
-    (nextQuery: string) => {
-      generationRef.current++;
-      if (timeoutRef.current != null) {
-        clearTimeout(timeoutRef.current);
-      }
-      searchSource.cancel?.();
-      setHasSearched(false);
-      setHasError(false);
-      setIsLoading(false);
-      const localItems = (getItemsBelowMinQueryLength?.(nextQuery) ?? []).slice(
-        0,
-        maxMenuItems,
-      );
-      setResults(localItems);
-      setHighlightedIndex(
-        localItems.findIndex(item => item.isDisabled !== true),
-      );
-      if (localItems.length > 0) {
-        showMenu();
-      } else {
-        setOpen(false);
-      }
-    },
-    [
-      getItemsBelowMinQueryLength,
-      maxMenuItems,
-      searchSource,
-      setOpen,
-      showMenu,
-    ],
-  );
+  // and close the menu.
+  const abandonSearchBelowMinQueryLength = useCallback(() => {
+    generationRef.current++;
+    if (timeoutRef.current != null) {
+      clearTimeout(timeoutRef.current);
+    }
+    searchSource.cancel?.();
+    setResults([]);
+    setHasSearched(false);
+    setHasError(false);
+    setIsLoading(false);
+    setOpen(false);
+  }, [searchSource, setOpen]);
 
   const updateQuery = useCallback(
     (nextQuery: string) => {
@@ -387,7 +362,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
       }
 
       if (isBelowMinQueryLength(nextQuery)) {
-        showBelowMinQueryItems(nextQuery);
+        abandonSearchBelowMinQueryLength();
         return;
       }
 
@@ -410,7 +385,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
       runSearch,
       searchSource,
       setOpen,
-      showBelowMinQueryItems,
+      abandonSearchBelowMinQueryLength,
     ],
   );
 
@@ -596,7 +571,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
             return;
           }
           if (isBelowMinQueryLength(query)) {
-            showBelowMinQueryItems(query);
+            abandonSearchBelowMinQueryLength();
           } else if (query !== '' && results.length === 0) {
             void runSearch(query, 'search');
           } else if (

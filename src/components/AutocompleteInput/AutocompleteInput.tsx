@@ -127,9 +127,10 @@ export type AutocompleteInputProps<T extends SearchableItem = SearchableItem> =
     /**
      * Minimum number of trimmed characters before `searchSource.search` runs.
      * Below it, any pending or in-flight search is abandoned and the menu
-     * closes. An empty query is not affected: with `hasEntriesOnFocus` it
-     * still shows bootstrap results, which hide once typing starts and stay
-     * hidden until the threshold is reached. The threshold is checked on every
+     * closes. The threshold never applies to an empty query: with
+     * `hasEntriesOnFocus`, focusing an empty input still shows the entries
+     * from `searchSource.bootstrap()`. Those entries hide once typing starts
+     * and the menu stays closed until the threshold is reached. The threshold is checked on every
      * keystroke; `debounceMs` only delays searches at or above it.
      * @default 0
      */
