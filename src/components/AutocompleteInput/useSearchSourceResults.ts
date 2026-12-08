@@ -3,28 +3,46 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {
   SearchableItem,
+  SearchResults,
   SearchSource,
 } from 'components/AutocompleteInput/types';
 import useLatest from 'internal/useLatest';
 
-export interface SearchSourceResultsState<T extends SearchableItem> {
+export interface SearchResultsContext {
   /**
-   * Whether the bootstrap or search request for the query failed.
+   * Whether the delivery carries an error.
    */
   hasError: boolean;
   /**
-   * Whether the search for the query completed, so an empty list means no
-   * matches rather than "not searched yet".
-   */
-  hasSearched: boolean;
-  /**
-   * Whether a bootstrap or search request (including the debounce wait) is
-   * still pending for the query.
+   * Whether more results may still arrive for the query.
    */
   isLoading: boolean;
   /**
-   * Bootstrap results, then search results not already listed, capped at
-   * `maxMenuItems`.
+   * Whether some results were not searched for the query.
+   */
+  isPartial: boolean;
+  /**
+   * The query the results are for.
+   */
+  query: string;
+}
+
+export interface SearchSourceResultsState<T extends SearchableItem> {
+  /**
+   * Whether a request for the query failed.
+   */
+  hasError: boolean;
+  /**
+   * Whether the results are a complete answer for a non-empty query, so an
+   * empty list means no matches.
+   */
+  hasSearched: boolean;
+  /**
+   * Whether more results may still arrive for the query.
+   */
+  isLoading: boolean;
+  /**
+   * The results to list, after `transformResults` and `maxMenuItems`.
    */
   results: T[];
 }
@@ -34,7 +52,7 @@ export interface SearchSourceResultsCommit<
 > extends SearchSourceResultsState<T> {
   /**
    * Whether these results update the ones last committed for the same query,
-   * as when search results join the bootstrap results.
+   * as when remote results join local ones.
    */
   isSameQuery: boolean;
   /**
@@ -45,278 +63,188 @@ export interface SearchSourceResultsCommit<
 
 export interface UseSearchSourceResultsOptions<T extends SearchableItem> {
   /**
-   * Debounce delay in milliseconds before `search` runs.
-   */
-  debounceMs: number;
-  /**
-   * Items placed ahead of the merged results once the search completes.
-   */
-  getLeadingItems?: (query: string, results: T[]) => T[];
-  /**
    * Maximum number of results.
    */
   maxMenuItems: number;
   /**
-   * Minimum number of trimmed characters before `search` runs.
-   */
-  minQueryLength: number;
-  /**
-   * Called whenever results or request status change for the current query.
+   * Called whenever a delivery for the current query is committed.
    */
   onCommit: (commit: SearchSourceResultsCommit<T>) => void;
   /**
    * The source to query.
    */
   searchSource: SearchSource<T>;
+  /**
+   * Adjusts each delivery's items before they are capped at `maxMenuItems`.
+   */
+  transformResults?: (items: T[], context: SearchResultsContext) => T[];
 }
 
 export interface SearchSourceResults<
   T extends SearchableItem,
 > extends SearchSourceResultsState<T> {
   /**
-   * Abandon pending requests for the current query, keeping its results.
+   * Abort the current query, keeping its results.
    */
   cancel: () => void;
   /**
-   * Abandon pending requests and empty the results.
+   * Abort the current query and empty the results.
    */
   clear: () => void;
   /**
-   * Fetch results for a query: `bootstrap` right away and, once the query
-   * reaches `minQueryLength`, `search` after the debounce (or right away with
-   * `isImmediate`). With `isDeferred` the fetch waits a microtask and is
-   * skipped if anything cancels, clears or fetches first.
+   * Query the source, aborting the previous query. With `isDeferred` the
+   * query waits a microtask and is skipped if anything cancels, clears or
+   * queries first.
    */
-  fetch: (query: string, options?: FetchOptions) => void;
+  fetch: (query: string, options?: {isDeferred?: boolean}) => void;
   /**
-   * Whether the search for a query at the threshold was abandoned before it
-   * completed, so its results lack search matches.
+   * Whether the last query for `query` was aborted before it finished
+   * loading, so its results may be incomplete.
    */
-  isSearchAbandoned: (query: string) => boolean;
+  isQueryAbandoned: (query: string) => boolean;
+  /**
+   * Let the source warm up, such as when the input gains focus.
+   */
+  preload: () => void;
 }
-
-interface FetchOptions {
-  isDeferred?: boolean;
-  isImmediate?: boolean;
-}
-
-type SearchStatus = 'done' | 'error' | 'idle' | 'pending';
 
 function emptyState<T extends SearchableItem>(): SearchSourceResultsState<T> {
   return {hasError: false, hasSearched: false, isLoading: false, results: []};
 }
 
 /**
- * Fetches, merges and invalidates `SearchSource` results for a combobox.
- * Requests for a query that has since changed, or was cancelled, never
- * update the results.
+ * Runs `SearchSource` queries for a combobox: one query at a time, aborting
+ * the previous one, and ignoring deliveries for aborted queries.
  */
 export function useSearchSourceResults<T extends SearchableItem>({
-  debounceMs,
-  getLeadingItems,
   maxMenuItems,
-  minQueryLength,
   onCommit,
   searchSource,
+  transformResults,
 }: UseSearchSourceResultsOptions<T>): SearchSourceResults<T> {
   const [state, setState] = useState(emptyState<T>);
   const onCommitRef = useLatest(onCommit);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Bumped whenever the query changes or requests are cancelled, so
-  // completions of abandoned requests are ignored.
-  const generationRef = useRef(0);
-  const committedGenerationRef = useRef(-1);
+  const controllerRef = useRef<AbortController | null>(null);
+  // Bumped by every fetch, cancel and clear, so deferred fetches can tell
+  // whether anything happened since they were scheduled.
+  const versionRef = useRef(0);
+  const isAwaitingRef = useRef(false);
+  const queryRef = useRef<string | null>(null);
+  const abandonedQueryRef = useRef<string | null>(null);
+  const committedControllerRef = useRef<AbortController | null>(null);
   const committedResultsRef = useRef<T[]>([]);
-  const bootstrapResultsRef = useRef<T[]>([]);
-  const isBootstrapPendingRef = useRef(false);
-  const hasBootstrapErrorRef = useRef(false);
-  // `null` until the search for the current query completes.
-  const searchResultsRef = useRef<T[] | null>(null);
-  // `pending` covers both the debounce wait and the request in flight.
-  const searchStatusRef = useRef<SearchStatus>('idle');
-
-  const isBelowMinQueryLength = useCallback(
-    (query: string): boolean =>
-      query !== '' && query.trim().length < minQueryLength,
-    [minQueryLength],
-  );
 
   const commit = useCallback(
-    (query: string) => {
-      const bootstrapItems = bootstrapResultsRef.current;
-      const searchItems = searchResultsRef.current;
-      const bootstrapIDs = new Set(bootstrapItems.map(item => item.id));
-      let mergedItems = [
-        ...bootstrapItems,
-        ...(searchItems ?? []).filter(item => !bootstrapIDs.has(item.id)),
-      ];
-      if (searchItems != null && getLeadingItems != null) {
-        mergedItems = [...getLeadingItems(query, mergedItems), ...mergedItems];
-      }
+    (
+      query: string,
+      delivery: SearchResults<T>,
+      controller: AbortController,
+    ) => {
+      const context: SearchResultsContext = {
+        hasError: delivery.error !== undefined,
+        isLoading: delivery.isLoading,
+        isPartial: delivery.isPartial === true,
+        query,
+      };
+      const items =
+        transformResults == null
+          ? delivery.items
+          : transformResults(delivery.items, context);
       const nextState: SearchSourceResultsState<T> = {
-        hasError:
-          searchStatusRef.current === 'error' || hasBootstrapErrorRef.current,
-        hasSearched: searchStatusRef.current === 'done',
-        isLoading:
-          searchStatusRef.current === 'pending' ||
-          isBootstrapPendingRef.current,
-        results: mergedItems.slice(0, maxMenuItems),
+        hasError: context.hasError,
+        hasSearched: !context.isLoading && !context.isPartial && query !== '',
+        isLoading: context.isLoading,
+        results: items.slice(0, maxMenuItems),
       };
       const previousResults = committedResultsRef.current;
-      const isSameQuery =
-        committedGenerationRef.current === generationRef.current;
+      const isSameQuery = committedControllerRef.current === controller;
+      committedControllerRef.current = controller;
       committedResultsRef.current = nextState.results;
-      committedGenerationRef.current = generationRef.current;
+      isAwaitingRef.current = delivery.isLoading;
       setState(nextState);
       onCommitRef.current({...nextState, isSameQuery, previousResults});
     },
-    [getLeadingItems, maxMenuItems],
+    [maxMenuItems, transformResults],
   );
 
-  const loadBootstrap = useCallback(
-    async (query: string, generation: number) => {
-      try {
-        let items = searchSource.bootstrap(query);
-        // Arrays commit synchronously, so focus can open the menu without a
-        // loading render or a microtask delay.
-        if (!Array.isArray(items)) {
-          isBootstrapPendingRef.current = true;
-          commit(query);
-          items = await items;
-        }
-        if (generationRef.current !== generation) {
-          return;
-        }
-        bootstrapResultsRef.current = items;
-      } catch {
-        if (generationRef.current !== generation) {
-          return;
-        }
-        hasBootstrapErrorRef.current = true;
-      }
-      isBootstrapPendingRef.current = false;
-      commit(query);
-    },
-    [commit, searchSource],
-  );
-
-  const loadSearch = useCallback(
-    async (query: string, generation: number) => {
-      try {
-        const items = (await searchSource.search?.(query)) ?? [];
-        if (generationRef.current !== generation) {
-          return;
-        }
-        searchResultsRef.current = items;
-        searchStatusRef.current = 'done';
-      } catch {
-        if (generationRef.current !== generation) {
-          return;
-        }
-        searchStatusRef.current = 'error';
-      }
-      commit(query);
-    },
-    [commit, searchSource],
-  );
-
-  const invalidate = useCallback((): number => {
-    if (timeoutRef.current != null) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
+  const abort = useCallback(() => {
+    versionRef.current++;
+    const controller = controllerRef.current;
+    if (controller == null) {
+      return;
     }
-    searchSource.cancel?.();
-    isBootstrapPendingRef.current = false;
-    if (searchStatusRef.current === 'pending') {
-      searchStatusRef.current = 'idle';
+    if (isAwaitingRef.current) {
+      abandonedQueryRef.current = queryRef.current;
     }
-    return ++generationRef.current;
-  }, [searchSource]);
+    isAwaitingRef.current = false;
+    controllerRef.current = null;
+    controller.abort();
+  }, []);
 
   const cancel = useCallback(() => {
-    invalidate();
+    abort();
     setState(previous =>
       previous.isLoading ? {...previous, isLoading: false} : previous,
     );
-  }, [invalidate]);
-
-  const reset = useCallback(() => {
-    bootstrapResultsRef.current = [];
-    hasBootstrapErrorRef.current = false;
-    searchResultsRef.current = null;
-    searchStatusRef.current = 'idle';
-  }, []);
+  }, [abort]);
 
   const clear = useCallback(() => {
-    invalidate();
-    reset();
+    abort();
+    abandonedQueryRef.current = null;
     committedResultsRef.current = [];
     setState(emptyState<T>());
-  }, [invalidate, reset]);
+  }, [abort]);
 
   const fetch = useCallback(
-    (
-      query: string,
-      {isDeferred = false, isImmediate = false}: FetchOptions = {},
-    ): void => {
+    (query: string, {isDeferred = false}: {isDeferred?: boolean} = {}) => {
       if (isDeferred) {
-        const deferredGeneration = generationRef.current;
+        const version = versionRef.current;
         queueMicrotask(() => {
-          if (generationRef.current === deferredGeneration) {
-            fetch(query, {isImmediate});
+          if (versionRef.current === version) {
+            fetch(query);
           }
         });
         return;
       }
-      const generation = invalidate();
-      reset();
-      const isSearching = query !== '' && !isBelowMinQueryLength(query);
-      const hasSearch = searchSource.search != null;
-      if (isSearching && !hasSearch) {
-        // Bootstrap results are the full matches: nothing more to wait for.
-        searchResultsRef.current = [];
-        searchStatusRef.current = 'done';
-      } else if (isSearching) {
-        searchStatusRef.current = 'pending';
+      abort();
+      const controller = new AbortController();
+      controllerRef.current = controller;
+      queryRef.current = query;
+      abandonedQueryRef.current = null;
+      isAwaitingRef.current = true;
+      try {
+        searchSource.query(query, {
+          onResults: delivery => {
+            if (!controller.signal.aborted) {
+              commit(query, delivery, controller);
+            }
+          },
+          signal: controller.signal,
+        });
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          commit(query, {error, isLoading: false, items: []}, controller);
+        }
       }
-      void loadBootstrap(query, generation);
-      if (!isSearching || !hasSearch) {
-        return;
-      }
-      if (isImmediate || debounceMs <= 0) {
-        void loadSearch(query, generation);
-        return;
-      }
-      timeoutRef.current = setTimeout(() => {
-        timeoutRef.current = null;
-        void loadSearch(query, generation);
-      }, debounceMs);
     },
-    [
-      debounceMs,
-      invalidate,
-      isBelowMinQueryLength,
-      loadBootstrap,
-      loadSearch,
-      reset,
-      searchSource,
-    ],
+    [abort, commit, searchSource],
   );
 
-  const isSearchAbandoned = useCallback(
-    (query: string): boolean =>
-      query !== '' &&
-      !isBelowMinQueryLength(query) &&
-      searchStatusRef.current === 'idle',
-    [isBelowMinQueryLength],
+  const isQueryAbandoned = useCallback(
+    (query: string): boolean => abandonedQueryRef.current === query,
+    [],
   );
 
-  // A replaced source, or unmounting, abandons requests to the old source.
+  const preload = useCallback(() => {
+    searchSource.preload?.();
+  }, [searchSource]);
+
+  // Replacing the source, or unmounting, abandons queries to the old one.
   useEffect(() => {
     return () => {
       cancel();
     };
-  }, [cancel]);
+  }, [cancel, searchSource]);
 
-  return {...state, cancel, clear, fetch, isSearchAbandoned};
+  return {...state, cancel, clear, fetch, isQueryAbandoned, preload};
 }

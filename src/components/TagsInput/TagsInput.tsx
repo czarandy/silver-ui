@@ -6,7 +6,6 @@ import {
   useEffect,
   useImperativeHandle,
   useId,
-  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -16,7 +15,11 @@ import {
   type Ref,
 } from 'react';
 import {BaseAutocompleteInput} from 'components/AutocompleteInput';
-import type {SearchableItem, SearchSource} from 'components/AutocompleteInput';
+import type {
+  SearchableItem,
+  SearchResultsContext,
+  SearchSource,
+} from 'components/AutocompleteInput';
 import {Button} from 'components/Button';
 import {
   Field,
@@ -145,11 +148,6 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
    */
   createItemOnBlur?: (rawValue: string) => T | null;
   /**
-   * Debounce delay in milliseconds before search runs.
-   * @default 150
-   */
-  debounceMs?: number;
-  /**
    * Supporting text rendered below the label.
    */
   description?: ReactNode;
@@ -182,8 +180,8 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
    */
   hasClear?: boolean;
   /**
-   * Whether focusing an empty input opens the menu with the results of
-   * `searchSource.bootstrap('')`, such as recent selections.
+   * Whether focusing an empty input opens the menu with the search source's
+   * results for an empty query, such as recent selections.
    * @default false
    */
   hasEntriesOnFocus?: boolean;
@@ -231,15 +229,6 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
    */
   maxMenuItems?: number;
   /**
-   * Minimum number of trimmed characters before `searchSource.search` runs
-   * and the "Create …" suggestion from `hasCreate` is offered. Below it, only
-   * the quick results from `searchSource.bootstrap(query)` are shown, and any
-   * pending or in-flight search is abandoned. The threshold is checked on
-   * every keystroke; `debounceMs` only delays searches at or above it.
-   * @default 0
-   */
-  minQueryLength?: number;
-  /**
    * Called when focus leaves the tags-input.
    */
   onBlur?: (event: FocusEvent<HTMLDivElement>) => void;
@@ -276,9 +265,10 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
     state: TagsInputTagState,
   ) => ReactNode;
   /**
-   * Provides results for the menu. Use `createStaticSearchSource` for
-   * in-memory data, or implement {@link SearchSource} for async/remote
-   * search.
+   * Provides results for the menu: `createStaticSearchSource` for a fixed
+   * list, `createRemoteSearchSource` for server search (with its debounce and
+   * minimum query length), and `combineSearchSources` to show quick local
+   * results ahead of remote ones.
    */
   searchSource: SearchSource<T>;
   /**
@@ -325,7 +315,6 @@ function isCreatableItem<T extends SearchableItem>(item: T): boolean {
 export function TagsInput<T extends SearchableItem>({
   className,
   'data-testid': dataTestId,
-  debounceMs,
   description,
   emptySearchResultsText,
   endContent,
@@ -348,7 +337,6 @@ export function TagsInput<T extends SearchableItem>({
   labelTooltip,
   maxEntries,
   maxMenuItems,
-  minQueryLength,
   onBlur,
   onChange,
   onFocus,
@@ -482,27 +470,20 @@ export function TagsInput<T extends SearchableItem>({
     [buildCreatedItem, hasCreate],
   );
 
-  // Leaves already-selected items out of both result tiers.
-  const filteredSource = useMemo<SearchSource<T>>(() => {
-    const leaveOutSelected = (items: T[]): T[] =>
-      items.filter(item => !selectedIDsRef.current.has(item.id));
-    const source: SearchSource<T> = {
-      cancel: () => searchSource.cancel?.(),
-      // Not `async`: synchronous arrays must stay synchronous so focus opens
-      // the menu without a loading render.
-      bootstrap(searchQuery): T[] | Promise<T[]> {
-        const results = searchSource.bootstrap(searchQuery);
-        return Array.isArray(results)
-          ? leaveOutSelected(results)
-          : results.then(leaveOutSelected);
-      },
-    };
-    if (searchSource.search != null) {
-      source.search = async searchQuery =>
-        leaveOutSelected((await searchSource.search?.(searchQuery)) ?? []);
-    }
-    return source;
-  }, [searchSource]);
+  // Leaves selected tags out of each delivery and, once the query is fully
+  // answered, offers to create a tag from it.
+  const transformResults = useCallback(
+    (items: T[], context: SearchResultsContext): T[] => {
+      const remaining = items.filter(
+        item => !selectedIDsRef.current.has(item.id),
+      );
+      if (context.isLoading || context.isPartial || context.hasError) {
+        return remaining;
+      }
+      return [...getCreateSuggestions(context.query, remaining), ...remaining];
+    },
+    [getCreateSuggestions],
+  );
 
   useImperativeHandle(
     handleRef,
@@ -696,9 +677,7 @@ export function TagsInput<T extends SearchableItem>({
         ariaDescribedBy={describedBy}
         ariaLabel={inputGroup != null ? label : undefined}
         className={classes.input}
-        debounceMs={debounceMs}
         emptySearchResultsText={emptySearchResultsText}
-        getLeadingItems={getCreateSuggestions}
         hasAutoFocus={hasAutoFocus}
         hasEntriesOnFocus={hasEntriesOnFocus}
         hasReopenOnSelect={hasEntriesOnFocus}
@@ -706,7 +685,6 @@ export function TagsInput<T extends SearchableItem>({
         isDisabled={isDisabled || isAtMax}
         isReadOnly={isReadOnly}
         maxMenuItems={maxMenuItems}
-        minQueryLength={minQueryLength}
         onChange={item => {
           if (item == null) {
             return;
@@ -755,8 +733,9 @@ export function TagsInput<T extends SearchableItem>({
         query={queryValue}
         ref={inputRef}
         renderItem={renderItem}
-        searchSource={filteredSource}
+        searchSource={searchSource}
         size={size}
+        transformResults={transformResults}
         value={null}
       />
       {isNonEmptyReactNode(endContent) ? (

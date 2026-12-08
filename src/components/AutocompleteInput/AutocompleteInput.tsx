@@ -53,11 +53,6 @@ export type AutocompleteInputProps<T extends SearchableItem = SearchableItem> =
      */
     'data-testid'?: string;
     /**
-     * Debounce delay in milliseconds before search runs.
-     * @default 150
-     */
-    debounceMs?: number;
-    /**
      * Supporting text rendered below the label.
      */
     description?: ReactNode;
@@ -82,8 +77,8 @@ export type AutocompleteInputProps<T extends SearchableItem = SearchableItem> =
      */
     hasClear?: boolean;
     /**
-     * Whether focusing an empty input opens the menu with the results of
-     * `searchSource.bootstrap('')`, such as recent selections.
+     * Whether focusing an empty input opens the menu with the search source's
+     * results for an empty query, such as recent selections.
      * @default false
      */
     hasEntriesOnFocus?: boolean;
@@ -126,15 +121,6 @@ export type AutocompleteInputProps<T extends SearchableItem = SearchableItem> =
      */
     maxMenuItems?: number;
     /**
-     * Minimum number of trimmed characters before `searchSource.search` runs.
-     * Below it, only the quick results from `searchSource.bootstrap(query)`
-     * are shown, and any pending or in-flight search is abandoned. The
-     * threshold is checked on every keystroke; `debounceMs` only delays
-     * searches at or above it.
-     * @default 0
-     */
-    minQueryLength?: number;
-    /**
      * Called when selection changes.
      */
     onChange: (item: T | null) => void;
@@ -159,9 +145,10 @@ export type AutocompleteInputProps<T extends SearchableItem = SearchableItem> =
      */
     renderItem?: (item: T, query: string) => ReactNode;
     /**
-     * Provides results for the menu. Use `createStaticSearchSource` for
-     * in-memory data, or implement {@link SearchSource} for async/remote
-     * search.
+     * Provides results for the menu: `createStaticSearchSource` for a fixed
+     * list, `createRemoteSearchSource` for server search (with its debounce and
+     * minimum query length), and `combineSearchSources` to show quick local
+     * results ahead of remote ones.
      */
     searchSource: SearchSource<T>;
     /**
@@ -222,7 +209,6 @@ const styles = {
 export function AutocompleteInput<T extends SearchableItem>({
   className,
   'data-testid': dataTestId,
-  debounceMs,
   description,
   emptySearchResultsText,
   errorText,
@@ -239,7 +225,6 @@ export function AutocompleteInput<T extends SearchableItem>({
   labelIcon,
   labelTooltip,
   maxMenuItems,
-  minQueryLength,
   onChange,
   onOpenChange,
   onQueryChange,
@@ -375,7 +360,6 @@ export function AutocompleteInput<T extends SearchableItem>({
         ariaDescribedBy={describedBy}
         ariaLabel={inputGroup != null ? label : undefined}
         className={showTag ? styles.inputHidden : undefined}
-        debounceMs={debounceMs}
         emptySearchResultsText={emptySearchResultsText}
         errorText={errorText}
         hasAutoFocus={hasAutoFocus}
@@ -385,7 +369,6 @@ export function AutocompleteInput<T extends SearchableItem>({
         isReadOnly={isReadOnly}
         isRequired={isRequired}
         maxMenuItems={maxMenuItems}
-        minQueryLength={minQueryLength}
         onChange={item => {
           setIsEditing(false);
           setQueryValue('');

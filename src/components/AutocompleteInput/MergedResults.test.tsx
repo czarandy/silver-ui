@@ -3,9 +3,14 @@ import userEvent from '@testing-library/user-event';
 import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {AutocompleteInput} from 'components/AutocompleteInput/AutocompleteInput';
 import {
+  combineSearchSources,
+  createLocalSearchSource,
+  createRemoteSearchSource,
   createStaticSearchSource,
-  type SearchableItem,
-  type SearchSource,
+} from 'components/AutocompleteInput/searchSources';
+import type {
+  SearchableItem,
+  SearchSource,
 } from 'components/AutocompleteInput/types';
 import {TagsInput} from 'components/TagsInput/TagsInput';
 
@@ -30,6 +35,20 @@ function deferredResults() {
     },
   );
   return {promise, reject, resolve};
+}
+
+// Local matches from `localItems`, then a remote search answered by
+// `searchRemote`.
+function localAndRemote(
+  localItems: SearchableItem[],
+  searchRemote: (query: string) => Promise<SearchableItem[]> | SearchableItem[],
+): SearchSource {
+  return combineSearchSources(
+    createLocalSearchSource(query =>
+      localItems.filter(item => matches(item, query)),
+    ),
+    createRemoteSearchSource(searchRemote, {debounceMs: 0}),
+  );
 }
 
 function getOptionLabels(): (string | null)[] {
@@ -58,12 +77,11 @@ beforeAll(() => {
 });
 
 describe.each(['AutocompleteInput', 'TagsInput'] as const)(
-  '%s merged bootstrap and search results',
+  '%s with combined local and remote sources',
   component => {
     function Example({source}: {source: SearchSource}) {
       return component === 'AutocompleteInput' ? (
         <AutocompleteInput
-          debounceMs={0}
           label="Person"
           onChange={() => {}}
           searchSource={source}
@@ -71,7 +89,6 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
         />
       ) : (
         <TagsInput
-          debounceMs={0}
           label="Person"
           onChange={() => {}}
           searchSource={source}
@@ -84,21 +101,19 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       return screen.getByRole('combobox', {name: 'Person'});
     }
 
-    it('lists bootstrap results first, then new search results', async () => {
+    it('lists local results first, then new remote results', async () => {
       const user = userEvent.setup();
       render(
         <Example
-          source={{
-            bootstrap: query =>
-              [katherine].filter(item => matches(item, query)),
-            search: query => items.filter(item => matches(item, query)),
-          }}
+          source={localAndRemote([katherine], query =>
+            items.filter(item => matches(item, query)),
+          )}
         />,
       );
 
       await user.type(getInput(), 'a');
 
-      // Katherine is in both tiers but listed once, in bootstrap order.
+      // Katherine is in both sources but listed once, in local order.
       expect(getOptionLabels()).toEqual([
         'Katherine Johnson',
         'Ada Lovelace',
@@ -106,26 +121,25 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       ]);
     });
 
-    it('calls bootstrap with the query on every change', async () => {
+    it('matches locally on every change', async () => {
       const user = userEvent.setup();
-      const bootstrap = vi.fn((_query: string) => []);
-      render(<Example source={{bootstrap, search: () => []}} />);
+      const searchLocal = vi.fn((_query: string) => []);
+      render(<Example source={createLocalSearchSource(searchLocal)} />);
 
       await user.type(getInput(), 'ad');
 
-      expect(bootstrap.mock.calls).toEqual([['a'], ['ad']]);
+      expect(searchLocal.mock.calls).toEqual([['a'], ['ad']]);
     });
 
-    it('shows bootstrap results while the search loads and keeps the highlight', async () => {
+    it('shows local results while the remote search loads and keeps the highlight', async () => {
       const user = userEvent.setup();
       const pending = deferredResults();
       render(
         <Example
-          source={{
-            bootstrap: query =>
-              [grace, katherine].filter(item => matches(item, query)),
-            search: async () => pending.promise,
-          }}
+          source={localAndRemote(
+            [grace, katherine],
+            async () => pending.promise,
+          )}
         />,
       );
 
@@ -166,15 +180,12 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       );
     });
 
-    it('keeps bootstrap results when the search fails', async () => {
+    it('keeps local results when the remote search fails', async () => {
       const user = userEvent.setup();
       const pending = deferredResults();
       render(
         <Example
-          source={{
-            bootstrap: query => [grace].filter(item => matches(item, query)),
-            search: async () => pending.promise,
-          }}
+          source={localAndRemote([grace], async () => pending.promise)}
         />,
       );
 
@@ -188,7 +199,7 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       expect(screen.getByText('Something went wrong')).toBeInTheDocument();
     });
 
-    it('ignores a bootstrap for an earlier query', async () => {
+    it('ignores remote results for an earlier query', async () => {
       const user = userEvent.setup();
       const pendingByQuery = new Map<
         string,
@@ -196,27 +207,28 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       >();
       render(
         <Example
-          source={{
-            bootstrap: async query => {
+          source={createRemoteSearchSource(
+            async query => {
               const pending = deferredResults();
               pendingByQuery.set(query, pending);
               return pending.promise;
             },
-          }}
+            {debounceMs: 0},
+          )}
         />,
       );
 
       await user.type(getInput(), 'ad');
       await act(async () => {
-        pendingByQuery.get('a')?.resolve([grace]);
         pendingByQuery.get('ad')?.resolve([ada]);
-        await pendingByQuery.get('ad')?.promise;
+        pendingByQuery.get('a')?.resolve([grace]);
+        await pendingByQuery.get('a')?.promise;
       });
 
       expect(getOptionLabels()).toEqual(['Ada Lovelace']);
     });
 
-    it('needs no search when bootstrap returns every match', async () => {
+    it('shows a local source without loading, with an empty state', async () => {
       const user = userEvent.setup();
       render(<Example source={createStaticSearchSource(items)} />);
 
@@ -235,23 +247,20 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
   },
 );
 
-describe('TagsInput merged results', () => {
+describe('TagsInput with combined sources', () => {
   function getInput(): HTMLElement {
     return screen.getByRole('combobox', {name: 'Tags'});
   }
 
-  it('leaves selected tags out of both tiers', async () => {
+  it('leaves selected tags out of local and remote results', async () => {
     const user = userEvent.setup();
     render(
       <TagsInput
-        debounceMs={0}
         label="Tags"
         onChange={() => {}}
-        searchSource={{
-          bootstrap: query =>
-            [grace, katherine].filter(item => matches(item, query)),
-          search: query => items.filter(item => matches(item, query)),
-        }}
+        searchSource={localAndRemote([grace, katherine], query =>
+          items.filter(item => matches(item, query)),
+        )}
         value={[grace]}
       />,
     );
@@ -261,22 +270,18 @@ describe('TagsInput merged results', () => {
     expect(getOptionLabels()).toEqual(['Katherine Johnson', 'Ada Lovelace']);
   });
 
-  it('offers Create once the search completes, unless a result has that label', async () => {
+  it('offers Create once the remote search completes, unless a result has that label', async () => {
     const user = userEvent.setup();
     let pending = deferredResults();
     render(
       <TagsInput
-        debounceMs={0}
         hasCreate
         label="Tags"
         onChange={() => {}}
-        searchSource={{
-          bootstrap: query => [ada].filter(item => matches(item, query)),
-          search: async () => {
-            pending = deferredResults();
-            return pending.promise;
-          },
-        }}
+        searchSource={localAndRemote([ada], async () => {
+          pending = deferredResults();
+          return pending.promise;
+        })}
         value={[]}
       />,
     );
@@ -296,7 +301,7 @@ describe('TagsInput merged results', () => {
       pending.resolve([]);
       await pending.promise;
     });
-    // The bootstrap result already has the typed label.
+    // The local result already has the typed label.
     expect(getOptionLabels()).toEqual(['Ada Lovelace']);
   });
 });

@@ -2,6 +2,11 @@ import {act, fireEvent, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import {AutocompleteInput} from 'components/AutocompleteInput/AutocompleteInput';
+import {
+  combineSearchSources,
+  createLocalSearchSource,
+  createRemoteSearchSource,
+} from 'components/AutocompleteInput/searchSources';
 import type {
   SearchableItem,
   SearchSource,
@@ -20,18 +25,26 @@ function matches(item: SearchableItem, query: string): boolean {
   return item.label.toLowerCase().includes(query.trim().toLowerCase());
 }
 
-// `bootstrap` returns the matching "recent" items; `search` matches them all.
-function spySource(recentIDs: string[] = ['ada']) {
+// Recent items matched locally, ahead of a remote search over every item.
+function spySource({
+  debounceMs = 0,
+  minQueryLength,
+  recentIDs = ['ada'],
+}: {debounceMs?: number; minQueryLength?: number; recentIDs?: string[]} = {}) {
   const recents = items.filter(item => recentIDs.includes(item.id));
-  return {
-    bootstrap: vi.fn((query: string) =>
-      recents.filter(item => matches(item, query)),
-    ),
-    cancel: vi.fn(),
-    search: vi.fn((query: string) =>
-      items.filter(item => matches(item, query)),
-    ),
-  };
+  const searchLocal = vi.fn((query: string) =>
+    recents.filter(item => matches(item, query)),
+  );
+  const searchRemote = vi.fn((query: string, _signal: AbortSignal) =>
+    items.filter(item => matches(item, query)),
+  );
+  const source = combineSearchSources(
+    createLocalSearchSource(searchLocal),
+    createRemoteSearchSource(searchRemote, {debounceMs, minQueryLength}),
+  );
+  const remoteQueries = (): string[] =>
+    searchRemote.mock.calls.map(([query]) => query);
+  return {remoteQueries, searchLocal, searchRemote, source};
 }
 
 function deferredResults() {
@@ -68,27 +81,21 @@ afterEach(() => {
 });
 
 describe.each(['AutocompleteInput', 'TagsInput'] as const)(
-  '%s minQueryLength',
+  '%s with a remote minQueryLength',
   component => {
     function Example({
-      debounceMs = 0,
       hasEntriesOnFocus = false,
-      minQueryLength,
       onChange = noop,
       source,
     }: {
-      debounceMs?: number;
       hasEntriesOnFocus?: boolean;
-      minQueryLength?: number;
       onChange?: (item: SearchableItem) => void;
       source: SearchSource;
     }) {
       return component === 'AutocompleteInput' ? (
         <AutocompleteInput
-          debounceMs={debounceMs}
           hasEntriesOnFocus={hasEntriesOnFocus}
           label="Person"
-          minQueryLength={minQueryLength}
           onChange={item => {
             if (item != null) {
               onChange(item);
@@ -99,10 +106,8 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
         />
       ) : (
         <TagsInput
-          debounceMs={debounceMs}
           hasEntriesOnFocus={hasEntriesOnFocus}
           label="Person"
-          minQueryLength={minQueryLength}
           onChange={(_items, change) => {
             if (change.type === 'add') {
               onChange(change.item);
@@ -118,59 +123,59 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       return screen.getByRole('combobox', {name: 'Person'});
     }
 
-    it('searches from the first character when omitted', async () => {
+    it('searches remotely from the first character by default', async () => {
       const user = userEvent.setup();
-      const source = spySource();
-      render(<Example source={source} />);
+      const spy = spySource();
+      render(<Example source={spy.source} />);
 
       await user.type(getInput(), 'g');
 
-      expect(source.search).toHaveBeenCalledWith('g');
+      expect(spy.remoteQueries()).toEqual(['g']);
       expect(getOptionLabels()).toEqual(['Grace Hopper']);
     });
 
-    it('shows only bootstrap matches until the threshold, then searches', async () => {
+    it('shows only local matches until the threshold, then searches', async () => {
       const user = userEvent.setup();
-      const source = spySource();
-      render(<Example minQueryLength={2} source={source} />);
+      const spy = spySource({minQueryLength: 2});
+      render(<Example source={spy.source} />);
 
-      // Every item contains "a", but only the recent one is offered.
+      // Every item contains "a", but only the recent one is local.
       await user.type(getInput(), 'a');
 
-      expect(source.bootstrap).toHaveBeenLastCalledWith('a');
-      expect(source.search).not.toHaveBeenCalled();
+      expect(spy.searchLocal).toHaveBeenLastCalledWith('a');
+      expect(spy.remoteQueries()).toEqual([]);
       expect(getOptionLabels()).toEqual(['Ada Lovelace']);
 
       await user.clear(getInput());
       await user.type(getInput(), 'g');
 
-      expect(source.search).not.toHaveBeenCalled();
+      expect(spy.remoteQueries()).toEqual([]);
+      // No local match, and no "No results found" before searching.
       expect(getInput()).toHaveAttribute('aria-expanded', 'false');
       expect(getOptionLabels()).toEqual([]);
 
       await user.type(getInput(), 'r');
 
-      expect(source.search).toHaveBeenCalledTimes(1);
-      expect(source.search).toHaveBeenCalledWith('gr');
+      expect(spy.remoteQueries()).toEqual(['gr']);
       expect(getInput()).toHaveAttribute('aria-expanded', 'true');
       expect(getOptionLabels()).toEqual(['Grace Hopper']);
     });
 
     it('measures the trimmed query', async () => {
       const user = userEvent.setup();
-      const source = spySource();
-      render(<Example minQueryLength={2} source={source} />);
+      const spy = spySource({minQueryLength: 2});
+      render(<Example source={spy.source} />);
 
       await user.type(getInput(), ' g ');
 
-      expect(source.search).not.toHaveBeenCalled();
+      expect(spy.remoteQueries()).toEqual([]);
       expect(getInput()).toHaveAttribute('aria-expanded', 'false');
     });
 
-    it('drops search results when the query falls below the threshold', async () => {
+    it('drops remote results when the query falls below the threshold', async () => {
       const user = userEvent.setup();
-      const source = spySource();
-      render(<Example minQueryLength={2} source={source} />);
+      const spy = spySource({minQueryLength: 2});
+      render(<Example source={spy.source} />);
 
       await user.type(getInput(), 'gr');
       expect(getOptionLabels()).toEqual(['Grace Hopper']);
@@ -180,121 +185,121 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       expect(getInput()).toHaveAttribute('aria-expanded', 'false');
       expect(getOptionLabels()).toEqual([]);
 
-      // Arrow keys refetch bootstrap results only.
+      // Arrow keys query again, still below the threshold.
       await user.keyboard('{ArrowDown}');
-      expect(source.bootstrap).toHaveBeenLastCalledWith('g');
-      expect(source.search).toHaveBeenCalledTimes(1);
+      expect(spy.searchLocal).toHaveBeenLastCalledWith('g');
+      expect(spy.remoteQueries()).toEqual(['gr']);
       expect(getInput()).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('keeps the menu closed when the query is cleared', async () => {
       const user = userEvent.setup();
-      const source = spySource();
-      render(<Example minQueryLength={2} source={source} />);
+      const spy = spySource({minQueryLength: 2});
+      render(<Example source={spy.source} />);
 
       await user.type(getInput(), 'gr');
       await user.clear(getInput());
 
       expect(getInput()).toHaveAttribute('aria-expanded', 'false');
-      expect(source.bootstrap).not.toHaveBeenCalledWith('');
+      expect(spy.searchLocal).not.toHaveBeenCalledWith('');
     });
 
-    it('drops a stale async search and clears loading below the threshold', async () => {
+    it('aborts a pending remote search below the threshold and ignores it', async () => {
       const user = userEvent.setup();
-      const deferred = deferredResults();
-      const cancel = vi.fn();
-      const source: SearchSource = {
-        bootstrap: () => [],
-        cancel,
-        search: vi.fn(async () => deferred.promise),
-      };
-      render(<Example minQueryLength={2} source={source} />);
+      const pending = deferredResults();
+      const signals: AbortSignal[] = [];
+      const source = createRemoteSearchSource(
+        async (_query, signal) => {
+          signals.push(signal);
+          return pending.promise;
+        },
+        {debounceMs: 0, minQueryLength: 2},
+      );
+      render(<Example source={source} />);
 
       await user.type(getInput(), 'gr');
       expect(screen.getByRole('status', {name: 'Loading'})).toBeInTheDocument();
-      cancel.mockClear();
 
       await user.type(getInput(), '{Backspace}');
 
-      expect(cancel).toHaveBeenCalled();
+      expect(signals[0].aborted).toBe(true);
       expect(
         screen.queryByRole('status', {name: 'Loading'}),
       ).not.toBeInTheDocument();
       expect(getInput()).toHaveAttribute('aria-expanded', 'false');
 
       await act(async () => {
-        deferred.resolve([items[1]]);
-        await deferred.promise;
+        pending.resolve([items[1]]);
+        await pending.promise;
       });
 
       expect(getInput()).toHaveAttribute('aria-expanded', 'false');
       expect(getOptionLabels()).toEqual([]);
     });
 
-    it('bootstraps on every keystroke but debounces only searches at the threshold', async () => {
+    it('matches locally on every keystroke but debounces remote searches', async () => {
       vi.useFakeTimers();
-      const source = spySource();
-      render(<Example debounceMs={300} minQueryLength={3} source={source} />);
+      const spy = spySource({debounceMs: 300, minQueryLength: 3});
+      render(<Example source={spy.source} />);
 
       fireEvent.change(getInput(), {target: {value: 'gr'}});
-      expect(source.bootstrap).toHaveBeenLastCalledWith('gr');
+      expect(spy.searchLocal).toHaveBeenLastCalledWith('gr');
       await act(async () => {
         await vi.advanceTimersByTimeAsync(300);
       });
-      expect(source.search).not.toHaveBeenCalled();
+      expect(spy.remoteQueries()).toEqual([]);
 
-      // A search scheduled at the threshold is abandoned when the query drops
-      // below it before the debounce elapses.
+      // A search waiting on the debounce is abandoned when the query drops
+      // below the threshold.
       fireEvent.change(getInput(), {target: {value: 'gra'}});
       fireEvent.change(getInput(), {target: {value: 'gr'}});
       await act(async () => {
         await vi.advanceTimersByTimeAsync(300);
       });
-      expect(source.search).not.toHaveBeenCalled();
+      expect(spy.remoteQueries()).toEqual([]);
 
       fireEvent.change(getInput(), {target: {value: 'gra'}});
-      expect(source.bootstrap).toHaveBeenLastCalledWith('gra');
+      expect(spy.searchLocal).toHaveBeenLastCalledWith('gra');
       await act(async () => {
         await vi.advanceTimersByTimeAsync(299);
       });
-      expect(source.search).not.toHaveBeenCalled();
+      expect(spy.remoteQueries()).toEqual([]);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1);
       });
-      expect(source.search).toHaveBeenCalledTimes(1);
-      expect(source.search).toHaveBeenCalledWith('gra');
+      expect(spy.remoteQueries()).toEqual(['gra']);
     });
 
-    it('narrows the focus entries by bootstrap until the threshold', async () => {
+    it('narrows the focus entries locally until the threshold', async () => {
       const user = userEvent.setup();
-      const source = spySource(['ada', 'grace']);
-      render(<Example hasEntriesOnFocus minQueryLength={2} source={source} />);
+      const spy = spySource({minQueryLength: 2, recentIDs: ['ada', 'grace']});
+      render(<Example hasEntriesOnFocus source={spy.source} />);
 
       await user.click(getInput());
-      expect(source.bootstrap).toHaveBeenLastCalledWith('');
+      expect(spy.searchLocal).toHaveBeenLastCalledWith('');
       expect(getOptionLabels()).toEqual(['Ada Lovelace', 'Grace Hopper']);
 
       await user.type(getInput(), 'g');
-      expect(source.bootstrap).toHaveBeenLastCalledWith('g');
-      expect(source.search).not.toHaveBeenCalled();
+      expect(spy.searchLocal).toHaveBeenLastCalledWith('g');
+      expect(spy.remoteQueries()).toEqual([]);
       expect(getOptionLabels()).toEqual(['Grace Hopper']);
 
       await user.type(getInput(), 'r');
-      expect(source.search).toHaveBeenCalledWith('gr');
-      // Grace comes from both tiers but is listed once.
+      expect(spy.remoteQueries()).toEqual(['gr']);
+      // Grace comes from both sources but is listed once.
       expect(getOptionLabels()).toEqual(['Grace Hopper']);
 
       await user.clear(getInput());
-      expect(source.bootstrap).toHaveBeenLastCalledWith('');
+      expect(spy.searchLocal).toHaveBeenLastCalledWith('');
       expect(getOptionLabels()).toEqual(['Ada Lovelace', 'Grace Hopper']);
     });
 
     it('does not search a below-threshold query on refocus', async () => {
       const user = userEvent.setup();
-      const source = spySource();
+      const spy = spySource({minQueryLength: 2});
       render(
         <>
-          <Example minQueryLength={2} source={source} />
+          <Example source={spy.source} />
           <button type="button">Elsewhere</button>
         </>,
       );
@@ -303,17 +308,15 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       await user.click(screen.getByRole('button', {name: 'Elsewhere'}));
       await user.click(getInput());
 
-      expect(source.search).not.toHaveBeenCalled();
+      expect(spy.remoteQueries()).toEqual([]);
       expect(getInput()).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('selects a result found at the threshold', async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
-      const source = spySource();
-      render(
-        <Example minQueryLength={2} onChange={onChange} source={source} />,
-      );
+      const spy = spySource({minQueryLength: 2});
+      render(<Example onChange={onChange} source={spy.source} />);
 
       await user.type(getInput(), 'gr');
       await user.keyboard('{Enter}');
@@ -325,7 +328,7 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
   },
 );
 
-describe('TagsInput minQueryLength with hasCreate', () => {
+describe('TagsInput Create with a remote minQueryLength', () => {
   function Example({
     onChange = noop,
     source,
@@ -335,10 +338,8 @@ describe('TagsInput minQueryLength with hasCreate', () => {
   }) {
     return (
       <TagsInput
-        debounceMs={0}
         hasCreate
         label="Tags"
-        minQueryLength={3}
         onChange={onChange}
         searchSource={source}
         value={[]}
@@ -353,12 +354,12 @@ describe('TagsInput minQueryLength with hasCreate', () => {
   it('does not offer Create below the threshold', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    const source = spySource();
-    render(<Example onChange={onChange} source={source} />);
+    const spy = spySource({minQueryLength: 3});
+    render(<Example onChange={onChange} source={spy.source} />);
 
     await user.type(getInput(), 'gr');
 
-    expect(source.search).not.toHaveBeenCalled();
+    expect(spy.remoteQueries()).toEqual([]);
     expect(getInput()).toHaveAttribute('aria-expanded', 'false');
     expect(getOptionLabels()).toEqual([]);
 
@@ -370,12 +371,12 @@ describe('TagsInput minQueryLength with hasCreate', () => {
 
   it('offers Create ahead of the results once the threshold is reached', async () => {
     const user = userEvent.setup();
-    const source = spySource();
-    render(<Example source={source} />);
+    const spy = spySource({minQueryLength: 3});
+    render(<Example source={spy.source} />);
 
     await user.type(getInput(), 'gra');
 
-    expect(source.search).toHaveBeenCalledWith('gra');
+    expect(spy.remoteQueries()).toEqual(['gra']);
     expect(getOptionLabels()).toEqual(['Create "gra"', 'Grace Hopper']);
 
     await user.type(getInput(), '{Backspace}');
@@ -387,7 +388,12 @@ describe('TagsInput minQueryLength with hasCreate', () => {
   it('creates a tag at the threshold when nothing matches', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(<Example onChange={onChange} source={spySource()} />);
+    render(
+      <Example
+        onChange={onChange}
+        source={spySource({minQueryLength: 3}).source}
+      />,
+    );
 
     await user.type(getInput(), 'xyz');
     expect(getOptionLabels()).toEqual(['Create "xyz"']);

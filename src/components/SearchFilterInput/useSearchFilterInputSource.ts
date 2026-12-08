@@ -1,7 +1,10 @@
 'use client';
 
 import {useMemo} from 'react';
-import type {SearchSource} from 'components/AutocompleteInput';
+import {
+  createLocalSearchSource,
+  type SearchSource,
+} from 'components/AutocompleteInput';
 import type {InternalSearchFilterInputConfig} from 'components/SearchFilterInput/internalConfig';
 import type {
   FilterValue,
@@ -15,84 +18,116 @@ export function useSearchFilterInputSource(
   return useMemo(() => {
     const allItems = buildFieldItems(config);
 
-    return {
-      // The field list is the menu for an empty query; `search` builds every
-      // match for a typed one.
-      bootstrap: (query: string) => (query.trim() === '' ? allItems : []),
-      search(query: string): SearchFilterInputItem[] {
-        const lower = query.toLowerCase().trim();
-        if (lower === '') {
-          return allItems;
+    return createLocalSearchSource((query: string): SearchFilterInputItem[] => {
+      const lower = query.toLowerCase().trim();
+      if (lower === '') {
+        return allItems;
+      }
+
+      const results: SearchFilterInputItem[] = [];
+      const seen = new Set<string>();
+
+      for (const field of config.getVisibleFields()) {
+        if (
+          field.comboboxMinQueryLength != null &&
+          lower.length < field.comboboxMinQueryLength
+        ) {
+          continue;
         }
 
-        const results: SearchFilterInputItem[] = [];
-        const seen = new Set<string>();
+        const fieldMatches =
+          field.label.toLowerCase().includes(lower) ||
+          field.comboboxAliases?.some(alias =>
+            alias.toLowerCase().includes(lower),
+          ) === true;
 
-        for (const field of config.getVisibleFields()) {
-          if (
-            field.comboboxMinQueryLength != null &&
-            lower.length < field.comboboxMinQueryLength
-          ) {
-            continue;
+        if (fieldMatches) {
+          const defaultOperator = config.getDefaultOperator(field.key);
+          if (!seen.has(field.key)) {
+            seen.add(field.key);
+            results.push({
+              auxiliaryData: {
+                fieldKey: field.key,
+                operatorKey: defaultOperator?.key,
+              },
+              id: field.key,
+              label: field.label,
+            });
           }
+        }
 
-          const fieldMatches =
-            field.label.toLowerCase().includes(lower) ||
-            field.comboboxAliases?.some(alias =>
-              alias.toLowerCase().includes(lower),
-            ) === true;
-
-          if (fieldMatches) {
-            const defaultOperator = config.getDefaultOperator(field.key);
-            if (!seen.has(field.key)) {
-              seen.add(field.key);
+        for (const operator of field.operators) {
+          const combinedLabel =
+            `${field.label} ${operator.label}`.toLowerCase();
+          if (combinedLabel.includes(lower)) {
+            const id = `${field.key}:${operator.key}`;
+            if (!seen.has(id)) {
+              seen.add(id);
               results.push({
                 auxiliaryData: {
                   fieldKey: field.key,
-                  operatorKey: defaultOperator?.key,
+                  operatorKey: operator.key,
                 },
-                id: field.key,
-                label: field.label,
+                id,
+                label: `${field.label} ${operator.label}`,
               });
             }
           }
+        }
+      }
 
-          for (const operator of field.operators) {
-            const combinedLabel =
-              `${field.label} ${operator.label}`.toLowerCase();
-            if (combinedLabel.includes(lower)) {
-              const id = `${field.key}:${operator.key}`;
+      for (const field of config.getVisibleFields()) {
+        if (field.isValueMatchAllowed === false) {
+          continue;
+        }
+
+        const fieldLabel = field.label.toLowerCase();
+        let hasExactOperatorMatch = false;
+
+        for (const operator of field.operators) {
+          const prefix = `${fieldLabel} ${operator.label.toLowerCase()} `;
+          if (lower.startsWith(prefix) && lower.length > prefix.length) {
+            const rawValue = query.slice(prefix.length);
+            const matches = resolveValueMatches(operator, rawValue);
+            if (matches.length > 0) {
+              hasExactOperatorMatch = true;
+            }
+            for (const match of matches) {
+              const id = `${field.key}:${operator.key}:value:${match.displayValue}`;
               if (!seen.has(id)) {
                 seen.add(id);
                 results.push({
                   auxiliaryData: {
                     fieldKey: field.key,
+                    filterValue: match.filterValue,
                     operatorKey: operator.key,
                   },
                   id,
-                  label: `${field.label} ${operator.label}`,
+                  label: `${field.label} ${operator.label} ${
+                    match.quoted
+                      ? `"${match.displayValue}"`
+                      : match.displayValue
+                  }`,
                 });
               }
             }
           }
         }
 
-        for (const field of config.getVisibleFields()) {
-          if (field.isValueMatchAllowed === false) {
-            continue;
-          }
-
-          const fieldLabel = field.label.toLowerCase();
-          let hasExactOperatorMatch = false;
-
-          for (const operator of field.operators) {
-            const prefix = `${fieldLabel} ${operator.label.toLowerCase()} `;
-            if (lower.startsWith(prefix) && lower.length > prefix.length) {
-              const rawValue = query.slice(prefix.length);
+        const fieldPrefix = `${fieldLabel} `;
+        if (
+          !hasExactOperatorMatch &&
+          lower.startsWith(fieldPrefix) &&
+          lower.length > fieldPrefix.length
+        ) {
+          const remainder = lower.slice(fieldPrefix.length);
+          const isOperatorPrefix = field.operators.some(operator =>
+            operator.label.toLowerCase().startsWith(remainder),
+          );
+          if (!isOperatorPrefix) {
+            const rawValue = query.slice(fieldPrefix.length);
+            for (const operator of field.operators) {
               const matches = resolveValueMatches(operator, rawValue);
-              if (matches.length > 0) {
-                hasExactOperatorMatch = true;
-              }
               for (const match of matches) {
                 const id = `${field.key}:${operator.key}:value:${match.displayValue}`;
                 if (!seen.has(id)) {
@@ -114,75 +149,38 @@ export function useSearchFilterInputSource(
               }
             }
           }
-
-          const fieldPrefix = `${fieldLabel} `;
-          if (
-            !hasExactOperatorMatch &&
-            lower.startsWith(fieldPrefix) &&
-            lower.length > fieldPrefix.length
-          ) {
-            const remainder = lower.slice(fieldPrefix.length);
-            const isOperatorPrefix = field.operators.some(operator =>
-              operator.label.toLowerCase().startsWith(remainder),
-            );
-            if (!isOperatorPrefix) {
-              const rawValue = query.slice(fieldPrefix.length);
-              for (const operator of field.operators) {
-                const matches = resolveValueMatches(operator, rawValue);
-                for (const match of matches) {
-                  const id = `${field.key}:${operator.key}:value:${match.displayValue}`;
-                  if (!seen.has(id)) {
-                    seen.add(id);
-                    results.push({
-                      auxiliaryData: {
-                        fieldKey: field.key,
-                        filterValue: match.filterValue,
-                        operatorKey: operator.key,
-                      },
-                      id,
-                      label: `${field.label} ${operator.label} ${
-                        match.quoted
-                          ? `"${match.displayValue}"`
-                          : match.displayValue
-                      }`,
-                    });
-                  }
-                }
-              }
-            }
-          }
         }
+      }
 
-        const contentFieldKey = config.config.contentSearchFieldKey;
-        const hasExactMatch = config
-          .getVisibleFields()
-          .some(
-            field =>
-              field.label.toLowerCase() === lower ||
-              field.operators.some(
-                operator =>
-                  `${field.label} ${operator.label}`.toLowerCase() === lower,
-              ),
-          );
-        if (contentFieldKey != null && !hasExactMatch) {
-          const contentField = config.getField(contentFieldKey);
-          const contentOperator = config.getDefaultOperator(contentFieldKey);
-          if (contentField != null && contentOperator != null) {
-            results.unshift({
-              auxiliaryData: {
-                fieldKey: contentFieldKey,
-                filterValue: {type: 'string', value: query},
-                operatorKey: contentOperator.key,
-              },
-              id: `__content_search__:${query}`,
-              label: `"${query}"`,
-            });
-          }
+      const contentFieldKey = config.config.contentSearchFieldKey;
+      const hasExactMatch = config
+        .getVisibleFields()
+        .some(
+          field =>
+            field.label.toLowerCase() === lower ||
+            field.operators.some(
+              operator =>
+                `${field.label} ${operator.label}`.toLowerCase() === lower,
+            ),
+        );
+      if (contentFieldKey != null && !hasExactMatch) {
+        const contentField = config.getField(contentFieldKey);
+        const contentOperator = config.getDefaultOperator(contentFieldKey);
+        if (contentField != null && contentOperator != null) {
+          results.unshift({
+            auxiliaryData: {
+              fieldKey: contentFieldKey,
+              filterValue: {type: 'string', value: query},
+              operatorKey: contentOperator.key,
+            },
+            id: `__content_search__:${query}`,
+            label: `"${query}"`,
+          });
         }
+      }
 
-        return results;
-      },
-    };
+      return results;
+    });
   }, [config]);
 }
 

@@ -580,7 +580,6 @@ export function SearchFilterInput({
         <TagsInput
           className={className}
           data-testid={dataTestId}
-          debounceMs={0}
           endContent={
             <>
               {resultCountNode}

@@ -10,9 +10,14 @@ import {
 import {AutocompleteInputItem} from 'components/AutocompleteInput/AutocompleteInputItem';
 import {BaseAutocompleteInput} from 'components/AutocompleteInput/BaseAutocompleteInput';
 import {
+  combineSearchSources,
+  createLocalSearchSource,
+  createRemoteSearchSource,
   createStaticSearchSource,
-  type SearchableItem,
-  type SearchSource,
+} from 'components/AutocompleteInput/searchSources';
+import type {
+  SearchableItem,
+  SearchSource,
 } from 'components/AutocompleteInput/types';
 import {VStack} from 'components/Stack';
 
@@ -62,33 +67,72 @@ const manyPeople: SearchableItem<{role: string}>[] = [
   {id: 'wang', label: 'Wang Zhenyi', auxiliaryData: {role: 'Astronomer'}},
 ];
 
+const DELAY_MS = 500;
+
 function matchesLabel(item: SearchableItem, query: string): boolean {
   return item.label.toLowerCase().includes(query.trim().toLowerCase());
 }
 
-// The first five items stand in for recent picks, filtered and returned
-// instantly by `bootstrap`; `search` finds every match after a delay.
-function createAsyncSource<T extends SearchableItem>(
-  items: T[],
-  delayMs = 500,
-): SearchSource<T> & {search: (query: string) => Promise<T[]>} {
-  let timeout: ReturnType<typeof setTimeout> | null = null;
+async function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timeout);
+      reject(new DOMException('Aborted', 'AbortError'));
+    });
+  });
+}
 
-  return {
-    bootstrap: query =>
-      items.slice(0, 5).filter(item => matchesLabel(item, query)),
-    cancel: () => {
-      if (timeout != null) {
-        clearTimeout(timeout);
-      }
+// Remote search: matches every item after a server-like delay.
+function createRemotePeopleSource<T extends SearchableItem>(
+  items: T[],
+  {
+    delayMs = DELAY_MS,
+    minQueryLength,
+  }: {delayMs?: number; minQueryLength?: number} = {},
+): SearchSource<T> {
+  return createRemoteSearchSource(
+    async (query, signal) => {
+      await delay(delayMs, signal);
+      return items.filter(item => matchesLabel(item, query));
     },
-    search: async query =>
-      new Promise(resolve => {
-        timeout = setTimeout(() => {
-          resolve(items.filter(item => matchesLabel(item, query)));
-        }, delayMs);
-      }),
-  };
+    {debounceMs: 200, minQueryLength},
+  );
+}
+
+// The first few items stand in for recent picks, matched instantly, ahead of
+// a slower remote search over every item.
+function createRecentAndRemoteSource<T extends SearchableItem>(
+  items: T[],
+  {
+    minQueryLength,
+    recentCount = 3,
+  }: {minQueryLength?: number; recentCount?: number} = {},
+): SearchSource<T> {
+  const recentItems = items.slice(0, recentCount);
+  return combineSearchSources(
+    createLocalSearchSource(query =>
+      recentItems.filter(item => matchesLabel(item, query)),
+    ),
+    createRemotePeopleSource(items, {minQueryLength}),
+  );
+}
+
+// Suggestions loaded from a server once, when the input first gains focus.
+function createLoadedSource<T extends SearchableItem>(
+  items: T[],
+  delayMs: number,
+): SearchSource<T> {
+  let loadedItems: T[] = [];
+  return createLocalSearchSource(
+    query => loadedItems.filter(item => matchesLabel(item, query)),
+    {
+      load: async () => {
+        await delay(delayMs);
+        loadedItems = items;
+      },
+    },
+  );
 }
 
 const meta = {
@@ -108,7 +152,6 @@ function AutocompleteInputStory(
   return (
     <AutocompleteInput
       {...args}
-      debounceMs={0}
       hasEntriesOnFocus
       onChange={setValue}
       searchSource={source}
@@ -133,7 +176,6 @@ function CustomItemsStory(
   return (
     <AutocompleteInput
       {...args}
-      debounceMs={0}
       hasEntriesOnFocus
       onChange={setValue}
       renderItem={(item, query) => (
@@ -167,7 +209,6 @@ function DisabledResultsStory(
   return (
     <AutocompleteInput
       {...args}
-      debounceMs={0}
       hasEntriesOnFocus
       onChange={setValue}
       renderItem={(item, query) => (
@@ -219,7 +260,6 @@ export const PreSelectedValue: Story = {
     return (
       <AutocompleteInput
         {...args}
-        debounceMs={0}
         hasEntriesOnFocus
         onChange={setValue}
         searchSource={source}
@@ -239,7 +279,6 @@ export const WithoutClearButton: Story = {
     return (
       <AutocompleteInput
         {...args}
-        debounceMs={0}
         onChange={setValue}
         searchSource={source}
         value={value}
@@ -258,7 +297,6 @@ export const Sizes: Story = {
       <div style={{display: 'grid', gap: 16}}>
         <AutocompleteInput
           {...args}
-          debounceMs={0}
           label="Small"
           onChange={setSmall}
           searchSource={source}
@@ -267,7 +305,6 @@ export const Sizes: Story = {
         />
         <AutocompleteInput
           {...args}
-          debounceMs={0}
           label="Medium"
           onChange={setMedium}
           searchSource={source}
@@ -275,7 +312,6 @@ export const Sizes: Story = {
         />
         <AutocompleteInput
           {...args}
-          debounceMs={0}
           label="Large"
           onChange={setLarge}
           searchSource={source}
@@ -290,11 +326,10 @@ export const Sizes: Story = {
 export const AsyncSearchSource: Story = {
   render: (args: AutocompleteInputProps) => {
     const [value, setValue] = useState<SearchableItem | null>(null);
-    const source = useMemo(() => createAsyncSource(manyPeople), []);
+    const source = useMemo(() => createRemotePeopleSource(manyPeople), []);
     return (
       <AutocompleteInput
         {...args}
-        debounceMs={200}
         onChange={setValue}
         searchSource={source}
         value={value}
@@ -307,15 +342,16 @@ export const MinQueryLength: Story = {
   args: {
     description:
       'Recent people match as you type; the directory is searched from 3 characters.',
-    minQueryLength: 3,
   },
   render: (args: AutocompleteInputProps) => {
     const [value, setValue] = useState<SearchableItem | null>(null);
-    const source = useMemo(() => createAsyncSource(manyPeople), []);
+    const source = useMemo(
+      () => createRecentAndRemoteSource(manyPeople, {minQueryLength: 3}),
+      [],
+    );
     return (
       <AutocompleteInput
         {...args}
-        debounceMs={200}
         onChange={setValue}
         searchSource={source}
         value={value}
@@ -327,17 +363,16 @@ export const MinQueryLength: Story = {
 export const SearchError: Story = {
   render: (args: AutocompleteInputProps) => {
     const [value, setValue] = useState<SearchableItem | null>(null);
-    const source = useMemo<SearchSource<SearchableItem>>(
-      () => ({
-        bootstrap: () => [],
-        search: async () => Promise.reject(new Error('Network error')),
-      }),
+    const source = useMemo(
+      () =>
+        createRemoteSearchSource<SearchableItem>(async () =>
+          Promise.reject(new Error('Network error')),
+        ),
       [],
     );
     return (
       <AutocompleteInput
         {...args}
-        debounceMs={0}
         onChange={setValue}
         searchSource={source}
         value={value}
@@ -370,7 +405,6 @@ export const BaseAutocompleteInputStandalone: Story = {
     const source = useMemo(() => createStaticSearchSource(people), []);
     return (
       <BaseAutocompleteInput
-        debounceMs={0}
         hasEntriesOnFocus
         onChange={setValue}
         onQueryChange={setQuery}
@@ -390,7 +424,6 @@ export const LargeItemList: Story = {
     return (
       <AutocompleteInput
         {...args}
-        debounceMs={0}
         hasEntriesOnFocus
         maxMenuItems={12}
         onChange={setValue}
@@ -414,7 +447,6 @@ export const RequiredAndOptional: Story = {
       <div style={{display: 'grid', gap: 16}}>
         <AutocompleteInput
           {...args}
-          debounceMs={0}
           isRequired
           label="Required assignee"
           onChange={setRequired}
@@ -423,7 +455,6 @@ export const RequiredAndOptional: Story = {
         />
         <AutocompleteInput
           {...args}
-          debounceMs={0}
           isOptional
           label="Optional reviewer"
           onChange={setOptional}
@@ -451,13 +482,7 @@ function InitialSuggestionsComparisonStory(args: AutocompleteInputProps) {
   const [syncValue, setSyncValue] = useState<SearchableItem | null>(null);
   const [asyncValue, setAsyncValue] = useState<SearchableItem | null>(null);
   const syncSource = useMemo(() => createStaticSearchSource(people), []);
-  const asyncSource = useMemo(() => {
-    const source = createAsyncSource(people, 1000);
-    return {
-      ...source,
-      bootstrap: async (query: string) => source.search(query),
-    };
-  }, []);
+  const asyncSource = useMemo(() => createLoadedSource(people, 1000), []);
 
   return (
     <VStack gap={4}>

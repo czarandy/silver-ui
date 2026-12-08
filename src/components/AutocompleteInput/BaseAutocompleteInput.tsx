@@ -23,7 +23,10 @@ import type {
   SearchableItem,
   SearchSource,
 } from 'components/AutocompleteInput/types';
-import {useSearchSourceResults} from 'components/AutocompleteInput/useSearchSourceResults';
+import {
+  useSearchSourceResults,
+  type SearchResultsContext,
+} from 'components/AutocompleteInput/useSearchSourceResults';
 import type {InputSize} from 'components/Field';
 import {Icon} from 'components/Icon';
 import {Popover} from 'components/Popover';
@@ -62,11 +65,6 @@ export interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   'data-testid'?: string;
   /**
-   * Debounce delay in milliseconds before search runs.
-   * @default 150
-   */
-  debounceMs?: number;
-  /**
    * Empty state text.
    * @default 'No results found'
    */
@@ -77,19 +75,13 @@ export interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   errorText?: string;
   /**
-   * Items placed ahead of the merged results once the search for the query
-   * completes, such as TagsInput's "Create …" suggestion. Receives the query
-   * and the merged bootstrap and search results.
-   */
-  getLeadingItems?: (query: string, results: T[]) => T[];
-  /**
    * Whether to focus the input on mount.
    * @default false
    */
   hasAutoFocus?: boolean;
   /**
-   * Whether focusing an empty input opens the menu with the results of
-   * `searchSource.bootstrap('')`, such as recent selections.
+   * Whether focusing an empty input opens the menu with the search source's
+   * results for an empty query, such as recent selections.
    * @default false
    */
   hasEntriesOnFocus?: boolean;
@@ -124,12 +116,6 @@ export interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   maxMenuItems?: number;
   /**
-   * Minimum number of trimmed characters before `searchSource.search` runs.
-   * `searchSource.bootstrap` is called on every query change regardless.
-   * @default 0
-   */
-  minQueryLength?: number;
-  /**
    * Called when a result is selected.
    */
   onChange: (item: T | null) => void;
@@ -163,9 +149,10 @@ export interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   renderItem?: (item: T) => ReactNode;
   /**
-   * Provides results for the menu. Use `createStaticSearchSource` for
-   * in-memory data, or implement {@link SearchSource} for async/remote
-   * search.
+   * Provides results for the menu: `createStaticSearchSource` for a fixed
+   * list, `createRemoteSearchSource` for server search (with its debounce and
+   * minimum query length), and `combineSearchSources` to show quick local
+   * results ahead of remote ones.
    */
   searchSource: SearchSource<T>;
   /**
@@ -177,6 +164,12 @@ export interface BaseAutocompleteInputProps<T extends SearchableItem> {
    * Inline styles applied to the input.
    */
   style?: CSSProperties;
+  /**
+   * Adjusts each delivery of results before they are capped at
+   * `maxMenuItems`, such as TagsInput leaving out selected tags and adding
+   * its "Create …" suggestion.
+   */
+  transformResults?: (items: T[], context: SearchResultsContext) => T[];
   /**
    * Selected item.
    */
@@ -211,10 +204,8 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   ariaLabel,
   className,
   'data-testid': dataTestId,
-  debounceMs = 150,
   emptySearchResultsText = 'No results found',
   errorText = 'Something went wrong',
-  getLeadingItems,
   hasAutoFocus = false,
   hasEntriesOnFocus = false,
   hasReopenOnSelect = false,
@@ -223,7 +214,6 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   isReadOnly = false,
   isRequired = false,
   maxMenuItems = 10,
-  minQueryLength = 0,
   onChange,
   onKeyDown,
   onOpenChange,
@@ -235,6 +225,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   searchSource,
   size = 'md',
   style,
+  transformResults,
   value,
 }: BaseAutocompleteInputProps<T>): React.JSX.Element {
   const generatedId = useId();
@@ -256,19 +247,17 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
     hasError,
     hasSearched,
     isLoading,
-    isSearchAbandoned,
+    isQueryAbandoned,
+    preload,
     results,
   } = useSearchSourceResults({
-    debounceMs,
-    getLeadingItems,
     maxMenuItems,
-    minQueryLength,
     onCommit: commit => {
       const firstEnabledIndex = commit.results.findIndex(
         item => item.isDisabled !== true,
       );
-      // Keep the highlighted option when search results join the bootstrap
-      // results for the same query.
+      // Keep the highlighted option when later results for the same query
+      // arrive, such as remote matches joining local ones.
       setHighlightedIndex(previousIndex => {
         const previousItem = commit.isSameQuery
           ? commit.previousResults[previousIndex]
@@ -288,6 +277,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
       }
     },
     searchSource,
+    transformResults,
   });
 
   const setOpen = useCallback(
@@ -313,9 +303,9 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   }, [setOpen]);
 
   const startQuery = useCallback(
-    (nextQuery: string, isImmediate: boolean) => {
+    (nextQuery: string) => {
       if (!isReadOnly) {
-        fetch(nextQuery, {isImmediate});
+        fetch(nextQuery);
       }
     },
     [fetch, isReadOnly],
@@ -334,7 +324,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
         return;
       }
 
-      startQuery(nextQuery, false);
+      startQuery(nextQuery);
     },
     [clear, hasEntriesOnFocus, isReadOnly, onQueryChange, setOpen, startQuery],
   );
@@ -352,9 +342,9 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
       inputRef.current?.focus();
       selectingRef.current = false;
       if (hasReopenOnSelect && hasEntriesOnFocus) {
-        // Let the controlled selection commit before bootstrapping, so sources
-        // that leave out selected items see the new selection.
-        fetch('', {isDeferred: true, isImmediate: true});
+        // Let the controlled selection commit before querying, so
+        // `transformResults` can leave out the newly selected item.
+        fetch('', {isDeferred: true});
       } else {
         setOpen(false);
       }
@@ -492,19 +482,20 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
           if (selectingRef.current) {
             return;
           }
-          // Refetch when nothing is listed, or when the search for the query
-          // was abandoned (e.g. by blurring mid-request).
+          preload();
+          // Refetch when nothing is listed, or when the query was abandoned
+          // before it finished loading (e.g. by blurring mid-request).
           if (
             query !== '' &&
-            (results.length === 0 || isSearchAbandoned(query))
+            (results.length === 0 || isQueryAbandoned(query))
           ) {
-            startQuery(query, true);
+            startQuery(query);
           } else if (
             hasEntriesOnFocus &&
             query === '' &&
             results.length === 0
           ) {
-            startQuery('', true);
+            startQuery('');
           } else if (results.length > 0) {
             showMenu();
           }
@@ -562,7 +553,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
                 showMenu();
                 highlightIndex(edgeIndex(action.edge));
               } else if (query !== '' || hasEntriesOnFocus) {
-                startQuery(query, true);
+                startQuery(query);
               }
               return;
             }
