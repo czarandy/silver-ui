@@ -80,6 +80,7 @@ export const componentCategories: Record<string, readonly string[]> = {
     'Avatar',
     'AvatarGroup',
     'Badge',
+    'Carousel',
     'FeaturedIcon',
     'Icon',
     'Image',
