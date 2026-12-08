@@ -10,7 +10,6 @@ export const drawerRecipe = sva({
       p: 0,
       borderWidth: 0,
       bg: 'bg',
-      color: 'fg',
       boxShadow: 'xl',
       flexDirection: 'column',
       overscrollBehavior: 'contain',

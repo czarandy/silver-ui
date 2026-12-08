@@ -10,6 +10,9 @@ import {
   type ReactNode,
   type RefCallback,
 } from 'react';
+import {ButtonGroupContext} from 'components/ButtonGroup/ButtonGroupContext';
+import {FieldsetContext} from 'components/Fieldset/FieldsetContext';
+import {InputGroupContext} from 'components/InputGroup/InputGroupContext';
 import {LayerContext} from 'internal/LayerContext';
 import {SizeContext} from 'internal/SizeContext';
 import {addAnchorName, removeAnchorName} from 'internal/anchorName';
@@ -400,7 +403,13 @@ export function useLayer({
         <div {...layerProps}>
           <LayerContext value={layerContextValue}>
             <SizeContext value={null}>
-              {isContentMounted ? children : null}
+              <ButtonGroupContext value={null}>
+                <InputGroupContext value={null}>
+                  <FieldsetContext value={null}>
+                    {isContentMounted ? children : null}
+                  </FieldsetContext>
+                </InputGroupContext>
+              </ButtonGroupContext>
             </SizeContext>
           </LayerContext>
         </div>

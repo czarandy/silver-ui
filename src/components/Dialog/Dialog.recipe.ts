@@ -11,7 +11,6 @@ export const dialogRecipe = sva({
       p: 0,
       borderWidth: 0,
       bg: 'bg',
-      color: 'fg',
       borderRadius: 'md',
       boxShadow: 'xl',
       flexDirection: 'column',
