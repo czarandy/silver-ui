@@ -160,9 +160,6 @@ export function ToggleButton({
       ref={ref}
       style={style}
       type="button">
-      {/* No `display: contents` wrapper: WebKit drops accessible names
-          computed through one (#931). While loading, the aria-label names the
-          button, so the icon and label hide themselves. */}
       {resolvedIcon != null ? (
         <span aria-hidden={isLoading || undefined} className={classes.icon}>
           {isIconOnly && isLoading ? (
