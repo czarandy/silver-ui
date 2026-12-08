@@ -1,5 +1,5 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {RotateCcw, Settings2} from 'lucide-react';
+import {Archive, RotateCcw, Settings2, Trash2} from 'lucide-react';
 import {useMemo, useState} from 'react';
 import {Badge} from 'components/Badge';
 import {Button} from 'components/Button';
@@ -8,6 +8,7 @@ import {Item} from 'components/Item';
 import type {SearchFilterInputConfig} from 'components/SearchFilterInput';
 import {Table} from 'components/Table/Table';
 import {TableBody} from 'components/Table/TableBody';
+import {TableBulkActions} from 'components/Table/TableBulkActions';
 import {TableCell} from 'components/Table/TableCell';
 import {TableFooter} from 'components/Table/TableFooter';
 import {TableHeader} from 'components/Table/TableHeader';
@@ -557,6 +558,64 @@ function SelectionStory() {
       idKey="id"
       plugins={{selectionPlugin}}
     />
+  );
+}
+
+function SelectionBulkActionsStory() {
+  const [rows, setRows] = useState(data);
+  const [selectedKeys, setSelectedKeys] = useState(
+    () => new Set<string>(['design', 'qa']),
+  );
+  const selection = useTableSelectionState({
+    data: rows,
+    idKey: 'id',
+    selectedKeys,
+    setSelectedKeys,
+  });
+  const selectionPlugin = useTableSelection(selection.selectionConfig);
+  const removeSelected = () => {
+    setRows(previous => previous.filter(row => !selectedKeys.has(row.id)));
+    setSelectedKeys(new Set());
+  };
+  return (
+    <div>
+      <TableBulkActions
+        actions={
+          <>
+            <Button
+              icon={Archive}
+              label="Archive"
+              onClick={removeSelected}
+              variant="secondary"
+            />
+            <Button
+              icon={Trash2}
+              label="Delete"
+              onClick={removeSelected}
+              variant="destructive"
+            />
+          </>
+        }
+        dividers={['bottom']}
+        onClearSelection={selection.clearSelection}
+        selectedCount={selection.selectedCount}
+        size="sm"
+      />
+      <Table
+        columns={columns}
+        data={rows}
+        idKey="id"
+        plugins={{selectionPlugin}}
+      />
+      {rows.length < data.length ? (
+        <Button
+          icon={RotateCcw}
+          label="Restore rows"
+          onClick={() => setRows(data)}
+          variant="ghost"
+        />
+      ) : null}
+    </div>
   );
 }
 
@@ -1170,6 +1229,17 @@ export const SortableAlignmentRTL: Story = {
 
 export const Selection: Story = {
   render: () => <SelectionStory />,
+};
+
+/**
+ * `TableBulkActions` shows a toolbar with the selected count, a clear button,
+ * and caller-supplied actions while any row is selected. Wire it to
+ * `useTableSelectionState`'s `selectedCount` and `clearSelection`. Count
+ * changes are announced politely to screen readers.
+ */
+export const SelectionBulkActions: Story = {
+  name: 'Selection / Bulk actions',
+  render: () => <SelectionBulkActionsStory />,
 };
 
 /**
