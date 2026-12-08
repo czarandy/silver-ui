@@ -81,9 +81,16 @@ beforeAll(() => {
 describe.each(['AutocompleteInput', 'TagsInput'] as const)(
   '%s entries on focus',
   component => {
-    function Example({source}: {source: SearchSource}) {
+    function Example({
+      hasAutoFocus,
+      source,
+    }: {
+      hasAutoFocus?: boolean;
+      source: SearchSource;
+    }) {
       return component === 'AutocompleteInput' ? (
         <AutocompleteInput
+          hasAutoFocus={hasAutoFocus}
           hasEntriesOnFocus
           label="Person"
           onChange={() => {}}
@@ -92,6 +99,7 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
         />
       ) : (
         <TagsInput
+          hasAutoFocus={hasAutoFocus}
           hasEntriesOnFocus
           label="Person"
           onChange={() => {}}
@@ -111,6 +119,19 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       ).not.toBeInTheDocument();
       expect(screen.getAllByRole('option', {hidden: true})).toHaveLength(
         component === 'TagsInput' ? 1 : 2,
+      );
+      expect(
+        screen.getByRole('option', {name: 'Grace Hopper', hidden: true}),
+      ).toBeInTheDocument();
+    });
+
+    it('opens synchronous suggestions when the input is autofocused', () => {
+      render(<Example hasAutoFocus source={createStaticSearchSource(items)} />);
+
+      expect(screen.getByRole('combobox')).toHaveFocus();
+      expect(screen.getByRole('combobox')).toHaveAttribute(
+        'aria-expanded',
+        'true',
       );
       expect(
         screen.getByRole('option', {name: 'Grace Hopper', hidden: true}),
