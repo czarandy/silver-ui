@@ -98,77 +98,83 @@ export const tagRecipe = sva({
         root: {
           bg: 'surface.red',
           color: 'surface.red.fg',
-          _hover: {bg: 'surface.red.hover'},
+          '--silver-tag-hover-bg': 'token(colors.surface.red.hover)',
         },
       },
       orange: {
         root: {
           bg: 'surface.orange',
           color: 'surface.orange.fg',
-          _hover: {bg: 'surface.orange.hover'},
+          '--silver-tag-hover-bg': 'token(colors.surface.orange.hover)',
         },
       },
       yellow: {
         root: {
           bg: 'surface.yellow',
           color: 'surface.yellow.fg',
-          _hover: {bg: 'surface.yellow.hover'},
+          '--silver-tag-hover-bg': 'token(colors.surface.yellow.hover)',
         },
       },
       green: {
         root: {
           bg: 'surface.green',
           color: 'surface.green.fg',
-          _hover: {bg: 'surface.green.hover'},
+          '--silver-tag-hover-bg': 'token(colors.surface.green.hover)',
         },
       },
       teal: {
         root: {
           bg: 'surface.teal',
           color: 'surface.teal.fg',
-          _hover: {bg: 'surface.teal.hover'},
+          '--silver-tag-hover-bg': 'token(colors.surface.teal.hover)',
         },
       },
       cyan: {
         root: {
           bg: 'surface.cyan',
           color: 'surface.cyan.fg',
-          _hover: {bg: 'surface.cyan.hover'},
+          '--silver-tag-hover-bg': 'token(colors.surface.cyan.hover)',
         },
       },
       blue: {
         root: {
           bg: 'surface.blue',
           color: 'surface.blue.fg',
-          _hover: {bg: 'surface.blue.hover'},
+          '--silver-tag-hover-bg': 'token(colors.surface.blue.hover)',
         },
       },
       purple: {
         root: {
           bg: 'surface.purple',
           color: 'surface.purple.fg',
-          _hover: {bg: 'surface.purple.hover'},
+          '--silver-tag-hover-bg': 'token(colors.surface.purple.hover)',
         },
       },
       pink: {
         root: {
           bg: 'surface.pink',
           color: 'surface.pink.fg',
-          _hover: {bg: 'surface.pink.hover'},
+          '--silver-tag-hover-bg': 'token(colors.surface.pink.hover)',
         },
       },
       gray: {
         root: {
           bg: 'surface.gray',
           color: 'surface.gray.fg',
-          _hover: {bg: 'surface.gray.hover'},
+          '--silver-tag-hover-bg': 'token(colors.surface.gray.hover)',
         },
       },
     },
+    /**
+     * Only Tags with `href` or `onClick` change fill on hover; static and
+     * remove-only Tags keep their resting background so they don't look
+     * clickable. Each color sets `--silver-tag-hover-bg`.
+     */
     isInteractive: {
       true: {
         root: {
           cursor: 'pointer',
+          _hover: {bg: 'var(--silver-tag-hover-bg)'},
           _focusVisible: {
             outlineWidth: 'focus',
             outlineStyle: 'solid',

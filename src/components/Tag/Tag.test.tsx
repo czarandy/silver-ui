@@ -194,6 +194,42 @@ describe('Tag', () => {
     expect(screen.getByTestId('tag')).toHaveClass(assertNonNull(classes.root));
   });
 
+  it('does not change background on hover when static or remove-only', () => {
+    render(
+      <>
+        <Tag color="blue" data-testid="static" label="Static" />
+        <Tag
+          color="blue"
+          data-testid="removable"
+          label="Removable"
+          onRemove={vi.fn()}
+        />
+      </>,
+    );
+
+    for (const testId of ['static', 'removable']) {
+      const tag = screen.getByTestId(testId);
+      expect(tag).not.toHaveClass('hover:silver-bg_var(--silver-tag-hover-bg)');
+      // The color still supplies the hover fill for interactive variants.
+      expect(tag).toHaveClass(
+        'silver---silver-tag-hover-bg_token(colors.surface.blue.hover)',
+      );
+    }
+  });
+
+  it.each([
+    {name: 'onClick', props: {onClick: vi.fn()}},
+    {name: 'href', props: {href: '/filters'}},
+    {name: 'onClick + onRemove', props: {onClick: vi.fn(), onRemove: vi.fn()}},
+    {name: 'href + onRemove', props: {href: '/filters', onRemove: vi.fn()}},
+  ])('changes background on hover when interactive ($name)', ({props}) => {
+    render(<Tag color="blue" data-testid="tag" label="Filter" {...props} />);
+
+    expect(screen.getByTestId('tag')).toHaveClass(
+      'hover:silver-bg_var(--silver-tag-hover-bg)',
+    );
+  });
+
   it('activates a clickable tag via keyboard', async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
