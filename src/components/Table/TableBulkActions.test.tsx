@@ -9,6 +9,7 @@ import {
   useTableSelection,
   useTableSelectionState,
 } from 'components/Table/plugins/selection';
+import {Text} from 'components/Text';
 
 // `useAnnounce` defers each message by one animation frame; drive the frame
 // queue by hand so assertions land on an exact state.
@@ -124,6 +125,16 @@ describe('TableBulkActions', () => {
     expect(
       within(toolbar).getByRole('button', {name: 'Archive'}),
     ).toBeInTheDocument();
+  });
+
+  it('renders the count as supporting text, distinct from the clear button', () => {
+    render(<TableBulkActions onClearSelection={() => {}} selectedCount={3} />);
+    render(<Text type="supporting">reference</Text>);
+
+    expect(screen.getByText('3 selected')).toHaveClass(
+      screen.getByText('reference').className,
+      {exact: true},
+    );
   });
 
   it('does not announce the initial count', () => {

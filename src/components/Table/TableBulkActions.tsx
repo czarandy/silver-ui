@@ -141,7 +141,9 @@ export function TableBulkActions({
           size={size}
           startContent={
             <>
-              <Text type="label">{formatSelectedCount(selectedCount)}</Text>
+              <Text type="supporting">
+                {formatSelectedCount(selectedCount)}
+              </Text>
               <Button
                 label={clearLabel}
                 onClick={onClearSelection}
