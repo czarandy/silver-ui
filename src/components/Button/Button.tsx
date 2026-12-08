@@ -377,10 +377,6 @@ export function Button({
 
   const buttonContent = (
     <>
-      {/* Each child is a direct flex item of the root rather than sitting in a
-          `display: contents` wrapper: WebKit drops accessible names computed
-          through `display: contents` descendants (#931). While loading, the
-          root's aria-label names the button, so each child hides itself. */}
       {icon != null ? (
         <span aria-hidden="true" className={classes.icon}>
           {isIconOnly && isLoading ? (
