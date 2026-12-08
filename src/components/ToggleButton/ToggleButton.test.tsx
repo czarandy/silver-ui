@@ -175,6 +175,33 @@ describe('ToggleButton', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('renders the label wrapper as a direct child of the button', () => {
+    render(<ToggleButton label="Bold" />);
+
+    const button = screen.getByRole('button', {name: 'Bold'});
+    const [label] = screen.getAllByText('Bold');
+    // eslint-disable-next-line testing-library/no-node-access -- no display: contents wrapper may sit between the label and the button (#931)
+    expect(label.parentElement?.parentElement).toBe(button);
+  });
+
+  it('hides the icon and label from assistive tech while loading', () => {
+    const {rerender} = render(<ToggleButton icon={Star} label="Sync" />);
+
+    const button = screen.getByRole('button', {name: 'Sync'});
+    // eslint-disable-next-line testing-library/no-node-access -- no testing-library query for SVG class
+    const icon = button.querySelector('.lucide-star')?.parentElement;
+    const [label] = screen.getAllByText('Sync');
+    // eslint-disable-next-line testing-library/no-node-access -- the label wrapper carries aria-hidden
+    const labelWrapper = label.parentElement;
+    expect(icon).not.toHaveAttribute('aria-hidden');
+    expect(labelWrapper).not.toHaveAttribute('aria-hidden');
+
+    rerender(<ToggleButton icon={Star} isLoading label="Sync" />);
+
+    expect(icon).toHaveAttribute('aria-hidden', 'true');
+    expect(labelWrapper).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('replaces icon with spinner when icon-only and loading', () => {
     render(<ToggleButton icon={Star} isIconOnly isLoading label="Favorite" />);
 

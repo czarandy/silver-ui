@@ -160,30 +160,30 @@ export function ToggleButton({
       ref={ref}
       style={style}
       type="button">
-      <span aria-hidden={isLoading || undefined} className={classes.content}>
-        {resolvedIcon != null ? (
-          <span className={classes.icon}>
-            {isIconOnly && isLoading ? (
-              <Spinner size={size} />
-            ) : (
-              <Icon icon={resolvedIcon} size={size} />
-            )}
-          </span>
-        ) : null}
-        {!isIconOnly ? (
-          <span className={classes.labelWrapper}>
-            <span className={classes.label}>{label}</span>
-            <span aria-hidden="true" className={classes.widthReservation}>
-              {label}
-            </span>
-          </span>
-        ) : null}
-        {!isIconOnly && isLoading ? (
-          <span aria-hidden="true" className={classes.spinner}>
+      {resolvedIcon != null ? (
+        <span aria-hidden={isLoading || undefined} className={classes.icon}>
+          {isIconOnly && isLoading ? (
             <Spinner size={size} />
+          ) : (
+            <Icon icon={resolvedIcon} size={size} />
+          )}
+        </span>
+      ) : null}
+      {!isIconOnly ? (
+        <span
+          aria-hidden={isLoading || undefined}
+          className={classes.labelWrapper}>
+          <span className={classes.label}>{label}</span>
+          <span aria-hidden="true" className={classes.widthReservation}>
+            {label}
           </span>
-        ) : null}
-      </span>
+        </span>
+      ) : null}
+      {!isIconOnly && isLoading ? (
+        <span aria-hidden="true" className={classes.spinner}>
+          <Spinner size={size} />
+        </span>
+      ) : null}
     </button>
   );
 

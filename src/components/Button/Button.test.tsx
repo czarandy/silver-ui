@@ -301,6 +301,37 @@ describe('Button', () => {
     );
   });
 
+  it('renders the label as a direct child of the button', () => {
+    render(<Button endContent="2" label="Submit" startContent="1" />);
+
+    const button = screen.getByRole('button', {name: 'Submit'});
+    // eslint-disable-next-line testing-library/no-node-access -- no wrapper may sit between the label and the button (#931)
+    expect(screen.getByText('Submit').parentElement).toBe(button);
+    // eslint-disable-next-line testing-library/no-node-access -- start/end content are also direct children
+    expect(screen.getByText('1').parentElement).toBe(button);
+    // eslint-disable-next-line testing-library/no-node-access -- start/end content are also direct children
+    expect(screen.getByText('2').parentElement).toBe(button);
+  });
+
+  it('hides the label, start and end content from assistive tech while loading', () => {
+    const {rerender} = render(
+      <Button endContent="2" label="Submit" startContent="1" />,
+    );
+
+    for (const text of ['Submit', '1', '2']) {
+      expect(screen.getByText(text)).not.toHaveAttribute('aria-hidden');
+    }
+
+    rerender(
+      <Button endContent="2" isLoading label="Submit" startContent="1" />,
+    );
+
+    expect(screen.getByRole('button', {name: 'Submit'})).toBeInTheDocument();
+    for (const text of ['Submit', '1', '2']) {
+      expect(screen.getByText(text)).toHaveAttribute('aria-hidden', 'true');
+    }
+  });
+
   it('replaces icon with spinner when icon-only and loading', () => {
     render(<Button icon={Home} isIconOnly isLoading label="Refresh" />);
 

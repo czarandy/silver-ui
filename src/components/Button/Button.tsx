@@ -377,29 +377,39 @@ export function Button({
 
   const buttonContent = (
     <>
-      <span aria-hidden={isLoading || undefined} className={classes.content}>
-        {icon != null ? (
-          <span aria-hidden="true" className={classes.icon}>
-            {isIconOnly && isLoading ? (
-              <Spinner size={size} variant={spinnerVariant} />
-            ) : (
-              <Icon icon={icon} size={size} />
-            )}
-          </span>
-        ) : null}
-        {!isIconOnly && isNonEmptyReactNode(startContent) ? (
-          <span className={classes.startContent}>{startContent}</span>
-        ) : null}
-        {!isIconOnly ? <span className={classes.label}>{label}</span> : null}
-        {!isIconOnly && isNonEmptyReactNode(endContent) ? (
-          <span className={classes.endContent}>{endContent}</span>
-        ) : null}
-        {!isIconOnly && isLoading ? (
-          <span aria-hidden="true" className={classes.loadingIndicator}>
+      {icon != null ? (
+        <span aria-hidden="true" className={classes.icon}>
+          {isIconOnly && isLoading ? (
             <Spinner size={size} variant={spinnerVariant} />
-          </span>
-        ) : null}
-      </span>
+          ) : (
+            <Icon icon={icon} size={size} />
+          )}
+        </span>
+      ) : null}
+      {!isIconOnly && isNonEmptyReactNode(startContent) ? (
+        <span
+          aria-hidden={isLoading || undefined}
+          className={classes.startContent}>
+          {startContent}
+        </span>
+      ) : null}
+      {!isIconOnly ? (
+        <span aria-hidden={isLoading || undefined} className={classes.label}>
+          {label}
+        </span>
+      ) : null}
+      {!isIconOnly && isNonEmptyReactNode(endContent) ? (
+        <span
+          aria-hidden={isLoading || undefined}
+          className={classes.endContent}>
+          {endContent}
+        </span>
+      ) : null}
+      {!isIconOnly && isLoading ? (
+        <span aria-hidden="true" className={classes.loadingIndicator}>
+          <Spinner size={size} variant={spinnerVariant} />
+        </span>
+      ) : null}
       <VisuallyHidden aria-live="polite" role="status">
         {isLoading ? 'Loading' : ''}
       </VisuallyHidden>
