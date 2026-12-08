@@ -270,6 +270,7 @@ mode details, scoped theming examples, and per-instance overrides.
 - **Avatar** — user or entity avatar with status indicators
 - **AvatarGroup** — stacked avatar collection with overflow count
 - **Badge** — small status label with icon support
+- **Carousel** — inline, swipeable row of slides with prev/next buttons and pagination dots
 - **FeaturedIcon** — icon inside a tinted circle for headlining empty, success, and error states
 - **Icon** — renders Lucide icons with size and color tokens
 - **Image** — responsive image with intrinsic loading and error fallback

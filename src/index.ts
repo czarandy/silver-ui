@@ -529,6 +529,7 @@ export {
   type TabProps,
 } from 'components/Tabs';
 export {Thumbnail, type ThumbnailProps} from 'components/Thumbnail';
+export {Carousel, type CarouselProps} from 'components/Carousel';
 export {
   Lightbox,
   useLightbox,
