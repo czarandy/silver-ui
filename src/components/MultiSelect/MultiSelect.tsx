@@ -20,6 +20,7 @@ import {
   type InputStatus,
 } from 'components/Field';
 import {inputRecipe} from 'components/Field/inputStyles';
+import {getDescribedBy} from 'components/Field/inputUtils';
 import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {useInputGroup} from 'components/InputGroup';
@@ -40,6 +41,7 @@ import {
   blurReadOnlyInteraction,
   preventReadOnlyInteraction,
 } from 'internal/readOnlyInteraction';
+import {useDisabledReasonTooltip} from 'internal/useDisabledReasonTooltip';
 import {
   renderSelectListboxOptions,
   useSelectListbox,
@@ -122,6 +124,13 @@ export type MultiSelectProps = {
    * Supporting text displayed below the label.
    */
   description?: ReactNode;
+  /**
+   * Explanation shown in a tooltip on hover and keyboard focus while the
+   * selector is disabled, and exposed as the trigger's accessible description.
+   * The trigger then stays in the Tab order, using `aria-disabled` instead of
+   * the native `disabled` attribute.
+   */
+  disabledReason?: string;
   /**
    * Text shown in the menu when there are no options at all.
    * @default 'No options'
@@ -287,6 +296,7 @@ export function MultiSelect({
   className,
   'data-testid': dataTestId,
   description,
+  disabledReason,
   emptyOptionsText = 'No options',
   emptySearchResultsText = 'No results found',
   formatSelectedValue,
@@ -445,9 +455,19 @@ export function MultiSelect({
     status,
   });
 
-  const combinedTriggerRef = useMergeRefs(triggerRef, popoverTriggerRef);
+  const disabledReasonTooltip = useDisabledReasonTooltip({
+    disabledReason,
+    isDisabled,
+  });
+  const combinedTriggerRef = useMergeRefs(
+    triggerRef,
+    popoverTriggerRef,
+    disabledReasonTooltip.ref,
+  );
 
-  const shouldOpenOnMountRef = useRef(isDefaultOpen && !isReadOnly);
+  const shouldOpenOnMountRef = useRef(
+    isDefaultOpen && !isDisabled && !isReadOnly,
+  );
   useEffect(() => {
     if (shouldOpenOnMountRef.current) {
       shouldOpenOnMountRef.current = false;
@@ -711,7 +731,11 @@ export function MultiSelect({
         aria-activedescendant={activeDescendantId}
         aria-busy={isLoading || undefined}
         aria-controls={listboxId}
-        aria-describedby={describedBy}
+        aria-describedby={getDescribedBy(
+          describedBy,
+          disabledReasonTooltip.describedBy,
+        )}
+        aria-disabled={disabledReasonTooltip.hasDisabledReason || undefined}
         aria-expanded={isOpen}
         aria-haspopup="listbox"
         aria-invalid={status?.type === 'error' || undefined}
@@ -719,7 +743,9 @@ export function MultiSelect({
         aria-readonly={isReadOnly || undefined}
         className={triggerClasses.trigger}
         data-testid={dataTestId}
-        disabled={isInteractionDisabled}
+        disabled={
+          isInteractionDisabled && !disabledReasonTooltip.hasDisabledReason
+        }
         id={inputId}
         onBlur={handleTriggerBlur}
         onFocus={handleTriggerFocus}
@@ -764,6 +790,7 @@ export function MultiSelect({
       <>
         {trigger}
         {popover}
+        {disabledReasonTooltip.tooltip}
       </>
     );
   }
@@ -800,6 +827,7 @@ export function MultiSelect({
           ))}
       {trigger}
       {popover}
+      {disabledReasonTooltip.tooltip}
     </Field>
   );
 }

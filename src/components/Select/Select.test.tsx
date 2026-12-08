@@ -850,6 +850,170 @@ describe('Select', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
+  describe('disabledReason', () => {
+    it('keeps the disabled trigger focusable and describes it with the reason', () => {
+      render(
+        <Select
+          description="Pick one"
+          disabledReason="Requires administrator access"
+          isDisabled
+          label="Fruit"
+          onChange={() => {}}
+          options={['Apple', 'Banana']}
+          status={{message: 'Locked', type: 'warning'}}
+          value="Apple"
+        />,
+      );
+
+      const trigger = screen.getByRole('combobox', {name: 'Fruit'});
+      expect(trigger).toBeEnabled();
+      expect(trigger).toHaveAttribute('aria-disabled', 'true');
+
+      const tooltip = screen.getByRole('tooltip', {hidden: true});
+      expect(tooltip).toHaveTextContent('Requires administrator access');
+      const describedBy = trigger.getAttribute('aria-describedby') ?? '';
+      expect(describedBy.split(' ')).toContain(tooltip.id);
+      expect(trigger).toHaveAccessibleDescription(
+        'Pick one Locked Requires administrator access',
+      );
+    });
+
+    it('keeps the Tab stop and shows the reason on keyboard focus', async () => {
+      const user = userEvent.setup();
+
+      render(
+        <Select
+          disabledReason="Requires administrator access"
+          isDisabled
+          label="Fruit"
+          onChange={() => {}}
+          options={['Apple', 'Banana']}
+          value="Apple"
+        />,
+      );
+
+      const tooltip = screen.getByRole('tooltip', {hidden: true});
+      expect(tooltip).not.toHaveAttribute('popover-open');
+
+      await user.tab();
+      expect(screen.getByRole('combobox', {name: 'Fruit'})).toHaveFocus();
+      await waitFor(() => {
+        expect(tooltip).toHaveAttribute('popover-open');
+      });
+    });
+
+    it('shows the reason on hover', async () => {
+      const user = userEvent.setup();
+
+      render(
+        <Select
+          disabledReason="Requires administrator access"
+          isDisabled
+          label="Fruit"
+          onChange={() => {}}
+          options={['Apple', 'Banana']}
+          value="Apple"
+        />,
+      );
+
+      await user.hover(screen.getByRole('combobox', {name: 'Fruit'}));
+      await waitFor(() => {
+        expect(screen.getByRole('tooltip', {hidden: true})).toHaveAttribute(
+          'popover-open',
+        );
+      });
+    });
+
+    it('cannot be opened or changed by pointer, keys or type-ahead', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+
+      render(
+        <Select
+          disabledReason="Requires administrator access"
+          hasEntriesOnFocus
+          isDisabled
+          label="Fruit"
+          onChange={onChange}
+          options={['Apple', 'Banana']}
+          value="Apple"
+        />,
+      );
+
+      const trigger = screen.getByRole('combobox', {name: 'Fruit'});
+      await user.click(trigger);
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      trigger.focus();
+      for (const key of ['{Enter}', ' ', '{ArrowDown}', '{ArrowUp}', 'b']) {
+        await user.keyboard(key);
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      }
+      expect(onChange).not.toHaveBeenCalled();
+      expect(
+        screen.queryByRole('listbox', {name: 'Fruit options'}),
+      ).not.toBeInTheDocument();
+    });
+
+    it('treats an empty reason as absent', () => {
+      render(
+        <Select
+          disabledReason=""
+          isDisabled
+          label="Fruit"
+          onChange={() => {}}
+          options={['Apple', 'Banana']}
+          value="Apple"
+        />,
+      );
+
+      const trigger = screen.getByRole('combobox', {name: 'Fruit'});
+      expect(trigger).toBeDisabled();
+      expect(trigger).not.toHaveAttribute('aria-disabled');
+      expect(
+        screen.queryByRole('tooltip', {hidden: true}),
+      ).not.toBeInTheDocument();
+    });
+
+    it('ignores the reason while enabled', () => {
+      render(
+        <Select
+          disabledReason="Requires administrator access"
+          label="Fruit"
+          onChange={() => {}}
+          options={['Apple', 'Banana']}
+          value="Apple"
+        />,
+      );
+
+      const trigger = screen.getByRole('combobox', {name: 'Fruit'});
+      expect(trigger).not.toHaveAttribute('aria-disabled');
+      expect(trigger).not.toHaveAttribute('aria-describedby');
+      expect(
+        screen.queryByRole('tooltip', {hidden: true}),
+      ).not.toBeInTheDocument();
+    });
+
+    it('applies when an InputGroup disables the select', () => {
+      render(
+        <InputGroup isDisabled label="Amount">
+          <Select
+            disabledReason="Prices are locked"
+            isLabelHidden
+            label="Currency"
+            onChange={() => {}}
+            options={['USD', 'EUR']}
+            value="USD"
+          />
+        </InputGroup>,
+      );
+
+      const trigger = screen.getByRole('combobox', {name: 'Currency'});
+      expect(trigger).toHaveAttribute('aria-disabled', 'true');
+      expect(trigger).toHaveAccessibleDescription('Prices are locked');
+    });
+  });
+
   it('shows loading state and disables the trigger', () => {
     render(
       <Select

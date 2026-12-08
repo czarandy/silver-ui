@@ -373,6 +373,14 @@ export const Disabled: Story = {
   render: (args: SelectProps) => <SelectStory {...args} />,
 };
 
+export const DisabledWithReason: Story = {
+  args: {
+    disabledReason: 'Only workspace admins can change this setting',
+    isDisabled: true,
+  },
+  render: (args: SelectProps) => <SelectStory {...args} />,
+};
+
 export const Loading: Story = {
   args: {isLoading: true},
   render: (args: SelectProps) => <SelectStory {...args} />,

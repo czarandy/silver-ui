@@ -299,6 +299,14 @@ export const Disabled: Story = {
   render: (args: MultiSelectProps) => <MultiSelectStory {...args} />,
 };
 
+export const DisabledWithReason: Story = {
+  args: {
+    disabledReason: 'Only workspace admins can change this setting',
+    isDisabled: true,
+  },
+  render: (args: MultiSelectProps) => <MultiSelectStory {...args} />,
+};
+
 export const Loading: Story = {
   args: {isLoading: true},
   render: (args: MultiSelectProps) => <MultiSelectStory {...args} />,

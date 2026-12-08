@@ -98,3 +98,63 @@ describe('disabled option tooltips', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 });
+
+// jsdom has no `:focus-visible` and applies no stylesheet, so only a real
+// browser shows that the reason opens on keyboard focus and that the
+// focusable trigger still reads as disabled.
+describe('disabledReason', () => {
+  it.each([
+    [
+      'Select',
+      () => (
+        <Select
+          disabledReason="Only admins can change this."
+          isDisabled
+          label="Fruit"
+          onChange={() => {}}
+          options={['Apple', 'Banana']}
+          value="Apple"
+        />
+      ),
+    ],
+    [
+      'MultiSelect',
+      () => (
+        <MultiSelect
+          disabledReason="Only admins can change this."
+          isDisabled
+          label="Fruit"
+          onChange={() => {}}
+          options={['Apple', 'Banana']}
+          value={['Apple']}
+        />
+      ),
+    ],
+  ])(
+    'shows the %s reason on keyboard focus and hover without opening',
+    async (_name, renderField) => {
+      const user = userEvent.setup();
+      render(renderField());
+
+      const trigger = screen.getByRole('combobox', {name: 'Fruit'});
+      const tooltip = screen.getByText('Only admins can change this.');
+      expect(getComputedStyle(trigger).cursor).toBe('not-allowed');
+
+      await user.tab();
+      expect(trigger).toHaveFocus();
+      await waitFor(() => expect(tooltip).toBeVisible());
+
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(tooltip).not.toBeVisible());
+      await user.tab();
+      expect(trigger).not.toHaveFocus();
+
+      await user.hover(trigger);
+      await waitFor(() => expect(tooltip).toBeVisible());
+
+      await user.click(trigger);
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    },
+  );
+});
