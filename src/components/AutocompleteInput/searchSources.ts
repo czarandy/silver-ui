@@ -198,6 +198,32 @@ export function createRemoteSearchSource<T extends SearchableItem>(
 }
 
 /**
+ * A remote source whose results for an empty query, such as common or recent
+ * picks, load from `search('')` as soon as the input gains focus, without the
+ * debounce, and are kept for later empty queries. Other queries are searched
+ * as by `createRemoteSearchSource`. The `search('')` signal never aborts,
+ * since its results are kept.
+ */
+export function createPreloadedSearchSource<T extends SearchableItem>(
+  search: (query: string, signal: AbortSignal) => Promise<T[]> | T[],
+  options?: CreateRemoteSearchSourceOptions,
+): SearchSource<T> {
+  let preloadedItems: T[] = [];
+  const preloaded = createLocalSearchSource(() => preloadedItems, {
+    load: async () => {
+      preloadedItems = await search('', new AbortController().signal);
+    },
+  });
+  const remote = createRemoteSearchSource(search, options);
+  return {
+    preload: () => preloaded.preload?.(),
+    query(query, queryOptions) {
+      (query.trim() === '' ? preloaded : remote).query(query, queryOptions);
+    },
+  };
+}
+
+/**
  * Merges sources into one: items in source order, each `id` listed once (its
  * first occurrence wins). The result is loading while any source is, partial
  * if any source is, and carries the first error. Faster sources show as soon

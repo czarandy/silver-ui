@@ -5,6 +5,7 @@ import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {AutocompleteInput} from 'components/AutocompleteInput/AutocompleteInput';
 import {
   createLocalSearchSource,
+  createPreloadedSearchSource,
   createStaticSearchSource,
 } from 'components/AutocompleteInput/searchSources';
 import type {
@@ -166,6 +167,25 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       expect(
         screen.queryByRole('status', {name: 'Loading'}),
       ).not.toBeInTheDocument();
+    });
+
+    it('shows preloaded suggestions without waiting for the debounce', async () => {
+      const search = vi.fn(async () => Promise.resolve(items));
+      render(
+        <Example
+          source={createPreloadedSearchSource(search, {debounceMs: 60_000})}
+        />,
+      );
+
+      fireEvent.focus(screen.getByRole('combobox'));
+
+      expect(search).toHaveBeenCalledExactlyOnceWith(
+        '',
+        expect.any(AbortSignal),
+      );
+      expect(
+        await screen.findByRole('option', {name: 'Grace Hopper', hidden: true}),
+      ).toBeInTheDocument();
     });
 
     it.each(['resolve', 'reject'] as const)(

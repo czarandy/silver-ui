@@ -2,6 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {
   combineSearchSources,
   createLocalSearchSource,
+  createPreloadedSearchSource,
   createRemoteSearchSource,
   createStaticSearchSource,
 } from 'components/AutocompleteInput/searchSources';
@@ -256,6 +257,99 @@ describe('createRemoteSearchSource', () => {
     await flush();
 
     expect(deliveries.at(-1)).toEqual({error, isLoading: false, items: []});
+  });
+});
+
+describe('createPreloadedSearchSource', () => {
+  it('searches the empty query on preload, without the debounce', async () => {
+    vi.useFakeTimers();
+    const search = vi.fn((_query: string, _signal: AbortSignal) => items);
+    const source = createPreloadedSearchSource(search, {debounceMs: 300});
+
+    source.preload?.();
+    expect(search).toHaveBeenCalledExactlyOnceWith('', expect.any(AbortSignal));
+    const {deliveries} = runQuery(source, '');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(deliveries).toEqual([
+      {isLoading: true, items: []},
+      {isLoading: false, items},
+    ]);
+  });
+
+  it('keeps the empty-query results for later empty queries', async () => {
+    const search = vi.fn(() => items);
+    const source = createPreloadedSearchSource(search);
+
+    runQuery(source, '');
+    await flush();
+
+    expect(runQuery(source, ' ').deliveries).toEqual([
+      {isLoading: false, items},
+    ]);
+    expect(search).toHaveBeenCalledOnce();
+  });
+
+  it('keeps preloading when the empty query that started it aborts', async () => {
+    const pending = deferred<SearchableItem[]>();
+    const searchSignals: AbortSignal[] = [];
+    const source = createPreloadedSearchSource(async (_query, signal) => {
+      searchSignals.push(signal);
+      return pending.promise;
+    });
+
+    runQuery(source, '').abort();
+    pending.resolve(items);
+    await flush();
+
+    expect(searchSignals[0].aborted).toBe(false);
+    expect(runQuery(source, '').deliveries).toEqual([
+      {isLoading: false, items},
+    ]);
+  });
+
+  it('searches other queries remotely, after the debounce', async () => {
+    vi.useFakeTimers();
+    const search = vi.fn((query: string, _signal: AbortSignal) =>
+      query === '' ? items : [grace],
+    );
+    const source = createPreloadedSearchSource(search, {debounceMs: 300});
+
+    const {deliveries} = runQuery(source, 'gr');
+    expect(deliveries).toEqual([{isLoading: true, items: []}]);
+    await vi.advanceTimersByTimeAsync(300);
+
+    expect(search).toHaveBeenCalledExactlyOnceWith(
+      'gr',
+      expect.any(AbortSignal),
+    );
+    expect(deliveries.at(-1)).toEqual({isLoading: false, items: [grace]});
+    expect(
+      runQuery(createPreloadedSearchSource(search, {minQueryLength: 3}), 'gr')
+        .deliveries,
+    ).toEqual([{isLoading: false, isPartial: true, items: []}]);
+  });
+
+  it('reports a failed preload and retries it on the next empty query', async () => {
+    const error = new Error('Network error');
+    const search = vi
+      .fn<(query: string) => Promise<SearchableItem[]>>()
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce(items);
+    const source = createPreloadedSearchSource(search);
+
+    const first = runQuery(source, '');
+    await flush();
+    const second = runQuery(source, '');
+    await flush();
+
+    expect(first.deliveries.at(-1)).toEqual({
+      error,
+      isLoading: false,
+      items: [],
+    });
+    expect(second.deliveries.at(-1)).toEqual({isLoading: false, items});
+    expect(search).toHaveBeenCalledTimes(2);
   });
 });
 
