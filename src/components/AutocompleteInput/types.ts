@@ -68,19 +68,38 @@ export interface StandardSearchableItem<TAuxiliaryData = unknown> {
 export type SearchableItem<TAuxiliaryData = unknown> =
   CustomSearchableItem<TAuxiliaryData> | StandardSearchableItem<TAuxiliaryData>;
 
+/**
+ * Supplies combobox results in two tiers:
+ *
+ * - `bootstrap(query)` returns quick candidates, such as recent, frequent,
+ *   cached or in-memory items, that the source filters itself by the query.
+ *   It is called on every query change, without debounce or
+ *   `minQueryLength`, and with an empty query when an empty input opens its
+ *   menu (`hasEntriesOnFocus`). Return an array to show results
+ *   synchronously.
+ * - `search(query)`, if provided, returns further matches for a non-empty
+ *   query, typically from a server. It is debounced and waits for
+ *   `minQueryLength`. Omit it when `bootstrap` already returns every match,
+ *   as `createStaticSearchSource` does.
+ *
+ * The menu lists bootstrap results first, then search results whose `id` is
+ * not already listed. Bootstrap results show while the search loads.
+ */
 export interface SearchSource<T extends SearchableItem = SearchableItem> {
   /**
-   * Return initial items, usually recent or common selections.
+   * Return quick candidates matching the query; for an empty query, the
+   * initial entries. Filter by the query here: every item returned is shown.
    */
-  bootstrap(): Promise<T[]> | T[];
+  bootstrap(query: string): Promise<T[]> | T[];
   /**
-   * Optional cancellation for in-flight async searches.
+   * Optional cancellation for in-flight requests, called when the query
+   * changes or the menu closes.
    */
   cancel?(): void;
   /**
-   * Return items matching the query.
+   * Return further items matching the query, typically from a server.
    */
-  search(query: string): Promise<T[]> | T[];
+  search?(query: string): Promise<T[]> | T[];
 }
 
 export interface CreateStaticSearchSourceOptions<
@@ -96,9 +115,10 @@ export function createStaticSearchSource<T extends SearchableItem>(
   items: T[],
   options?: CreateStaticSearchSourceOptions<T>,
 ): SearchSource<T> {
+  // Every item is local, so the quick results are already the full matches
+  // and no separate search is needed.
   return {
-    bootstrap: () => items,
-    search(query) {
+    bootstrap(query) {
       const normalizedQuery = query.trim().toLowerCase();
       if (normalizedQuery === '') {
         return items;

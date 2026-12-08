@@ -182,7 +182,8 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
    */
   hasClear?: boolean;
   /**
-   * Whether to show bootstrap results on focus before typing.
+   * Whether focusing an empty input opens the menu with the results of
+   * `searchSource.bootstrap('')`, such as recent selections.
    * @default false
    */
   hasEntriesOnFocus?: boolean;
@@ -231,13 +232,10 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
   maxMenuItems?: number;
   /**
    * Minimum number of trimmed characters before `searchSource.search` runs
-   * and the "Create …" suggestion from `hasCreate` is offered. Below it, any
-   * pending or in-flight search is abandoned and the menu closes. The
-   * threshold never applies to an empty query: with `hasEntriesOnFocus`,
-   * focusing an empty input still shows the entries from
-   * `searchSource.bootstrap()`. Those entries hide once typing starts and the
-   * menu stays closed until the threshold is reached. The threshold is checked on every keystroke;
-   * `debounceMs` only delays searches at or above it.
+   * and the "Create …" suggestion from `hasCreate` is offered. Below it, only
+   * the quick results from `searchSource.bootstrap(query)` are shown, and any
+   * pending or in-flight search is abandoned. The threshold is checked on
+   * every keystroke; `debounceMs` only delays searches at or above it.
    * @default 0
    */
   minQueryLength?: number;
@@ -458,44 +456,53 @@ export function TagsInput<T extends SearchableItem>({
     [],
   );
 
-  const filteredSource = useMemo<SearchSource<T>>(
-    () => ({
-      cancel: () => searchSource.cancel?.(),
-      bootstrap(): T[] | Promise<T[]> {
-        const results = searchSource.bootstrap();
-        const filterSelected = (items: T[]): T[] =>
-          items.filter(item => !selectedIDsRef.current.has(item.id));
-        return Array.isArray(results)
-          ? filterSelected(results)
-          : results.then(filterSelected);
-      },
-      async search(searchQuery) {
-        const results = await searchSource.search(searchQuery);
-        const filteredResults = results.filter(
-          item => !selectedIDsRef.current.has(item.id),
-        );
-        if (!hasCreate || searchQuery.trim() === '' || isAtMaxRef.current) {
-          return filteredResults;
-        }
-        const existing = filteredResults.some(
-          item => item.label.toLowerCase() === searchQuery.trim().toLowerCase(),
-        );
-        if (existing || buildCreatedItem(searchQuery) == null) {
-          return filteredResults;
-        }
-        return [
-          // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-          {
-            id: `${CREATABLE_ID_PREFIX}${searchQuery}`,
-            label: `Create "${searchQuery}"`,
-            auxiliaryData: {value: searchQuery},
-          } as T,
-          ...filteredResults,
-        ];
-      },
-    }),
-    [buildCreatedItem, hasCreate, searchSource],
+  // The "Create …" suggestion for the typed text, unless creation is off, the
+  // text is blank or declined, or a listed result already has that label.
+  const getCreateSuggestions = useCallback(
+    (searchQuery: string, results: T[]): T[] => {
+      const trimmedQuery = searchQuery.trim();
+      if (!hasCreate || trimmedQuery === '' || isAtMaxRef.current) {
+        return [];
+      }
+      const existing = results.some(
+        item => item.label.toLowerCase() === trimmedQuery.toLowerCase(),
+      );
+      if (existing || buildCreatedItem(searchQuery) == null) {
+        return [];
+      }
+      return [
+        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+        {
+          id: `${CREATABLE_ID_PREFIX}${searchQuery}`,
+          label: `Create "${searchQuery}"`,
+          auxiliaryData: {value: searchQuery},
+        } as T,
+      ];
+    },
+    [buildCreatedItem, hasCreate],
   );
+
+  // Leaves already-selected items out of both result tiers.
+  const filteredSource = useMemo<SearchSource<T>>(() => {
+    const leaveOutSelected = (items: T[]): T[] =>
+      items.filter(item => !selectedIDsRef.current.has(item.id));
+    const source: SearchSource<T> = {
+      cancel: () => searchSource.cancel?.(),
+      // Not `async`: synchronous arrays must stay synchronous so focus opens
+      // the menu without a loading render.
+      bootstrap(searchQuery): T[] | Promise<T[]> {
+        const results = searchSource.bootstrap(searchQuery);
+        return Array.isArray(results)
+          ? leaveOutSelected(results)
+          : results.then(leaveOutSelected);
+      },
+    };
+    if (searchSource.search != null) {
+      source.search = async searchQuery =>
+        leaveOutSelected((await searchSource.search?.(searchQuery)) ?? []);
+    }
+    return source;
+  }, [searchSource]);
 
   useImperativeHandle(
     handleRef,
@@ -691,6 +698,7 @@ export function TagsInput<T extends SearchableItem>({
         className={classes.input}
         debounceMs={debounceMs}
         emptySearchResultsText={emptySearchResultsText}
+        getLeadingItems={getCreateSuggestions}
         hasAutoFocus={hasAutoFocus}
         hasEntriesOnFocus={hasEntriesOnFocus}
         hasReopenOnSelect={hasEntriesOnFocus}

@@ -1055,12 +1055,19 @@ describe('AutocompleteInputItem', () => {
 });
 
 describe('createStaticSearchSource', () => {
-  it('searches item keywords', () => {
+  it('matches item keywords', () => {
     const source = createStaticSearchSource(items, {
       getKeywords: item => (item.id === 'ada' ? ['analytical engine'] : []),
     });
 
-    expect(source.search('engine')).toEqual([items[0]]);
+    expect(source.bootstrap('engine')).toEqual([items[0]]);
+  });
+
+  it('returns every item for an empty query and needs no search', () => {
+    const source = createStaticSearchSource(items);
+
+    expect(source.bootstrap('')).toEqual(items);
+    expect(source).not.toHaveProperty('search');
   });
 
   describe('inside an InputGroup', () => {

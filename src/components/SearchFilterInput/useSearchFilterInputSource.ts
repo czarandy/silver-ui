@@ -16,7 +16,9 @@ export function useSearchFilterInputSource(
     const allItems = buildFieldItems(config);
 
     return {
-      bootstrap: () => allItems,
+      // The field list is the menu for an empty query; `search` builds every
+      // match for a typed one.
+      bootstrap: (query: string) => (query.trim() === '' ? allItems : []),
       search(query: string): SearchFilterInputItem[] {
         const lower = query.toLowerCase().trim();
         if (lower === '') {

@@ -62,14 +62,21 @@ const manyPeople: SearchableItem<{role: string}>[] = [
   {id: 'wang', label: 'Wang Zhenyi', auxiliaryData: {role: 'Astronomer'}},
 ];
 
+function matchesLabel(item: SearchableItem, query: string): boolean {
+  return item.label.toLowerCase().includes(query.trim().toLowerCase());
+}
+
+// The first five items stand in for recent picks, filtered and returned
+// instantly by `bootstrap`; `search` finds every match after a delay.
 function createAsyncSource<T extends SearchableItem>(
   items: T[],
   delayMs = 500,
-): SearchSource<T> {
+): SearchSource<T> & {search: (query: string) => Promise<T[]>} {
   let timeout: ReturnType<typeof setTimeout> | null = null;
 
   return {
-    bootstrap: () => items.slice(0, 5),
+    bootstrap: query =>
+      items.slice(0, 5).filter(item => matchesLabel(item, query)),
     cancel: () => {
       if (timeout != null) {
         clearTimeout(timeout);
@@ -78,12 +85,7 @@ function createAsyncSource<T extends SearchableItem>(
     search: async query =>
       new Promise(resolve => {
         timeout = setTimeout(() => {
-          const normalizedQuery = query.trim().toLowerCase();
-          resolve(
-            items.filter(item =>
-              item.label.toLowerCase().includes(normalizedQuery),
-            ),
-          );
+          resolve(items.filter(item => matchesLabel(item, query)));
         }, delayMs);
       }),
   };
@@ -303,7 +305,8 @@ export const AsyncSearchSource: Story = {
 
 export const MinQueryLength: Story = {
   args: {
-    description: 'Type at least 3 characters to search.',
+    description:
+      'Recent people match as you type; the directory is searched from 3 characters.',
     minQueryLength: 3,
   },
   render: (args: AutocompleteInputProps) => {
@@ -450,7 +453,10 @@ function InitialSuggestionsComparisonStory(args: AutocompleteInputProps) {
   const syncSource = useMemo(() => createStaticSearchSource(people), []);
   const asyncSource = useMemo(() => {
     const source = createAsyncSource(people, 1000);
-    return {...source, bootstrap: async () => source.search('')};
+    return {
+      ...source,
+      bootstrap: async (query: string) => source.search(query),
+    };
   }, []);
 
   return (

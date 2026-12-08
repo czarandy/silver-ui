@@ -82,7 +82,8 @@ export type AutocompleteInputProps<T extends SearchableItem = SearchableItem> =
      */
     hasClear?: boolean;
     /**
-     * Whether to show bootstrap results on focus before typing.
+     * Whether focusing an empty input opens the menu with the results of
+     * `searchSource.bootstrap('')`, such as recent selections.
      * @default false
      */
     hasEntriesOnFocus?: boolean;
@@ -126,12 +127,10 @@ export type AutocompleteInputProps<T extends SearchableItem = SearchableItem> =
     maxMenuItems?: number;
     /**
      * Minimum number of trimmed characters before `searchSource.search` runs.
-     * Below it, any pending or in-flight search is abandoned and the menu
-     * closes. The threshold never applies to an empty query: with
-     * `hasEntriesOnFocus`, focusing an empty input still shows the entries
-     * from `searchSource.bootstrap()`. Those entries hide once typing starts
-     * and the menu stays closed until the threshold is reached. The threshold is checked on every
-     * keystroke; `debounceMs` only delays searches at or above it.
+     * Below it, only the quick results from `searchSource.bootstrap(query)`
+     * are shown, and any pending or in-flight search is abandoned. The
+     * threshold is checked on every keystroke; `debounceMs` only delays
+     * searches at or above it.
      * @default 0
      */
     minQueryLength?: number;
