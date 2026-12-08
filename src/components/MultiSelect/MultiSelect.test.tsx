@@ -1361,6 +1361,143 @@ describe('MultiSelect', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
+  describe('disabledReason', () => {
+    it('keeps the disabled trigger focusable and describes it with the reason', () => {
+      render(
+        <MultiSelect
+          description="Pick columns"
+          disabledReason="Requires administrator access"
+          isDisabled
+          label="Columns"
+          onChange={() => {}}
+          options={['Name', 'Email']}
+          status={{message: 'Locked', type: 'warning'}}
+          value={['Name']}
+        />,
+      );
+
+      const trigger = screen.getByRole('combobox', {name: 'Columns'});
+      expect(trigger).toBeEnabled();
+      expect(trigger).toHaveAttribute('aria-disabled', 'true');
+
+      const tooltip = screen.getByRole('tooltip', {hidden: true});
+      expect(tooltip).toHaveTextContent('Requires administrator access');
+      const describedBy = trigger.getAttribute('aria-describedby') ?? '';
+      expect(describedBy.split(' ')).toContain(tooltip.id);
+      expect(trigger).toHaveAccessibleDescription(
+        'Pick columns Locked Requires administrator access',
+      );
+    });
+
+    it('keeps the Tab stop and shows the reason on keyboard focus', async () => {
+      const user = userEvent.setup();
+
+      render(
+        <MultiSelect
+          disabledReason="Requires administrator access"
+          isDisabled
+          label="Columns"
+          onChange={() => {}}
+          options={['Name', 'Email']}
+          value={[]}
+        />,
+      );
+
+      await user.tab();
+      expect(screen.getByRole('combobox', {name: 'Columns'})).toHaveFocus();
+      await waitFor(() => {
+        expect(screen.getByRole('tooltip', {hidden: true})).toHaveAttribute(
+          'popover-open',
+        );
+      });
+    });
+
+    it('cannot be opened or changed by pointer, keys or type-ahead', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+
+      render(
+        <MultiSelect
+          disabledReason="Requires administrator access"
+          hasEntriesOnFocus
+          isDisabled
+          label="Columns"
+          onChange={onChange}
+          options={['Name', 'Email']}
+          value={[]}
+        />,
+      );
+
+      const trigger = screen.getByRole('combobox', {name: 'Columns'});
+      await user.click(trigger);
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      trigger.focus();
+      for (const key of ['{Enter}', ' ', '{ArrowDown}', '{ArrowUp}', 'e']) {
+        await user.keyboard(key);
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      }
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('does not open by default while disabled', () => {
+      render(
+        <MultiSelect
+          disabledReason="Requires administrator access"
+          isDefaultOpen
+          isDisabled
+          label="Columns"
+          onChange={() => {}}
+          options={['Name', 'Email']}
+          value={[]}
+        />,
+      );
+
+      expect(screen.getByRole('combobox', {name: 'Columns'})).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
+    });
+
+    it('treats an empty reason as absent', () => {
+      render(
+        <MultiSelect
+          disabledReason=""
+          isDisabled
+          label="Columns"
+          onChange={() => {}}
+          options={['Name', 'Email']}
+          value={[]}
+        />,
+      );
+
+      const trigger = screen.getByRole('combobox', {name: 'Columns'});
+      expect(trigger).toBeDisabled();
+      expect(trigger).not.toHaveAttribute('aria-disabled');
+      expect(
+        screen.queryByRole('tooltip', {hidden: true}),
+      ).not.toBeInTheDocument();
+    });
+
+    it('ignores the reason while enabled', () => {
+      render(
+        <MultiSelect
+          disabledReason="Requires administrator access"
+          label="Columns"
+          onChange={() => {}}
+          options={['Name', 'Email']}
+          value={[]}
+        />,
+      );
+
+      const trigger = screen.getByRole('combobox', {name: 'Columns'});
+      expect(trigger).not.toHaveAttribute('aria-disabled');
+      expect(
+        screen.queryByRole('tooltip', {hidden: true}),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   it('supports custom option rendering', async () => {
     const user = userEvent.setup();
 
