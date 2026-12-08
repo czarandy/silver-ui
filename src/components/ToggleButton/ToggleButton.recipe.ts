@@ -3,7 +3,6 @@ import {sva, type RecipeVariantProps} from 'styled-system/css';
 export const toggleButtonRecipe = sva({
   slots: [
     'root',
-    'content',
     'labelWrapper',
     'label',
     'widthReservation',
@@ -11,9 +10,6 @@ export const toggleButtonRecipe = sva({
     'spinner',
   ],
   base: {
-    content: {
-      display: 'contents',
-    },
     labelWrapper: {
       display: 'inline-flex',
       flexDirection: 'column',

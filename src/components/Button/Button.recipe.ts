@@ -104,7 +104,6 @@ export function getButtonSurfaceStyles(
 export const buttonRecipe = sva({
   slots: [
     'root',
-    'content',
     'icon',
     'label',
     'startContent',
@@ -150,9 +149,6 @@ export const buttonRecipe = sva({
         outlineColor: focusColor,
         outlineOffset: 'focusOffsetLoose',
       },
-    },
-    content: {
-      display: 'contents',
     },
     icon: {
       display: 'inline-flex',

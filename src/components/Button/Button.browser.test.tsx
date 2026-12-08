@@ -1,4 +1,5 @@
 import {render, screen} from '@testing-library/react';
+import {Home} from 'lucide-react';
 import {describe, expect, it} from 'vitest';
 import {userEvent} from 'vitest/browser';
 import {Button} from 'components/Button/Button';
@@ -96,5 +97,33 @@ describe('Button outline appearance', () => {
     expect(getComputedStyle(button).outlineColor).toBe(
       getComputedStyle(button).color,
     );
+  });
+});
+
+describe('Button accessible name', () => {
+  // WebKit drops accessible names computed through `display: contents`
+  // descendants, so nothing between the label text and the button may use it
+  // (#931).
+  it.each([
+    ['plain', {}],
+    ['with start and end content', {startContent: '1', endContent: '2'}],
+    ['with an icon', {icon: Home}],
+  ] as const)('keeps the label out of display: contents (%s)', (_, props) => {
+    render(<Button label="Save changes" {...props} />);
+
+    const button = screen.getByRole('button', {name: 'Save changes'});
+    const label = screen.getByText('Save changes');
+    const ancestors: string[] = [];
+    for (
+      let node: HTMLElement | null = label;
+      node != null && node !== button;
+      // eslint-disable-next-line testing-library/no-node-access -- walking label ancestors up to the button
+      node = node.parentElement
+    ) {
+      ancestors.push(getComputedStyle(node).display);
+    }
+
+    expect(button).toContainElement(label);
+    expect(ancestors).not.toContain('contents');
   });
 });
