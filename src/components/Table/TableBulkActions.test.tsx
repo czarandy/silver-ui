@@ -87,7 +87,6 @@ function SelectableTable({
         actions={
           <Button label="Delete" onClick={() => onDelete?.(selectedKeys)} />
         }
-        onClearSelection={selection.clearSelection}
         selectedCount={selection.selectedCount}
       />
       <Table
@@ -102,33 +101,32 @@ function SelectableTable({
 
 describe('TableBulkActions', () => {
   it('renders no toolbar while nothing is selected', () => {
-    render(<TableBulkActions onClearSelection={() => {}} selectedCount={0} />);
+    render(<TableBulkActions selectedCount={0} />);
 
     expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
     expect(getPoliteRegion()).toBeEmptyDOMElement();
   });
 
-  it('shows the count, a clear button, and the actions in a labelled toolbar', () => {
+  it('shows the count and the actions in a labelled toolbar', () => {
     render(
       <TableBulkActions
         actions={<Button label="Archive" />}
-        onClearSelection={() => {}}
+
         selectedCount={3}
       />,
     );
 
     const toolbar = screen.getByRole('toolbar', {name: 'Bulk actions'});
     expect(within(toolbar).getByText('3 selected')).toBeInTheDocument();
-    expect(
-      within(toolbar).getByRole('button', {name: 'Clear selection'}),
-    ).toBeInTheDocument();
-    expect(
+    // The caller's actions are the only controls; rows are deselected
+    // through the table's checkboxes.
+    expect(within(toolbar).getAllByRole('button')).toEqual([
       within(toolbar).getByRole('button', {name: 'Archive'}),
-    ).toBeInTheDocument();
+    ]);
   });
 
-  it('renders the count as supporting text, distinct from the clear button', () => {
-    render(<TableBulkActions onClearSelection={() => {}} selectedCount={3} />);
+  it('renders the count as supporting text', () => {
+    render(<TableBulkActions selectedCount={3} />);
     render(<Text type="supporting">reference</Text>);
 
     expect(screen.getByText('3 selected')).toHaveClass(
@@ -138,28 +136,22 @@ describe('TableBulkActions', () => {
   });
 
   it('does not announce the initial count', () => {
-    render(<TableBulkActions onClearSelection={() => {}} selectedCount={2} />);
+    render(<TableBulkActions selectedCount={2} />);
     flushFrames();
 
     expect(getPoliteRegion()).toBeEmptyDOMElement();
   });
 
   it('announces count changes politely, including clearing to zero', () => {
-    const {rerender} = render(
-      <TableBulkActions onClearSelection={() => {}} selectedCount={0} />,
-    );
+    const {rerender} = render(<TableBulkActions selectedCount={0} />);
     const region = getPoliteRegion();
     expect(region).toHaveAttribute('aria-live', 'polite');
 
-    rerender(
-      <TableBulkActions onClearSelection={() => {}} selectedCount={2} />,
-    );
+    rerender(<TableBulkActions selectedCount={2} />);
     flushFrames();
     expect(region).toHaveTextContent('2 selected');
 
-    rerender(
-      <TableBulkActions onClearSelection={() => {}} selectedCount={0} />,
-    );
+    rerender(<TableBulkActions selectedCount={0} />);
     flushFrames();
     // The same live region persists while the toolbar is hidden.
     expect(getPoliteRegion()).toBe(region);
@@ -170,14 +162,14 @@ describe('TableBulkActions', () => {
     const {rerender} = render(
       <TableBulkActions
         formatSelectedCount={count => `${count} rows`}
-        onClearSelection={() => {}}
+
         selectedCount={1}
       />,
     );
     rerender(
       <TableBulkActions
         formatSelectedCount={count => `${count} rows`}
-        onClearSelection={() => {}}
+
         selectedCount={1}
       />,
     );
@@ -189,19 +181,17 @@ describe('TableBulkActions', () => {
   it('uses custom labels and count formatting', () => {
     const {rerender} = render(
       <TableBulkActions
-        clearLabel="Deselect"
         formatSelectedCount={count => `${count} row(s) chosen`}
         label="Row actions"
-        onClearSelection={() => {}}
+
         selectedCount={1}
       />,
     );
     rerender(
       <TableBulkActions
-        clearLabel="Deselect"
         formatSelectedCount={count => `${count} row(s) chosen`}
         label="Row actions"
-        onClearSelection={() => {}}
+
         selectedCount={4}
       />,
     );
@@ -209,26 +199,7 @@ describe('TableBulkActions', () => {
 
     const toolbar = screen.getByRole('toolbar', {name: 'Row actions'});
     expect(within(toolbar).getByText('4 row(s) chosen')).toBeInTheDocument();
-    expect(
-      within(toolbar).getByRole('button', {name: 'Deselect'}),
-    ).toBeInTheDocument();
     expect(getPoliteRegion()).toHaveTextContent('4 row(s) chosen');
-  });
-
-  it('calls onClearSelection when the clear button is pressed', async () => {
-    const onClearSelection = vi.fn();
-    render(
-      <TableBulkActions
-        onClearSelection={onClearSelection}
-        selectedCount={1}
-      />,
-    );
-
-    await userEvent.click(
-      screen.getByRole('button', {name: 'Clear selection'}),
-    );
-
-    expect(onClearSelection).toHaveBeenCalledTimes(1);
   });
 
   it('forwards className, style, data-testid, dividers, size, and ref', () => {
@@ -238,7 +209,7 @@ describe('TableBulkActions', () => {
         className="custom-bar"
         data-testid="bulk"
         dividers={['bottom']}
-        onClearSelection={() => {}}
+
         ref={element => {
           toolbarElement = element;
         }}
@@ -254,7 +225,7 @@ describe('TableBulkActions', () => {
     expect(toolbar).toHaveStyle({color: 'rgb(255, 0, 0)'});
   });
 
-  it('tracks table selection and clears it', async () => {
+  it('tracks table selection and hides when the header checkbox clears it', async () => {
     render(<SelectableTable />);
     expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
 
@@ -268,7 +239,7 @@ describe('TableBulkActions', () => {
     expect(getPoliteRegion()).toHaveTextContent('2 selected');
 
     await userEvent.click(
-      within(toolbar).getByRole('button', {name: 'Clear selection'}),
+      screen.getByRole('checkbox', {name: 'Select all rows'}),
     );
     flushFrames();
 
@@ -286,7 +257,7 @@ describe('TableBulkActions', () => {
   });
 });
 
-describe('useTableSelectionState bulk helpers', () => {
+describe('useTableSelectionState selectedCount', () => {
   function renderSelectionState(initialKeys: string[]) {
     return renderHook(() => {
       const [selectedKeys, setSelectedKeys] = useState(
@@ -307,23 +278,5 @@ describe('useTableSelectionState bulk helpers', () => {
     const {result} = renderSelectionState(['a', 'off-page']);
 
     expect(result.current.selection.selectedCount).toBe(2);
-  });
-
-  it('clears changeable and off-page keys but keeps locked rows selected', () => {
-    const {result} = renderSelectionState(['a', 'c', 'off-page']);
-
-    act(() => result.current.selection.clearSelection());
-
-    expect(result.current.selectedKeys).toEqual(new Set(['c']));
-    expect(result.current.selection.selectedCount).toBe(1);
-  });
-
-  it('clears to an empty selection when no selected row is locked', () => {
-    const {result} = renderSelectionState(['a', 'b']);
-
-    act(() => result.current.selection.clearSelection());
-
-    expect(result.current.selectedKeys).toEqual(new Set());
-    expect(result.current.selection.selectedCount).toBe(0);
   });
 });

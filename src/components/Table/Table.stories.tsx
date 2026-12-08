@@ -597,7 +597,6 @@ function SelectionBulkActionsStory() {
           </>
         }
         dividers={['bottom']}
-        onClearSelection={selection.clearSelection}
         selectedCount={selection.selectedCount}
         size="sm"
       />
@@ -1232,9 +1231,9 @@ export const Selection: Story = {
 };
 
 /**
- * `TableBulkActions` shows a toolbar with the selected count, a clear button,
- * and caller-supplied actions while any row is selected. Wire it to
- * `useTableSelectionState`'s `selectedCount` and `clearSelection`. Count
+ * `TableBulkActions` shows a toolbar with the selected count and
+ * caller-supplied actions while any row is selected. Wire it to
+ * `useTableSelectionState`'s `selectedCount`. Count
  * changes are announced politely to screen readers.
  */
 export const SelectionBulkActions: Story = {

@@ -7,7 +7,6 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import {Button} from 'components/Button';
 import {Text} from 'components/Text';
 import {
   Toolbar,
@@ -26,11 +25,6 @@ export interface TableBulkActionsProps {
    * Additional CSS class names applied to the toolbar.
    */
   className?: string;
-  /**
-   * Label of the button that clears the selection.
-   * @default 'Clear selection'
-   */
-  clearLabel?: string;
   /**
    * Test ID applied to the toolbar.
    */
@@ -51,11 +45,6 @@ export interface TableBulkActionsProps {
    */
   label?: string;
   /**
-   * Called when the clear button is pressed. Wire it to
-   * `useTableSelectionState`'s `clearSelection`.
-   */
-  onClearSelection: () => void;
-  /**
    * Ref forwarded to the toolbar element.
    */
   ref?: Ref<HTMLDivElement>;
@@ -65,8 +54,7 @@ export interface TableBulkActionsProps {
    */
   selectedCount: number;
   /**
-   * Toolbar size, inherited by the clear button and supported sizeable
-   * actions.
+   * Toolbar size, inherited by supported sizeable actions.
    * @default The enclosing Toolbar size, otherwise 'md'
    */
   size?: ToolbarSize;
@@ -81,12 +69,13 @@ const defaultFormatSelectedCount = (count: number): string =>
 
 /**
  * Selection-aware bulk-actions bar for a Table. While any row is selected it
- * shows a Toolbar with the selected count, a clear button, and the caller's
- * actions; with nothing selected it renders no toolbar.
+ * shows a Toolbar with the selected count and the caller's actions; with
+ * nothing selected it renders no toolbar. Rows are deselected through the
+ * table's own checkboxes.
  *
  * Count changes are announced politely to screen readers through a live
- * region that stays mounted while the bar is hidden, so clearing the
- * selection is announced too.
+ * region that stays mounted while the bar is hidden, so deselecting the last
+ * row is announced too.
  *
  * ```tsx
  * const selection = useTableSelectionState({...});
@@ -94,7 +83,6 @@ const defaultFormatSelectedCount = (count: number): string =>
  *
  * <TableBulkActions
  *   actions={<Button label="Delete" onClick={deleteSelected} />}
- *   onClearSelection={selection.clearSelection}
  *   selectedCount={selection.selectedCount}
  * />
  * <Table plugins={{selectionPlugin}} ... />
@@ -103,12 +91,10 @@ const defaultFormatSelectedCount = (count: number): string =>
 export function TableBulkActions({
   actions,
   className,
-  clearLabel = 'Clear selection',
   'data-testid': dataTestId,
   dividers,
   formatSelectedCount = defaultFormatSelectedCount,
   label = 'Bulk actions',
-  onClearSelection,
   ref,
   selectedCount,
   size,
@@ -140,16 +126,7 @@ export function TableBulkActions({
           ref={ref}
           size={size}
           startContent={
-            <>
-              <Text type="supporting">
-                {formatSelectedCount(selectedCount)}
-              </Text>
-              <Button
-                label={clearLabel}
-                onClick={onClearSelection}
-                variant="ghost"
-              />
-            </>
+            <Text type="supporting">{formatSelectedCount(selectedCount)}</Text>
           }
           style={style}
         />

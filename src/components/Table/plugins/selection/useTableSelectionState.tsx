@@ -18,13 +18,6 @@ export interface UseTableSelectionStateResult<
   T extends Record<string, unknown>,
 > {
   /**
-   * Deselects every row whose selection the user can change, including
-   * selected keys that are not in `data` (rows on other pages, or filtered
-   * out). Rows in `data` that are selected but not enabled or not selectable
-   * stay selected, matching the header checkbox.
-   */
-  clearSelection: () => void;
-  /**
    * Number of selected keys, including keys that are not in `data`.
    */
   selectedCount: number;
@@ -64,16 +57,6 @@ export function useTableSelectionState<T extends Record<string, unknown>>({
     }
     return frozen;
   }, [actionableIDs, selectedKeys]);
-  const lockedSelectedIDs = useMemo(() => {
-    const locked = new Set<string>();
-    for (const item of data) {
-      const id = getId(item);
-      if (!actionableIDs.has(id) && selectedKeys.has(id)) {
-        locked.add(id);
-      }
-    }
-    return locked;
-  }, [actionableIDs, data, getId, selectedKeys]);
   const allSelectableIDs = useMemo(
     () => new Set([...selectedKeys, ...actionableIDs]),
     [actionableIDs, selectedKeys],
@@ -100,9 +83,6 @@ export function useTableSelectionState<T extends Record<string, unknown>>({
     },
     [getId, setSelectedKeys],
   );
-  const clearSelection = useCallback(() => {
-    setSelectedKeys(lockedSelectedIDs);
-  }, [lockedSelectedIDs, setSelectedKeys]);
   const getIsAllSelected = useCallback(
     () => actionableIDs.size > 0 && allSelectableIDs.size === selectedKeys.size,
     [actionableIDs.size, allSelectableIDs, selectedKeys],
@@ -139,5 +119,5 @@ export function useTableSelectionState<T extends Record<string, unknown>>({
     ],
   );
 
-  return {clearSelection, selectedCount: selectedKeys.size, selectionConfig};
+  return {selectedCount: selectedKeys.size, selectionConfig};
 }
