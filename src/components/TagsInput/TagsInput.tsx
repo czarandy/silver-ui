@@ -267,8 +267,9 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
   /**
    * Provides results for the menu: `createStaticSearchSource` for a fixed
    * list, `createRemoteSearchSource` for server search (with its debounce and
-   * minimum query length), and `combineSearchSources` to show quick local
-   * results ahead of remote ones.
+   * minimum query length), `createPreloadedSearchSource` for server search
+   * that also lists entries as soon as the input gains focus, and
+   * `combineSearchSources` to show quick local results ahead of remote ones.
    */
   searchSource: SearchSource<T>;
   /**

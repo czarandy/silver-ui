@@ -113,7 +113,8 @@ export interface SearchSourceQueryOptions<
 /**
  * Supplies results to AutocompleteInput, TagsInput and SearchFilterInput.
  * Build one with `createStaticSearchSource`, `createLocalSearchSource`,
- * `createRemoteSearchSource` and `combineSearchSources` rather than by hand.
+ * `createRemoteSearchSource`, `createPreloadedSearchSource` and
+ * `combineSearchSources` rather than by hand.
  */
 export interface SearchSource<T extends SearchableItem = SearchableItem> {
   /**

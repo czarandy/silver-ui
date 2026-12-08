@@ -13,6 +13,7 @@ export {
 export {
   combineSearchSources,
   createLocalSearchSource,
+  createPreloadedSearchSource,
   createRemoteSearchSource,
   createStaticSearchSource,
   type CreateLocalSearchSourceOptions,

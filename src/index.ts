@@ -714,6 +714,7 @@ export {
   BaseAutocompleteInput,
   combineSearchSources,
   createLocalSearchSource,
+  createPreloadedSearchSource,
   createRemoteSearchSource,
   createStaticSearchSource,
   AutocompleteInput,

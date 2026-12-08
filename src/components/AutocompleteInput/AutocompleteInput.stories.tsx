@@ -12,6 +12,7 @@ import {BaseAutocompleteInput} from 'components/AutocompleteInput/BaseAutocomple
 import {
   combineSearchSources,
   createLocalSearchSource,
+  createPreloadedSearchSource,
   createRemoteSearchSource,
   createStaticSearchSource,
 } from 'components/AutocompleteInput/searchSources';
@@ -352,6 +353,38 @@ export const MinQueryLength: Story = {
     return (
       <AutocompleteInput
         {...args}
+        onChange={setValue}
+        searchSource={source}
+        value={value}
+      />
+    );
+  },
+};
+
+export const PreloadedSearchSource: Story = {
+  args: {
+    description:
+      'Suggested people load as soon as the input gains focus; typing searches the directory.',
+  },
+  render: (args: AutocompleteInputProps) => {
+    const [value, setValue] = useState<SearchableItem | null>(null);
+    const source = useMemo(
+      () =>
+        createPreloadedSearchSource(
+          async (query, signal) => {
+            await delay(DELAY_MS, signal);
+            return query === ''
+              ? manyPeople.slice(0, 5)
+              : manyPeople.filter(item => matchesLabel(item, query));
+          },
+          {debounceMs: 200},
+        ),
+      [],
+    );
+    return (
+      <AutocompleteInput
+        {...args}
+        hasEntriesOnFocus
         onChange={setValue}
         searchSource={source}
         value={value}
