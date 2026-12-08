@@ -2,6 +2,9 @@ import type {Meta, StoryObj} from '@storybook/react-vite';
 import {Users} from 'lucide-react';
 import {useMemo, useState} from 'react';
 import {
+  combineSearchSources,
+  createLocalSearchSource,
+  createRemoteSearchSource,
   createStaticSearchSource,
   type SearchableItem,
   type SearchSource,
@@ -17,31 +20,72 @@ const people: SearchableItem[] = [
   {id: 'hedy', label: 'Hedy Lamarr'},
 ];
 
-function createAsyncSource<T extends SearchableItem>(
-  items: T[],
-  delayMs = 700,
-): SearchSource<T> {
-  let timeout: ReturnType<typeof setTimeout> | null = null;
+const DELAY_MS = 700;
 
-  return {
-    bootstrap: () => items.slice(0, 5),
-    cancel: () => {
-      if (timeout != null) {
-        clearTimeout(timeout);
-      }
+function matchesLabel(item: SearchableItem, query: string): boolean {
+  return item.label.toLowerCase().includes(query.trim().toLowerCase());
+}
+
+async function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timeout);
+      reject(new DOMException('Aborted', 'AbortError'));
+    });
+  });
+}
+
+// Remote search: matches every item after a server-like delay.
+function createRemotePeopleSource<T extends SearchableItem>(
+  items: T[],
+  {
+    delayMs = DELAY_MS,
+    minQueryLength,
+  }: {delayMs?: number; minQueryLength?: number} = {},
+): SearchSource<T> {
+  return createRemoteSearchSource(
+    async (query, signal) => {
+      await delay(delayMs, signal);
+      return items.filter(item => matchesLabel(item, query));
     },
-    search: async query =>
-      new Promise(resolve => {
-        timeout = setTimeout(() => {
-          const normalizedQuery = query.trim().toLowerCase();
-          resolve(
-            items.filter(item =>
-              item.label.toLowerCase().includes(normalizedQuery),
-            ),
-          );
-        }, delayMs);
-      }),
-  };
+    {debounceMs: 200, minQueryLength},
+  );
+}
+
+// The first few items stand in for recent picks, matched instantly, ahead of
+// a slower remote search over every item.
+function createRecentAndRemoteSource<T extends SearchableItem>(
+  items: T[],
+  {
+    minQueryLength,
+    recentCount = 3,
+  }: {minQueryLength?: number; recentCount?: number} = {},
+): SearchSource<T> {
+  const recentItems = items.slice(0, recentCount);
+  return combineSearchSources(
+    createLocalSearchSource(query =>
+      recentItems.filter(item => matchesLabel(item, query)),
+    ),
+    createRemotePeopleSource(items, {minQueryLength}),
+  );
+}
+
+// Suggestions loaded from a server once, when the input first gains focus.
+function createLoadedSource<T extends SearchableItem>(
+  items: T[],
+  delayMs: number,
+): SearchSource<T> {
+  let loadedItems: T[] = [];
+  return createLocalSearchSource(
+    query => loadedItems.filter(item => matchesLabel(item, query)),
+    {
+      load: async () => {
+        await delay(delayMs);
+        loadedItems = items;
+      },
+    },
+  );
 }
 
 function TagsInputStory(
@@ -52,7 +96,6 @@ function TagsInputStory(
   return (
     <TagsInput
       {...args}
-      debounceMs={0}
       hasEntriesOnFocus
       onChange={(items, change) => {
         setValue(items);
@@ -73,7 +116,6 @@ function EmptyTagsInputStory(
   return (
     <TagsInput
       {...args}
-      debounceMs={0}
       hasEntriesOnFocus
       onChange={(items, change) => {
         setValue(items);
@@ -141,11 +183,10 @@ function AsyncSearchStory(
   args: React.ComponentProps<typeof TagsInput>,
 ): React.JSX.Element {
   const [value, setValue] = useState<SearchableItem[]>([]);
-  const source = useMemo(() => createAsyncSource(people), []);
+  const source = useMemo(() => createRemotePeopleSource(people), []);
   return (
     <TagsInput
       {...args}
-      debounceMs={0}
       onChange={(items, change) => {
         setValue(items);
         args.onChange(items, change);
@@ -160,6 +201,39 @@ function AsyncSearchStory(
 export const AsyncSearch: Story = {
   render: (args: TagsInputProps): React.JSX.Element => (
     <AsyncSearchStory {...args} />
+  ),
+};
+
+function CreatableWithMinQueryLengthStory(
+  args: React.ComponentProps<typeof TagsInput>,
+): React.JSX.Element {
+  const [value, setValue] = useState<SearchableItem[]>([]);
+  const source = useMemo(
+    () => createRecentAndRemoteSource(people, {minQueryLength: 3}),
+    [],
+  );
+  return (
+    <TagsInput
+      {...args}
+      onChange={(items, change) => {
+        setValue(items);
+        args.onChange(items, change);
+      }}
+      searchSource={source}
+      startIcon={Users}
+      value={value}
+    />
+  );
+}
+
+export const CreatableWithMinQueryLength: Story = {
+  args: {
+    description:
+      'Recent people match as you type; from 3 characters the directory is searched and you can create a tag.',
+    hasCreate: true,
+  },
+  render: (args: TagsInputProps): React.JSX.Element => (
+    <CreatableWithMinQueryLengthStory {...args} />
   ),
 };
 
@@ -210,7 +284,6 @@ function OverflowInlineStory(
     <div style={{maxWidth: 400}}>
       <TagsInput
         {...args}
-        debounceMs={0}
         hasEntriesOnFocus
         onChange={(items, change) => {
           setVal(items);
@@ -251,7 +324,6 @@ function OverflowBehaviorsStory(
       }}>
       <TagsInput
         {...args}
-        debounceMs={0}
         hasEntriesOnFocus
         label="Inline overflow"
         onChange={(items, change) => {
@@ -265,7 +337,6 @@ function OverflowBehaviorsStory(
       />
       <TagsInput
         {...args}
-        debounceMs={0}
         hasEntriesOnFocus
         label="Popover overflow"
         onChange={(items, change) => {
@@ -291,10 +362,7 @@ function InitialSuggestionsComparisonStory(args: TagsInputProps) {
   const [syncValue, setSyncValue] = useState<SearchableItem[]>([people[0]]);
   const [asyncValue, setAsyncValue] = useState<SearchableItem[]>([people[0]]);
   const syncSource = useMemo(() => createStaticSearchSource(people), []);
-  const asyncSource = useMemo(() => {
-    const source = createAsyncSource(people, 1000);
-    return {...source, bootstrap: async () => source.search('')};
-  }, []);
+  const asyncSource = useMemo(() => createLoadedSource(people, 1000), []);
 
   return (
     <VStack gap={4}>

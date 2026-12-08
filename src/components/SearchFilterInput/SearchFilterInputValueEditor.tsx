@@ -46,9 +46,7 @@ function enumItemsToSearchableItems(
   return values.map(item => ({id: item.value, label: item.label}));
 }
 
-function emptySource(): SearchSource<SearchableItem> {
-  return {bootstrap: () => [], search: () => []};
-}
+const EMPTY_SOURCE: SearchSource<SearchableItem> = createStaticSearchSource([]);
 
 function StringEditor({
   operatorValue,
@@ -66,7 +64,6 @@ function StringEditor({
       currentValue === '' ? null : {id: currentValue, label: currentValue};
     return (
       <AutocompleteInput
-        debounceMs={150}
         isLabelHidden
         label="Value"
         onChange={item => {
@@ -105,14 +102,13 @@ function StringListEditor({
     }
     return filterValue.value.map(value => ({id: value, label: value}));
   }, [filterValue]);
-  const source = operatorValue.searchSource ?? emptySource();
+  const source = operatorValue.searchSource ?? EMPTY_SOURCE;
   const hasCreate =
     operatorValue.isArbitraryStringAllowed === true ||
     operatorValue.searchSource == null;
 
   return (
     <TagsInput
-      debounceMs={operatorValue.searchSource == null ? 0 : 150}
       hasCreate={hasCreate}
       isLabelHidden
       label="Values"
@@ -435,7 +431,6 @@ function EnumListEditor({
 
   return (
     <TagsInput
-      debounceMs={0}
       hasEntriesOnFocus
       isLabelHidden
       label="Values"
@@ -458,7 +453,7 @@ function EntityListEditor({
   onChange: (value: FilterValue) => void;
   operatorValue: OperatorValue & {type: 'entity_list'};
 }): React.JSX.Element {
-  const source = operatorValue.searchSource ?? emptySource();
+  const source = operatorValue.searchSource ?? EMPTY_SOURCE;
   const currentValue = useMemo<SearchableItem[]>(() => {
     if (filterValue?.type !== 'entity_list') {
       return [];
@@ -472,7 +467,6 @@ function EntityListEditor({
 
   return (
     <TagsInput
-      debounceMs={operatorValue.searchSource == null ? 0 : 150}
       isLabelHidden
       label="Entities"
       onChange={items => {

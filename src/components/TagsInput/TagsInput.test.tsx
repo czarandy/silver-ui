@@ -129,7 +129,6 @@ describe('TagsInput', () => {
 
     render(
       <TagsInput
-        debounceMs={0}
         label="Team"
         onChange={onChange}
         searchSource={createStaticSearchSource(items)}
@@ -152,7 +151,6 @@ describe('TagsInput', () => {
     render(
       <TagsInput
         data-testid="team"
-        debounceMs={0}
         label="Team"
         onChange={vi.fn()}
         searchSource={createStaticSearchSource(items)}
@@ -187,7 +185,6 @@ describe('TagsInput', () => {
       const [value, setValue] = useState<SearchableItem[]>([]);
       return (
         <TagsInput
-          debounceMs={0}
           label="Team"
           onChange={setValue}
           searchSource={createStaticSearchSource(items)}
@@ -259,7 +256,6 @@ describe('TagsInput', () => {
 
       render(
         <TagsInput
-          debounceMs={0}
           label="Team"
           onChange={vi.fn()}
           searchSource={createStaticSearchSource(items)}
@@ -424,7 +420,6 @@ describe('TagsInput', () => {
 
     render(
       <TagsInput
-        debounceMs={0}
         hasCreate
         label="Tags"
         onChange={() => {}}
@@ -447,7 +442,6 @@ describe('TagsInput', () => {
 
     render(
       <TagsInput
-        debounceMs={0}
         hasCreate
         label="Tags"
         onChange={onChange}
@@ -481,7 +475,6 @@ describe('TagsInput', () => {
       <>
         <TagsInput
           createItemOnBlur={rawValue => ({id: rawValue, label: rawValue})}
-          debounceMs={0}
           label="Tags"
           onChange={onChange}
           onQueryChange={onQueryChange}
@@ -512,7 +505,6 @@ describe('TagsInput', () => {
       <>
         <TagsInput
           createItemOnBlur={() => null}
-          debounceMs={0}
           label="Tags"
           onChange={onChange}
           searchSource={emptySource}
@@ -538,7 +530,6 @@ describe('TagsInput', () => {
       <>
         <TagsInput
           createItemOnBlur={rawValue => ({id: rawValue, label: rawValue})}
-          debounceMs={0}
           label="Tags"
           onChange={onChange}
           searchSource={emptySource}
@@ -566,7 +557,6 @@ describe('TagsInput', () => {
           id: `custom-${rawValue}`,
           label: rawValue.toUpperCase(),
         })}
-        debounceMs={0}
         hasCreate
         label="Tags"
         onChange={onChange}
@@ -602,7 +592,6 @@ describe('TagsInput', () => {
       render(
         <TagsInput
           createItem={createShortItem}
-          debounceMs={0}
           hasCreate
           label="Tags"
           onChange={onChange}
@@ -638,7 +627,6 @@ describe('TagsInput', () => {
       render(
         <TagsInput
           createItem={createShortItem}
-          debounceMs={0}
           hasCreate
           label="Tags"
           onChange={onChange}
@@ -673,7 +661,6 @@ describe('TagsInput', () => {
       render(
         <TagsInput<Person>
           createItem={() => null}
-          debounceMs={0}
           hasCreate
           label="People"
           onChange={onChange}
@@ -799,7 +786,6 @@ describe('TagsInput', () => {
     render(
       <TagsInput
         data-testid="tags"
-        debounceMs={0}
         hasEntriesOnFocus
         label="Team"
         onChange={() => {}}
@@ -863,7 +849,6 @@ describe('TagsInput', () => {
       const [value, setValue] = useState<SearchableItem[]>([]);
       return (
         <TagsInput
-          debounceMs={0}
           hasEntriesOnFocus
           label="Team"
           onChange={setValue}

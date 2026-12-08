@@ -6,7 +6,6 @@ import {
   useEffect,
   useImperativeHandle,
   useId,
-  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -16,7 +15,11 @@ import {
   type Ref,
 } from 'react';
 import {BaseAutocompleteInput} from 'components/AutocompleteInput';
-import type {SearchableItem, SearchSource} from 'components/AutocompleteInput';
+import type {
+  SearchableItem,
+  SearchResultsContext,
+  SearchSource,
+} from 'components/AutocompleteInput';
 import {Button} from 'components/Button';
 import {
   Field,
@@ -145,11 +148,6 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
    */
   createItemOnBlur?: (rawValue: string) => T | null;
   /**
-   * Debounce delay in milliseconds before search runs.
-   * @default 150
-   */
-  debounceMs?: number;
-  /**
    * Supporting text rendered below the label.
    */
   description?: ReactNode;
@@ -182,7 +180,8 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
    */
   hasClear?: boolean;
   /**
-   * Whether to show bootstrap results on focus before typing.
+   * Whether focusing an empty input opens the menu with the search source's
+   * results for an empty query, such as recent selections.
    * @default false
    */
   hasEntriesOnFocus?: boolean;
@@ -266,9 +265,10 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
     state: TagsInputTagState,
   ) => ReactNode;
   /**
-   * Provides results for the menu. Use `createStaticSearchSource` for
-   * in-memory data, or implement {@link SearchSource} for async/remote
-   * search.
+   * Provides results for the menu: `createStaticSearchSource` for a fixed
+   * list, `createRemoteSearchSource` for server search (with its debounce and
+   * minimum query length), and `combineSearchSources` to show quick local
+   * results ahead of remote ones.
    */
   searchSource: SearchSource<T>;
   /**
@@ -315,7 +315,6 @@ function isCreatableItem<T extends SearchableItem>(item: T): boolean {
 export function TagsInput<T extends SearchableItem>({
   className,
   'data-testid': dataTestId,
-  debounceMs,
   description,
   emptySearchResultsText,
   endContent,
@@ -445,43 +444,45 @@ export function TagsInput<T extends SearchableItem>({
     [],
   );
 
-  const filteredSource = useMemo<SearchSource<T>>(
-    () => ({
-      cancel: () => searchSource.cancel?.(),
-      bootstrap(): T[] | Promise<T[]> {
-        const results = searchSource.bootstrap();
-        const filterSelected = (items: T[]): T[] =>
-          items.filter(item => !selectedIDsRef.current.has(item.id));
-        return Array.isArray(results)
-          ? filterSelected(results)
-          : results.then(filterSelected);
-      },
-      async search(searchQuery) {
-        const results = await searchSource.search(searchQuery);
-        const filteredResults = results.filter(
-          item => !selectedIDsRef.current.has(item.id),
-        );
-        if (!hasCreate || searchQuery.trim() === '' || isAtMaxRef.current) {
-          return filteredResults;
-        }
-        const existing = filteredResults.some(
-          item => item.label.toLowerCase() === searchQuery.trim().toLowerCase(),
-        );
-        if (existing || buildCreatedItem(searchQuery) == null) {
-          return filteredResults;
-        }
-        return [
-          // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-          {
-            id: `${CREATABLE_ID_PREFIX}${searchQuery}`,
-            label: `Create "${searchQuery}"`,
-            auxiliaryData: {value: searchQuery},
-          } as T,
-          ...filteredResults,
-        ];
-      },
-    }),
-    [buildCreatedItem, hasCreate, searchSource],
+  // The "Create …" suggestion for the typed text, unless creation is off, the
+  // text is blank or declined, or a listed result already has that label.
+  const getCreateSuggestions = useCallback(
+    (searchQuery: string, results: T[]): T[] => {
+      const trimmedQuery = searchQuery.trim();
+      if (!hasCreate || trimmedQuery === '' || isAtMaxRef.current) {
+        return [];
+      }
+      const existing = results.some(
+        item => item.label.toLowerCase() === trimmedQuery.toLowerCase(),
+      );
+      if (existing || buildCreatedItem(searchQuery) == null) {
+        return [];
+      }
+      return [
+        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+        {
+          id: `${CREATABLE_ID_PREFIX}${searchQuery}`,
+          label: `Create "${searchQuery}"`,
+          auxiliaryData: {value: searchQuery},
+        } as T,
+      ];
+    },
+    [buildCreatedItem, hasCreate],
+  );
+
+  // Leaves selected tags out of each delivery and, once the query is fully
+  // answered, offers to create a tag from it.
+  const transformResults = useCallback(
+    (items: T[], context: SearchResultsContext): T[] => {
+      const remaining = items.filter(
+        item => !selectedIDsRef.current.has(item.id),
+      );
+      if (context.isLoading || context.isPartial || context.hasError) {
+        return remaining;
+      }
+      return [...getCreateSuggestions(context.query, remaining), ...remaining];
+    },
+    [getCreateSuggestions],
   );
 
   useImperativeHandle(
@@ -676,7 +677,6 @@ export function TagsInput<T extends SearchableItem>({
         ariaDescribedBy={describedBy}
         ariaLabel={inputGroup != null ? label : undefined}
         className={classes.input}
-        debounceMs={debounceMs}
         emptySearchResultsText={emptySearchResultsText}
         hasAutoFocus={hasAutoFocus}
         hasEntriesOnFocus={hasEntriesOnFocus}
@@ -733,8 +733,9 @@ export function TagsInput<T extends SearchableItem>({
         query={queryValue}
         ref={inputRef}
         renderItem={renderItem}
-        searchSource={filteredSource}
+        searchSource={searchSource}
         size={size}
+        transformResults={transformResults}
         value={null}
       />
       {isNonEmptyReactNode(endContent) ? (

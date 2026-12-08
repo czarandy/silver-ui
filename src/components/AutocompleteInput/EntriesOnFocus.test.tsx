@@ -4,9 +4,12 @@ import {useState} from 'react';
 import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {AutocompleteInput} from 'components/AutocompleteInput/AutocompleteInput';
 import {
+  createLocalSearchSource,
   createStaticSearchSource,
-  type SearchableItem,
-  type SearchSource,
+} from 'components/AutocompleteInput/searchSources';
+import type {
+  SearchableItem,
+  SearchSource,
 } from 'components/AutocompleteInput/types';
 import {TagsInput} from 'components/TagsInput/TagsInput';
 
@@ -15,16 +18,49 @@ const items: SearchableItem[] = [
   {id: 'grace', label: 'Grace Hopper'},
 ];
 
-function deferredResults() {
-  let resolve: (items: SearchableItem[]) => void = () => {};
+function deferred() {
+  let resolve: () => void = () => {};
   let reject: (error: Error) => void = () => {};
-  const promise = new Promise<SearchableItem[]>(
-    (resolvePromise, rejectPromise) => {
-      resolve = resolvePromise;
-      reject = rejectPromise;
+  const promise = new Promise<void>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return {promise, reject, resolve};
+}
+
+// A local source whose items arrive when `resolve` is called.
+function createDeferredSource() {
+  let loadedItems: SearchableItem[] = [];
+  const pending = deferred();
+  const source = createLocalSearchSource(() => loadedItems, {
+    load: async () => {
+      await pending.promise;
+      loadedItems = items;
     },
-  );
-  return {promise, resolve, reject};
+  });
+  return {...pending, source};
+}
+
+// A hand-written source that keeps delivering after its signal aborts, to
+// check that the component itself ignores abandoned queries.
+function createUnrulySource() {
+  const pending = deferred();
+  const signals: AbortSignal[] = [];
+  const source: SearchSource = {
+    query(_query, {onResults, signal}) {
+      signals.push(signal);
+      onResults({isLoading: true, items: []});
+      pending.promise.then(
+        () =>
+          onResults({
+            isLoading: false,
+            items: [{id: 'stale', label: 'Stale result'}],
+          }),
+        (error: unknown) => onResults({error, isLoading: false, items: []}),
+      );
+    },
+  };
+  return {...pending, signals, source};
 }
 
 beforeAll(() => {
@@ -43,12 +79,11 @@ beforeAll(() => {
 });
 
 describe.each(['AutocompleteInput', 'TagsInput'] as const)(
-  '%s bootstrap',
+  '%s entries on focus',
   component => {
     function Example({source}: {source: SearchSource}) {
       return component === 'AutocompleteInput' ? (
         <AutocompleteInput
-          debounceMs={0}
           hasEntriesOnFocus
           label="Person"
           onChange={() => {}}
@@ -57,7 +92,6 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
         />
       ) : (
         <TagsInput
-          debounceMs={0}
           hasEntriesOnFocus
           label="Person"
           onChange={() => {}}
@@ -97,18 +131,13 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       );
     });
 
-    it('loads even an already resolved Promise before showing suggestions', async () => {
-      render(
-        <Example
-          source={{
-            bootstrap: async () => Promise.resolve(items),
-            search: () => [],
-          }}
-        />,
-      );
+    it('preloads on focus and shows loaded suggestions', async () => {
+      const load = vi.fn(async () => {});
+      render(<Example source={createLocalSearchSource(() => items, {load})} />);
 
       fireEvent.focus(screen.getByRole('combobox'));
 
+      expect(load).toHaveBeenCalledOnce();
       expect(screen.getByRole('status', {name: 'Loading'})).toBeInTheDocument();
       expect(
         await screen.findByRole('option', {name: 'Grace Hopper', hidden: true}),
@@ -119,14 +148,10 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
     });
 
     it.each(['resolve', 'reject'] as const)(
-      'handles a pending Promise that will %s',
+      'handles a load that will %s',
       async outcome => {
-        const pending = deferredResults();
-        render(
-          <Example
-            source={{bootstrap: async () => pending.promise, search: () => []}}
-          />,
-        );
+        const pending = createDeferredSource();
+        render(<Example source={pending.source} />);
         fireEvent.focus(screen.getByRole('combobox'));
         expect(
           screen.getByRole('status', {name: 'Loading'}),
@@ -134,7 +159,7 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
 
         await act(async () => {
           if (outcome === 'resolve') {
-            pending.resolve(items);
+            pending.resolve();
           } else {
             pending.reject(new Error('Unavailable'));
           }
@@ -153,15 +178,12 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       },
     );
 
-    it('handles synchronous bootstrap errors without loading', () => {
+    it('handles synchronous errors without loading', () => {
       render(
         <Example
-          source={{
-            bootstrap: () => {
-              throw new Error('Unavailable');
-            },
-            search: () => [],
-          }}
+          source={createLocalSearchSource(() => {
+            throw new Error('Unavailable');
+          })}
         />,
       );
       fireEvent.focus(screen.getByRole('combobox'));
@@ -175,22 +197,12 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
     it.each(['resolve', 'reject'] as const)(
       'ignores a replaced source that will %s',
       async outcome => {
-        const pending = deferredResults();
-        const cancel = vi.fn();
-        const {rerender} = render(
-          <Example
-            source={{
-              bootstrap: async () => pending.promise,
-              cancel,
-              search: () => [],
-            }}
-          />,
-        );
+        const unruly = createUnrulySource();
+        const {rerender} = render(<Example source={unruly.source} />);
         fireEvent.focus(screen.getByRole('combobox'));
-        cancel.mockClear();
 
         rerender(<Example source={createStaticSearchSource(items)} />);
-        expect(cancel).toHaveBeenCalledOnce();
+        expect(unruly.signals[0].aborted).toBe(true);
         expect(
           screen.queryByRole('status', {name: 'Loading'}),
         ).not.toBeInTheDocument();
@@ -198,11 +210,11 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
 
         await act(async () => {
           if (outcome === 'resolve') {
-            pending.resolve([{id: 'stale', label: 'Stale result'}]);
+            unruly.resolve();
           } else {
-            pending.reject(new Error('Stale error'));
+            unruly.reject(new Error('Stale error'));
           }
-          await pending.promise.catch(() => {});
+          await unruly.promise.catch(() => {});
         });
 
         expect(
@@ -217,21 +229,11 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       },
     );
 
-    it('cancels pending bootstrap on blur and ignores its result', async () => {
-      const pending = deferredResults();
-      const cancel = vi.fn();
+    it('aborts a pending query on blur and ignores its results', async () => {
+      const unruly = createUnrulySource();
       const user = userEvent.setup();
-      render(
-        <Example
-          source={{
-            bootstrap: async () => pending.promise,
-            cancel,
-            search: () => [],
-          }}
-        />,
-      );
+      render(<Example source={unruly.source} />);
       await user.click(screen.getByRole('combobox'));
-      cancel.mockClear();
 
       vi.useFakeTimers();
       fireEvent.blur(screen.getByRole('combobox'));
@@ -241,10 +243,10 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
         vi.runOnlyPendingTimers();
       });
       vi.useRealTimers();
-      expect(cancel).toHaveBeenCalled();
+      expect(unruly.signals.at(-1)?.aborted).toBe(true);
       await act(async () => {
-        pending.resolve(items);
-        await pending.promise;
+        unruly.resolve();
+        await unruly.promise;
       });
 
       expect(screen.getByRole('combobox')).toHaveAttribute(
@@ -261,7 +263,7 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
   },
 );
 
-it('filters newly selected tags when reopening synchronous bootstrap', async () => {
+it('filters newly selected tags when reopening synchronous suggestions', async () => {
   const source = createStaticSearchSource(items);
   function Example() {
     const [value, setValue] = useState<SearchableItem[]>([]);
@@ -291,18 +293,14 @@ it('filters newly selected tags when reopening synchronous bootstrap', async () 
   ).not.toBeInTheDocument();
 });
 
-it('filters the latest controlled tags when pending bootstrap resolves', async () => {
-  const pending = deferredResults();
-  const source: SearchSource = {
-    bootstrap: async () => pending.promise,
-    search: () => [],
-  };
+it('filters the latest controlled tags when a pending load resolves', async () => {
+  const pending = createDeferredSource();
   const {rerender} = render(
     <TagsInput
       hasEntriesOnFocus
       label="People"
       onChange={() => {}}
-      searchSource={source}
+      searchSource={pending.source}
       value={[]}
     />,
   );
@@ -312,13 +310,13 @@ it('filters the latest controlled tags when pending bootstrap resolves', async (
       hasEntriesOnFocus
       label="People"
       onChange={() => {}}
-      searchSource={source}
+      searchSource={pending.source}
       value={[items[0]]}
     />,
   );
 
   await act(async () => {
-    pending.resolve(items);
+    pending.resolve();
     await pending.promise;
   });
 

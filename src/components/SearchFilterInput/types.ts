@@ -8,12 +8,22 @@ export interface EmptyOperatorValue {
 
 export interface StringOperatorValue {
   readonly isArbitraryStringAllowed?: boolean;
+  /**
+   * Suggests values as the user types. Wrap server lookups in
+   * `createRemoteSearchSource`, which adds a debounce and a minimum query
+   * length.
+   */
   readonly searchSource?: SearchSource;
   readonly type: 'string';
 }
 
 export interface StringListOperatorValue {
   readonly isArbitraryStringAllowed?: boolean;
+  /**
+   * Suggests values as the user types. Wrap server lookups in
+   * `createRemoteSearchSource`, which adds a debounce and a minimum query
+   * length.
+   */
   readonly searchSource?: SearchSource;
   /**
    * Controls how free-text input is split into tokens.
@@ -83,6 +93,11 @@ export interface EnumListOperatorValue {
 export interface EntityListOperatorValue {
   readonly isArbitraryStringAllowed?: boolean;
   readonly renderItem?: (item: SearchableItem) => ReactNode;
+  /**
+   * Suggests values as the user types. Wrap server lookups in
+   * `createRemoteSearchSource`, which adds a debounce and a minimum query
+   * length.
+   */
   readonly searchSource?: SearchSource;
   readonly type: 'entity_list';
 }

@@ -23,6 +23,10 @@ import type {
   SearchableItem,
   SearchSource,
 } from 'components/AutocompleteInput/types';
+import {
+  useSearchSourceResults,
+  type SearchResultsContext,
+} from 'components/AutocompleteInput/useSearchSourceResults';
 import type {InputSize} from 'components/Field';
 import {Icon} from 'components/Icon';
 import {Popover} from 'components/Popover';
@@ -61,11 +65,6 @@ export interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   'data-testid'?: string;
   /**
-   * Debounce delay in milliseconds before search runs.
-   * @default 150
-   */
-  debounceMs?: number;
-  /**
    * Empty state text.
    * @default 'No results found'
    */
@@ -81,7 +80,8 @@ export interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   hasAutoFocus?: boolean;
   /**
-   * Whether to show bootstrap results on focus before typing.
+   * Whether focusing an empty input opens the menu with the search source's
+   * results for an empty query, such as recent selections.
    * @default false
    */
   hasEntriesOnFocus?: boolean;
@@ -149,9 +149,10 @@ export interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   renderItem?: (item: T) => ReactNode;
   /**
-   * Provides results for the menu. Use `createStaticSearchSource` for
-   * in-memory data, or implement {@link SearchSource} for async/remote
-   * search.
+   * Provides results for the menu: `createStaticSearchSource` for a fixed
+   * list, `createRemoteSearchSource` for server search (with its debounce and
+   * minimum query length), and `combineSearchSources` to show quick local
+   * results ahead of remote ones.
    */
   searchSource: SearchSource<T>;
   /**
@@ -163,6 +164,12 @@ export interface BaseAutocompleteInputProps<T extends SearchableItem> {
    * Inline styles applied to the input.
    */
   style?: CSSProperties;
+  /**
+   * Adjusts each delivery of results before they are capped at
+   * `maxMenuItems`, such as TagsInput leaving out selected tags and adding
+   * its "Create …" suggestion.
+   */
+  transformResults?: (items: T[], context: SearchResultsContext) => T[];
   /**
    * Selected item.
    */
@@ -197,7 +204,6 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   ariaLabel,
   className,
   'data-testid': dataTestId,
-  debounceMs = 150,
   emptySearchResultsText = 'No results found',
   errorText = 'Something went wrong',
   hasAutoFocus = false,
@@ -219,6 +225,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   searchSource,
   size = 'md',
   style,
+  transformResults,
   value,
 }: BaseAutocompleteInputProps<T>): React.JSX.Element {
   const generatedId = useId();
@@ -226,15 +233,52 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   const resolvedInputId = inputId ?? generatedId;
   const inputRef = useRef<HTMLInputElement>(null);
   const fallbackAnchorRef = useRef<HTMLInputElement>(null);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const generationRef = useRef(0);
-  const [results, setResults] = useState<T[]>([]);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
-  const [isLoading, setIsLoading] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
-  const [hasError, setHasError] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const selectingRef = useRef(false);
+
+  // `setOpen` cancels pending requests, but requests commit by opening or
+  // closing the menu, so the commit handler reaches `setOpen` through a ref.
+  const setOpenRef = useRef<(isNextOpen: boolean) => void>(() => {});
+  const {
+    cancel,
+    clear,
+    fetch,
+    hasError,
+    hasSearched,
+    isLoading,
+    isQueryAbandoned,
+    preload,
+    results,
+  } = useSearchSourceResults({
+    maxMenuItems,
+    onCommit: commit => {
+      const firstEnabledIndex = commit.results.findIndex(
+        item => item.isDisabled !== true,
+      );
+      // Keep the highlighted option when later results for the same query
+      // arrive, such as remote matches joining local ones.
+      setHighlightedIndex(previousIndex => {
+        const previousItem = commit.isSameQuery
+          ? commit.previousResults[previousIndex]
+          : undefined;
+        const keptIndex =
+          previousItem == null
+            ? -1
+            : commit.results.findIndex(
+                item => item.id === previousItem.id && item.isDisabled !== true,
+              );
+        return keptIndex >= 0 ? keptIndex : firstEnabledIndex;
+      });
+      if (commit.results.length > 0 || commit.hasError || commit.hasSearched) {
+        setOpenRef.current(true);
+      } else if (!commit.isLoading) {
+        setOpenRef.current(false);
+      }
+    },
+    searchSource,
+    transformResults,
+  });
 
   const setOpen = useCallback(
     (isNextOpen: boolean) => {
@@ -244,67 +288,27 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
       setIsOpen(isNextOpen);
       onOpenChange?.(isNextOpen);
       if (!isNextOpen) {
-        generationRef.current++;
-        setIsLoading(false);
-        searchSource.cancel?.();
+        cancel();
         setHighlightedIndex(-1);
       }
     },
-    [isReadOnly, onOpenChange, searchSource],
+    [cancel, isReadOnly, onOpenChange],
   );
+  useEffect(() => {
+    setOpenRef.current = setOpen;
+  }, [setOpen]);
 
   const showMenu = useCallback(() => {
     setOpen(true);
   }, [setOpen]);
 
-  const runSearch = useCallback(
-    async (nextQuery: string, kind: 'bootstrap' | 'search') => {
-      if (isReadOnly) {
-        return;
-      }
-      const generation = ++generationRef.current;
-      searchSource.cancel?.();
-      setHasSearched(true);
-      setHasError(false);
-
-      try {
-        const result =
-          kind === 'bootstrap'
-            ? searchSource.bootstrap()
-            : searchSource.search(nextQuery);
-        // Bootstrap arrays can be committed in the focus event without a
-        // loading render or a microtask delay. Searches keep their semantics.
-        const isSynchronousBootstrap =
-          kind === 'bootstrap' && Array.isArray(result);
-        setIsLoading(!isSynchronousBootstrap);
-        const nextResults = isSynchronousBootstrap ? result : await result;
-        if (generationRef.current !== generation) {
-          return;
-        }
-        const limitedResults = nextResults.slice(0, maxMenuItems);
-        setResults(limitedResults);
-        setHighlightedIndex(
-          limitedResults.findIndex(item => item.isDisabled !== true),
-        );
-        if (limitedResults.length > 0 || nextQuery !== '') {
-          showMenu();
-        } else {
-          setOpen(false);
-        }
-      } catch {
-        if (generationRef.current === generation) {
-          setResults([]);
-          setHighlightedIndex(-1);
-          setHasError(true);
-          showMenu();
-        }
-      } finally {
-        if (generationRef.current === generation) {
-          setIsLoading(false);
-        }
+  const startQuery = useCallback(
+    (nextQuery: string) => {
+      if (!isReadOnly) {
+        fetch(nextQuery);
       }
     },
-    [isReadOnly, maxMenuItems, searchSource, setOpen, showMenu],
+    [fetch, isReadOnly],
   );
 
   const updateQuery = useCallback(
@@ -314,40 +318,15 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
       }
       onQueryChange(nextQuery);
 
-      if (timeoutRef.current != null) {
-        clearTimeout(timeoutRef.current);
-      }
-
       if (nextQuery === '' && !hasEntriesOnFocus) {
-        generationRef.current++;
-        searchSource.cancel?.();
-        setResults([]);
-        setHasSearched(false);
-        setHasError(false);
-        setIsLoading(false);
+        clear();
         setOpen(false);
         return;
       }
 
-      const searchKind = nextQuery === '' ? 'bootstrap' : 'search';
-      if (debounceMs <= 0) {
-        void runSearch(nextQuery, searchKind);
-        return;
-      }
-
-      timeoutRef.current = setTimeout(() => {
-        void runSearch(nextQuery, searchKind);
-      }, debounceMs);
+      startQuery(nextQuery);
     },
-    [
-      debounceMs,
-      hasEntriesOnFocus,
-      isReadOnly,
-      onQueryChange,
-      runSearch,
-      searchSource,
-      setOpen,
-    ],
+    [clear, hasEntriesOnFocus, isReadOnly, onQueryChange, setOpen, startQuery],
   );
 
   const selectItem = useCallback(
@@ -356,73 +335,44 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
         return;
       }
 
-      generationRef.current++;
-      if (timeoutRef.current != null) {
-        clearTimeout(timeoutRef.current);
-      }
-      searchSource.cancel?.();
+      clear();
       onQueryChange('');
-      setResults([]);
-      setHasSearched(false);
-      setHasError(false);
-      setIsLoading(false);
       onChange(item);
       selectingRef.current = true;
       inputRef.current?.focus();
       selectingRef.current = false;
       if (hasReopenOnSelect && hasEntriesOnFocus) {
-        const generation = generationRef.current;
-        // Let the controlled selection commit before filtering bootstrap items.
-        queueMicrotask(() => {
-          if (generationRef.current === generation) {
-            void runSearch('', 'bootstrap');
-          }
-        });
+        // Let the controlled selection commit before querying, so
+        // `transformResults` can leave out the newly selected item.
+        fetch('', {isDeferred: true});
       } else {
         setOpen(false);
       }
     },
     [
+      clear,
       hasEntriesOnFocus,
       hasReopenOnSelect,
       isReadOnly,
       onChange,
       onQueryChange,
-      runSearch,
-      searchSource,
       setOpen,
+      fetch,
     ],
   );
-
-  useEffect(() => {
-    return () => {
-      // eslint-disable-next-line silver-ui/exhaustive-deps -- invalidate the current request, not the generation captured at setup
-      generationRef.current++;
-      setIsLoading(false);
-      if (timeoutRef.current != null) {
-        clearTimeout(timeoutRef.current);
-      }
-      searchSource.cancel?.();
-    };
-  }, [searchSource]);
 
   useEffect(() => {
     if (!isReadOnly) {
       return;
     }
-    generationRef.current++;
-    if (timeoutRef.current != null) {
-      clearTimeout(timeoutRef.current);
-    }
-    searchSource.cancel?.();
+    cancel();
     inputRef.current?.blur();
     const animationFrame = requestAnimationFrame(() => {
       setIsOpen(false);
       setHighlightedIndex(-1);
-      setIsLoading(false);
     });
     return () => cancelAnimationFrame(animationFrame);
-  }, [isReadOnly, searchSource]);
+  }, [cancel, isReadOnly]);
 
   const menuClasses = autocompleteMenuRecipe({size});
 
@@ -432,6 +382,42 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
       className={menuClasses.menu}
       id={listboxId}
       role="listbox">
+      {results.map((item, index) => {
+        const isItemDisabled = item.isDisabled === true;
+        const isSelected = value?.id === item.id;
+        return (
+          // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events -- keyboard navigation is handled by the combobox input, not individual options
+          <div
+            aria-disabled={isItemDisabled || undefined}
+            aria-selected={isSelected}
+            className={cx(
+              menuClasses.option,
+              index === highlightedIndex ? optionHighlightedStyle : undefined,
+              isSelected ? optionSelectedStyle : undefined,
+            )}
+            id={`${listboxId}-option-${index}`}
+            key={item.id}
+            onClick={isItemDisabled ? undefined : () => selectItem(item)}
+            onMouseEnter={
+              isItemDisabled ? undefined : () => setHighlightedIndex(index)
+            }
+            role="option"
+            tabIndex={-1}>
+            {renderItem == null ? (
+              <AutocompleteInputItem item={item} />
+            ) : (
+              renderItem(item)
+            )}
+            {isSelected ? (
+              <span className={menuClasses.check}>
+                <Icon color="accent" icon={Check} size="sm" />
+              </span>
+            ) : null}
+          </div>
+        );
+      })}
+      {/* Status follows the results: quick results stay usable while the
+          search loads or after it fails. */}
       {isLoading ? (
         <div className={menuClasses.loading} role="status">
           <Icon icon={LoaderCircle} size="sm" />
@@ -451,42 +437,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
             {emptySearchResultsText}
           </Text>
         </div>
-      ) : (
-        results.map((item, index) => {
-          const isItemDisabled = item.isDisabled === true;
-          const isSelected = value?.id === item.id;
-          return (
-            // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events -- keyboard navigation is handled by the combobox input, not individual options
-            <div
-              aria-disabled={isItemDisabled || undefined}
-              aria-selected={isSelected}
-              className={cx(
-                menuClasses.option,
-                index === highlightedIndex ? optionHighlightedStyle : undefined,
-                isSelected ? optionSelectedStyle : undefined,
-              )}
-              id={`${listboxId}-option-${index}`}
-              key={item.id}
-              onClick={isItemDisabled ? undefined : () => selectItem(item)}
-              onMouseEnter={
-                isItemDisabled ? undefined : () => setHighlightedIndex(index)
-              }
-              role="option"
-              tabIndex={-1}>
-              {renderItem == null ? (
-                <AutocompleteInputItem item={item} />
-              ) : (
-                renderItem(item)
-              )}
-              {isSelected ? (
-                <span className={menuClasses.check}>
-                  <Icon color="accent" icon={Check} size="sm" />
-                </span>
-              ) : null}
-            </div>
-          );
-        })
-      )}
+      ) : null}
     </div>
   );
 
@@ -531,14 +482,20 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
           if (selectingRef.current) {
             return;
           }
-          if (query !== '' && results.length === 0) {
-            void runSearch(query, 'search');
+          preload();
+          // Refetch when nothing is listed, or when the query was abandoned
+          // before it finished loading (e.g. by blurring mid-request).
+          if (
+            query !== '' &&
+            (results.length === 0 || isQueryAbandoned(query))
+          ) {
+            startQuery(query);
           } else if (
             hasEntriesOnFocus &&
             query === '' &&
             results.length === 0
           ) {
-            void runSearch('', 'bootstrap');
+            startQuery('');
           } else if (results.length > 0) {
             showMenu();
           }
@@ -595,8 +552,8 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
               if (results.length > 0) {
                 showMenu();
                 highlightIndex(edgeIndex(action.edge));
-              } else if (hasEntriesOnFocus) {
-                void runSearch('', 'bootstrap');
+              } else if (query !== '' || hasEntriesOnFocus) {
+                startQuery(query);
               }
               return;
             }

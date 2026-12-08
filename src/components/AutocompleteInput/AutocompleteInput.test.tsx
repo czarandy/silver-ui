@@ -7,10 +7,10 @@ import {autocompleteItemRecipe} from 'components/AutocompleteInput/AutocompleteI
 import {AutocompleteInputItem} from 'components/AutocompleteInput/AutocompleteInputItem';
 import {BaseAutocompleteInput} from 'components/AutocompleteInput/BaseAutocompleteInput';
 import {
+  createRemoteSearchSource,
   createStaticSearchSource,
-  type SearchableItem,
-  type SearchSource,
-} from 'components/AutocompleteInput/types';
+} from 'components/AutocompleteInput/searchSources';
+import type {SearchableItem} from 'components/AutocompleteInput/types';
 import {inputRecipe, inputStyles} from 'components/Field/inputStyles';
 import {InputGroup} from 'components/InputGroup';
 import {InputGroupText} from 'components/InputGroup/InputGroupText';
@@ -81,7 +81,6 @@ describe('AutocompleteInput', () => {
 
     render(
       <AutocompleteInput
-        debounceMs={0}
         label="Assignee"
         onChange={onChange}
         searchSource={createStaticSearchSource(items)}
@@ -103,7 +102,6 @@ describe('AutocompleteInput', () => {
     render(
       <AutocompleteInput
         data-testid="assignee"
-        debounceMs={0}
         label="Assignee"
         onChange={vi.fn()}
         searchSource={createStaticSearchSource(items)}
@@ -138,7 +136,6 @@ describe('AutocompleteInput', () => {
 
     render(
       <AutocompleteInput
-        debounceMs={0}
         label="Assignee"
         onChange={() => {}}
         searchSource={createStaticSearchSource(items)}
@@ -160,7 +157,6 @@ describe('AutocompleteInput', () => {
 
     render(
       <AutocompleteInput
-        debounceMs={0}
         hasEntriesOnFocus
         label="Assignee"
         onChange={() => {}}
@@ -184,7 +180,6 @@ describe('AutocompleteInput', () => {
 
     render(
       <AutocompleteInput
-        debounceMs={0}
         label="Assignee"
         onChange={onChange}
         searchSource={createStaticSearchSource(itemsWithDisabledResult)}
@@ -219,7 +214,6 @@ describe('AutocompleteInput', () => {
 
     render(
       <AutocompleteInput
-        debounceMs={0}
         label="Assignee"
         onChange={onChange}
         searchSource={createStaticSearchSource(itemsWithDisabledResult)}
@@ -312,7 +306,6 @@ describe('AutocompleteInput', () => {
 
     render(
       <AutocompleteInput
-        debounceMs={0}
         label="Assignee"
         onChange={() => {}}
         searchSource={createStaticSearchSource(items)}
@@ -343,7 +336,6 @@ describe('AutocompleteInput', () => {
 
     render(
       <AutocompleteInput
-        debounceMs={0}
         label="Assignee"
         onChange={() => {}}
         searchSource={createStaticSearchSource(items)}
@@ -366,7 +358,6 @@ describe('AutocompleteInput', () => {
     render(
       <AutocompleteInput
         data-testid="wrapper"
-        debounceMs={0}
         label="Assignee"
         onChange={() => {}}
         searchSource={createStaticSearchSource(items)}
@@ -393,7 +384,6 @@ describe('AutocompleteInput', () => {
 
     render(
       <AutocompleteInput
-        debounceMs={0}
         label="Assignee"
         onChange={onChange}
         onOpenChange={onOpenChange}
@@ -436,7 +426,6 @@ describe('AutocompleteInput', () => {
 
     render(
       <AutocompleteInput
-        debounceMs={0}
         label="Assignee"
         onChange={onChange}
         searchSource={createStaticSearchSource(items)}
@@ -480,7 +469,6 @@ describe('AutocompleteInput', () => {
 
     render(
       <AutocompleteInput
-        debounceMs={0}
         label="Assignee"
         onChange={onChange}
         searchSource={createStaticSearchSource(items)}
@@ -520,7 +508,6 @@ describe('AutocompleteInput', () => {
     try {
       render(
         <AutocompleteInput
-          debounceMs={0}
           label="Assignee"
           maxMenuItems={30}
           onChange={() => {}}
@@ -555,7 +542,6 @@ describe('AutocompleteInput', () => {
     render(
       <>
         <AutocompleteInput
-          debounceMs={0}
           label="Assignee"
           onChange={() => {}}
           searchSource={createStaticSearchSource(items)}
@@ -593,15 +579,11 @@ describe('AutocompleteInput', () => {
 
   it('debounces search calls', async () => {
     vi.useFakeTimers();
-    const search = vi.fn(() => []);
-    const source: SearchSource = {
-      bootstrap: vi.fn(() => []),
-      search,
-    };
+    const search = vi.fn((_query: string) => []);
+    const source = createRemoteSearchSource(search, {debounceMs: 300});
 
     render(
       <AutocompleteInput
-        debounceMs={300}
         label="Assignee"
         onChange={() => {}}
         searchSource={source}
@@ -621,7 +603,7 @@ describe('AutocompleteInput', () => {
     });
 
     expect(search).toHaveBeenCalledTimes(1);
-    expect(search).toHaveBeenCalledWith('ada');
+    expect(search).toHaveBeenCalledWith('ada', expect.any(AbortSignal));
   });
 
   it('shows loading and async search results', async () => {
@@ -633,14 +615,10 @@ describe('AutocompleteInput', () => {
           resolveSearch = resolve;
         }),
     );
-    const source: SearchSource = {
-      bootstrap: () => [],
-      search,
-    };
+    const source = createRemoteSearchSource(search, {debounceMs: 0});
 
     render(
       <AutocompleteInput
-        debounceMs={0}
         label="Assignee"
         onChange={() => {}}
         searchSource={source}
@@ -663,17 +641,16 @@ describe('AutocompleteInput', () => {
   it('shows error text when search fails', async () => {
     const user = userEvent.setup();
     let rejectSearch: (error: Error) => void = () => {};
-    const source: SearchSource = {
-      bootstrap: () => [],
-      search: async () =>
+    const source = createRemoteSearchSource(
+      async () =>
         new Promise<SearchableItem[]>((_, reject) => {
           rejectSearch = reject;
         }),
-    };
+      {debounceMs: 0},
+    );
 
     render(
       <AutocompleteInput
-        debounceMs={0}
         label="Assignee"
         onChange={() => {}}
         searchSource={source}
@@ -693,17 +670,16 @@ describe('AutocompleteInput', () => {
   it('shows custom error text when search fails', async () => {
     const user = userEvent.setup();
     let rejectSearch: (error: Error) => void = () => {};
-    const source: SearchSource = {
-      bootstrap: () => [],
-      search: async () =>
+    const source = createRemoteSearchSource(
+      async () =>
         new Promise<SearchableItem[]>((_, reject) => {
           rejectSearch = reject;
         }),
-    };
+      {debounceMs: 0},
+    );
 
     render(
       <AutocompleteInput
-        debounceMs={0}
         errorText="Search unavailable"
         label="Assignee"
         onChange={() => {}}
@@ -723,14 +699,10 @@ describe('AutocompleteInput', () => {
 
   it('does not open or search when disabled', async () => {
     const user = userEvent.setup();
-    const source = {
-      bootstrap: vi.fn(() => items),
-      search: vi.fn(() => items),
-    };
+    const source = {preload: vi.fn(), query: vi.fn()};
 
     render(
       <AutocompleteInput
-        debounceMs={0}
         isDisabled
         label="Assignee"
         onChange={() => {}}
@@ -745,8 +717,8 @@ describe('AutocompleteInput', () => {
     await user.click(input);
     await user.keyboard('a');
 
-    expect(source.bootstrap).not.toHaveBeenCalled();
-    expect(source.search).not.toHaveBeenCalled();
+    expect(source.preload).not.toHaveBeenCalled();
+    expect(source.query).not.toHaveBeenCalled();
     expect(input).toHaveAttribute('aria-expanded', 'false');
   });
 
@@ -754,7 +726,6 @@ describe('AutocompleteInput', () => {
     const user = userEvent.setup();
     render(
       <AutocompleteInput
-        debounceMs={0}
         hasEntriesOnFocus
         label="Assignee"
         onChange={() => {}}
@@ -776,7 +747,6 @@ describe('AutocompleteInput', () => {
 
     render(
       <AutocompleteInput
-        debounceMs={0}
         label="Assignee"
         onChange={() => {}}
         searchSource={createStaticSearchSource(items)}
@@ -808,7 +778,6 @@ describe('AutocompleteInput', () => {
 
     render(
       <AutocompleteInput
-        debounceMs={0}
         hasEntriesOnFocus
         label="Assignee"
         onChange={() => {}}
@@ -831,7 +800,6 @@ describe('AutocompleteInput', () => {
     const user = userEvent.setup();
     render(
       <AutocompleteInput
-        debounceMs={0}
         emptySearchResultsText="No matching people"
         label="Assignee"
         onChange={() => {}}
@@ -849,7 +817,6 @@ describe('AutocompleteInput', () => {
     const user = userEvent.setup();
     render(
       <AutocompleteInput
-        debounceMs={0}
         hasEntriesOnFocus
         label="Assignee"
         maxMenuItems={1}
@@ -873,7 +840,6 @@ describe('AutocompleteInput', () => {
 
     render(
       <AutocompleteInput
-        debounceMs={0}
         label="Assignee"
         onChange={() => {}}
         onOpenChange={onOpenChange}
@@ -901,7 +867,6 @@ describe('AutocompleteInput', () => {
     ));
     const {container} = render(
       <AutocompleteInput
-        debounceMs={0}
         label="Assignee"
         onChange={() => {}}
         renderItem={renderItem}
@@ -924,7 +889,6 @@ describe('AutocompleteInput', () => {
     const user = userEvent.setup();
     render(
       <AutocompleteInput
-        debounceMs={0}
         label="Assignee"
         onChange={() => {}}
         searchSource={createStaticSearchSource(items)}
@@ -960,7 +924,6 @@ describe('AutocompleteInput', () => {
   it('sets aria-required on the combobox when isRequired is true', () => {
     render(
       <AutocompleteInput
-        debounceMs={0}
         isRequired
         label="Assignee"
         onChange={() => {}}
@@ -981,7 +944,6 @@ describe('BaseAutocompleteInput', () => {
 
     render(
       <BaseAutocompleteInput
-        debounceMs={0}
         onChange={onChange}
         onQueryChange={onQueryChange}
         query=""
@@ -1055,14 +1017,6 @@ describe('AutocompleteInputItem', () => {
 });
 
 describe('createStaticSearchSource', () => {
-  it('searches item keywords', () => {
-    const source = createStaticSearchSource(items, {
-      getKeywords: item => (item.id === 'ada' ? ['analytical engine'] : []),
-    });
-
-    expect(source.search('engine')).toEqual([items[0]]);
-  });
-
   describe('inside an InputGroup', () => {
     const noop = () => {};
 

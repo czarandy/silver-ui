@@ -68,53 +68,64 @@ export interface StandardSearchableItem<TAuxiliaryData = unknown> {
 export type SearchableItem<TAuxiliaryData = unknown> =
   CustomSearchableItem<TAuxiliaryData> | StandardSearchableItem<TAuxiliaryData>;
 
-export interface SearchSource<T extends SearchableItem = SearchableItem> {
+/**
+ * One delivery of results for a query. A source may deliver several for the
+ * same query, such as quick local matches followed by remote ones.
+ */
+export interface SearchResults<T extends SearchableItem = SearchableItem> {
   /**
-   * Return initial items, usually recent or common selections.
+   * The failure, if a request for the query failed. `items` may still hold
+   * results from tiers that succeeded.
    */
-  bootstrap(): Promise<T[]> | T[];
+  error?: unknown;
   /**
-   * Optional cancellation for in-flight async searches.
+   * Whether more results may still arrive for this query.
    */
-  cancel?(): void;
+  isLoading: boolean;
   /**
-   * Return items matching the query.
+   * Whether some results were not searched for this query, for example
+   * because it is shorter than a remote source's `minQueryLength`. Empty
+   * results are then not a "No results found" answer.
+   * @default false
    */
-  search(query: string): Promise<T[]> | T[];
+  isPartial?: boolean;
+  /**
+   * Results so far, in display order.
+   */
+  items: T[];
 }
 
-export interface CreateStaticSearchSourceOptions<
+export interface SearchSourceQueryOptions<
   T extends SearchableItem = SearchableItem,
 > {
   /**
-   * Extra searchable terms for each item.
+   * Receives each delivery of results. Every delivery replaces the previous
+   * one for the query.
    */
-  getKeywords?: (item: T) => string[];
+  onResults: (results: SearchResults<T>) => void;
+  /**
+   * Aborts when the query changes, the menu closes or the input unmounts.
+   * Stop work and deliver nothing more once it aborts.
+   */
+  signal: AbortSignal;
 }
 
-export function createStaticSearchSource<T extends SearchableItem>(
-  items: T[],
-  options?: CreateStaticSearchSourceOptions<T>,
-): SearchSource<T> {
-  return {
-    bootstrap: () => items,
-    search(query) {
-      const normalizedQuery = query.trim().toLowerCase();
-      if (normalizedQuery === '') {
-        return items;
-      }
-
-      return items.filter(item => {
-        if (item.label.toLowerCase().includes(normalizedQuery)) {
-          return true;
-        }
-        return (
-          options
-            ?.getKeywords?.(item)
-            .some(keyword => keyword.toLowerCase().includes(normalizedQuery)) ??
-          false
-        );
-      });
-    },
-  };
+/**
+ * Supplies results to AutocompleteInput, TagsInput and SearchFilterInput.
+ * Build one with `createStaticSearchSource`, `createLocalSearchSource`,
+ * `createRemoteSearchSource` and `combineSearchSources` rather than by hand.
+ */
+export interface SearchSource<T extends SearchableItem = SearchableItem> {
+  /**
+   * Warms up the source when the input gains focus, such as loading recent
+   * selections. Results for queries made meanwhile arrive once it finishes.
+   */
+  preload?(): void;
+  /**
+   * Looks up results for `query`, delivering them through `onResults` one or
+   * more times until a delivery has `isLoading: false` or `signal` aborts.
+   * Deliver synchronously when results are at hand, so they show without a
+   * loading state.
+   */
+  query(query: string, options: SearchSourceQueryOptions<T>): void;
 }

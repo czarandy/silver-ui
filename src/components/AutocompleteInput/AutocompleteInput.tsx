@@ -53,11 +53,6 @@ export type AutocompleteInputProps<T extends SearchableItem = SearchableItem> =
      */
     'data-testid'?: string;
     /**
-     * Debounce delay in milliseconds before search runs.
-     * @default 150
-     */
-    debounceMs?: number;
-    /**
      * Supporting text rendered below the label.
      */
     description?: ReactNode;
@@ -82,7 +77,8 @@ export type AutocompleteInputProps<T extends SearchableItem = SearchableItem> =
      */
     hasClear?: boolean;
     /**
-     * Whether to show bootstrap results on focus before typing.
+     * Whether focusing an empty input opens the menu with the search source's
+     * results for an empty query, such as recent selections.
      * @default false
      */
     hasEntriesOnFocus?: boolean;
@@ -149,9 +145,10 @@ export type AutocompleteInputProps<T extends SearchableItem = SearchableItem> =
      */
     renderItem?: (item: T, query: string) => ReactNode;
     /**
-     * Provides results for the menu. Use `createStaticSearchSource` for
-     * in-memory data, or implement {@link SearchSource} for async/remote
-     * search.
+     * Provides results for the menu: `createStaticSearchSource` for a fixed
+     * list, `createRemoteSearchSource` for server search (with its debounce and
+     * minimum query length), and `combineSearchSources` to show quick local
+     * results ahead of remote ones.
      */
     searchSource: SearchSource<T>;
     /**
@@ -212,7 +209,6 @@ const styles = {
 export function AutocompleteInput<T extends SearchableItem>({
   className,
   'data-testid': dataTestId,
-  debounceMs,
   description,
   emptySearchResultsText,
   errorText,
@@ -364,7 +360,6 @@ export function AutocompleteInput<T extends SearchableItem>({
         ariaDescribedBy={describedBy}
         ariaLabel={inputGroup != null ? label : undefined}
         className={showTag ? styles.inputHidden : undefined}
-        debounceMs={debounceMs}
         emptySearchResultsText={emptySearchResultsText}
         errorText={errorText}
         hasAutoFocus={hasAutoFocus}

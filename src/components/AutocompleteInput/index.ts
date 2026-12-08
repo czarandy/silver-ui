@@ -11,10 +11,21 @@ export {
   type AutocompleteInputItemProps,
 } from 'components/AutocompleteInput/AutocompleteInputItem';
 export {
+  combineSearchSources,
+  createLocalSearchSource,
+  createRemoteSearchSource,
   createStaticSearchSource,
+  type CreateLocalSearchSourceOptions,
+  type CreateRemoteSearchSourceOptions,
   type CreateStaticSearchSourceOptions,
-  type CustomSearchableItem,
-  type SearchableItem,
-  type SearchSource,
-  type StandardSearchableItem,
+  type LocalSearchSource,
+} from 'components/AutocompleteInput/searchSources';
+export type {
+  CustomSearchableItem,
+  SearchableItem,
+  SearchResults,
+  SearchSource,
+  SearchSourceQueryOptions,
+  StandardSearchableItem,
 } from 'components/AutocompleteInput/types';
+export type {SearchResultsContext} from 'components/AutocompleteInput/useSearchSourceResults';
