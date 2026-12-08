@@ -125,6 +125,16 @@ export type AutocompleteInputProps<T extends SearchableItem = SearchableItem> =
      */
     maxMenuItems?: number;
     /**
+     * Minimum number of trimmed characters before `searchSource.search` runs.
+     * Below it, any pending or in-flight search is abandoned and the menu
+     * closes. An empty query is not affected: with `hasEntriesOnFocus` it
+     * still shows bootstrap results, which hide once typing starts and stay
+     * hidden until the threshold is reached. The threshold is checked on every
+     * keystroke; `debounceMs` only delays searches at or above it.
+     * @default 0
+     */
+    minQueryLength?: number;
+    /**
      * Called when selection changes.
      */
     onChange: (item: T | null) => void;
@@ -229,6 +239,7 @@ export function AutocompleteInput<T extends SearchableItem>({
   labelIcon,
   labelTooltip,
   maxMenuItems,
+  minQueryLength,
   onChange,
   onOpenChange,
   onQueryChange,
@@ -374,6 +385,7 @@ export function AutocompleteInput<T extends SearchableItem>({
         isReadOnly={isReadOnly}
         isRequired={isRequired}
         maxMenuItems={maxMenuItems}
+        minQueryLength={minQueryLength}
         onChange={item => {
           setIsEditing(false);
           setQueryValue('');

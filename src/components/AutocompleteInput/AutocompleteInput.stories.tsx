@@ -301,6 +301,26 @@ export const AsyncSearchSource: Story = {
   },
 };
 
+export const MinQueryLength: Story = {
+  args: {
+    description: 'Type at least 3 characters to search.',
+    minQueryLength: 3,
+  },
+  render: (args: AutocompleteInputProps) => {
+    const [value, setValue] = useState<SearchableItem | null>(null);
+    const source = useMemo(() => createAsyncSource(manyPeople), []);
+    return (
+      <AutocompleteInput
+        {...args}
+        debounceMs={200}
+        onChange={setValue}
+        searchSource={source}
+        value={value}
+      />
+    );
+  },
+};
+
 export const SearchError: Story = {
   render: (args: AutocompleteInputProps) => {
     const [value, setValue] = useState<SearchableItem | null>(null);

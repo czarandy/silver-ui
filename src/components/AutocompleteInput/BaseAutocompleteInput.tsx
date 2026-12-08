@@ -76,6 +76,11 @@ export interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   errorText?: string;
   /**
+   * Local items offered for a non-empty query below `minQueryLength`, such as
+   * TagsInput's "Create …" suggestion. They need no search source.
+   */
+  getItemsBelowMinQueryLength?: (query: string) => T[];
+  /**
    * Whether to focus the input on mount.
    * @default false
    */
@@ -115,6 +120,15 @@ export interface BaseAutocompleteInputProps<T extends SearchableItem> {
    * @default 10
    */
   maxMenuItems?: number;
+  /**
+   * Fewer trimmed characters than this, other than an empty query, do not
+   * query `searchSource`: abandoned searches are invalidated and only
+   * `getItemsBelowMinQueryLength` items are offered. An empty query still
+   * bootstraps when `hasEntriesOnFocus` is set. The threshold is checked on
+   * every keystroke; `debounceMs` only delays searches at or above it.
+   * @default 0
+   */
+  minQueryLength?: number;
   /**
    * Called when a result is selected.
    */
@@ -200,6 +214,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   debounceMs = 150,
   emptySearchResultsText = 'No results found',
   errorText = 'Something went wrong',
+  getItemsBelowMinQueryLength,
   hasAutoFocus = false,
   hasEntriesOnFocus = false,
   hasReopenOnSelect = false,
@@ -208,6 +223,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   isReadOnly = false,
   isRequired = false,
   maxMenuItems = 10,
+  minQueryLength = 0,
   onChange,
   onKeyDown,
   onOpenChange,
@@ -307,6 +323,47 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
     [isReadOnly, maxMenuItems, searchSource, setOpen, showMenu],
   );
 
+  const isBelowMinQueryLength = useCallback(
+    (nextQuery: string): boolean =>
+      nextQuery !== '' && nextQuery.trim().length < minQueryLength,
+    [minQueryLength],
+  );
+
+  // Below the threshold no search runs: drop any pending or in-flight search
+  // and offer only the local items.
+  const showBelowMinQueryItems = useCallback(
+    (nextQuery: string) => {
+      generationRef.current++;
+      if (timeoutRef.current != null) {
+        clearTimeout(timeoutRef.current);
+      }
+      searchSource.cancel?.();
+      setHasSearched(false);
+      setHasError(false);
+      setIsLoading(false);
+      const localItems = (getItemsBelowMinQueryLength?.(nextQuery) ?? []).slice(
+        0,
+        maxMenuItems,
+      );
+      setResults(localItems);
+      setHighlightedIndex(
+        localItems.findIndex(item => item.isDisabled !== true),
+      );
+      if (localItems.length > 0) {
+        showMenu();
+      } else {
+        setOpen(false);
+      }
+    },
+    [
+      getItemsBelowMinQueryLength,
+      maxMenuItems,
+      searchSource,
+      setOpen,
+      showMenu,
+    ],
+  );
+
   const updateQuery = useCallback(
     (nextQuery: string) => {
       if (isReadOnly) {
@@ -329,6 +386,11 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
         return;
       }
 
+      if (isBelowMinQueryLength(nextQuery)) {
+        showBelowMinQueryItems(nextQuery);
+        return;
+      }
+
       const searchKind = nextQuery === '' ? 'bootstrap' : 'search';
       if (debounceMs <= 0) {
         void runSearch(nextQuery, searchKind);
@@ -342,11 +404,13 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
     [
       debounceMs,
       hasEntriesOnFocus,
+      isBelowMinQueryLength,
       isReadOnly,
       onQueryChange,
       runSearch,
       searchSource,
       setOpen,
+      showBelowMinQueryItems,
     ],
   );
 
@@ -531,7 +595,9 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
           if (selectingRef.current) {
             return;
           }
-          if (query !== '' && results.length === 0) {
+          if (isBelowMinQueryLength(query)) {
+            showBelowMinQueryItems(query);
+          } else if (query !== '' && results.length === 0) {
             void runSearch(query, 'search');
           } else if (
             hasEntriesOnFocus &&
@@ -595,7 +661,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
               if (results.length > 0) {
                 showMenu();
                 highlightIndex(edgeIndex(action.edge));
-              } else if (hasEntriesOnFocus) {
+              } else if (hasEntriesOnFocus && !isBelowMinQueryLength(query)) {
                 void runSearch('', 'bootstrap');
               }
               return;

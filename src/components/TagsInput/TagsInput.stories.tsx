@@ -163,6 +163,18 @@ export const AsyncSearch: Story = {
   ),
 };
 
+export const CreatableWithMinQueryLength: Story = {
+  args: {
+    description:
+      'Suggestions load after 3 characters; you can create a tag at any length.',
+    hasCreate: true,
+    minQueryLength: 3,
+  },
+  render: (args: TagsInputProps): React.JSX.Element => (
+    <AsyncSearchStory {...args} />
+  ),
+};
+
 export const MaxEntries: Story = {
   args: {maxEntries: 2},
 };
