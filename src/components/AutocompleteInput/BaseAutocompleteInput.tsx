@@ -237,9 +237,6 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   const [isOpen, setIsOpen] = useState(false);
   const selectingRef = useRef(false);
 
-  // `setOpen` cancels pending requests, but requests commit by opening or
-  // closing the menu, so the commit handler reaches `setOpen` through a ref.
-  const setOpenRef = useRef<(isNextOpen: boolean) => void>(() => {});
   const {
     cancel,
     clear,
@@ -271,9 +268,9 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
         return keptIndex >= 0 ? keptIndex : firstEnabledIndex;
       });
       if (commit.results.length > 0 || commit.hasError || commit.hasSearched) {
-        setOpenRef.current(true);
+        setOpen(true);
       } else if (!commit.isLoading) {
-        setOpenRef.current(false);
+        setOpen(false);
       }
     },
     searchSource,
@@ -294,9 +291,6 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
     },
     [cancel, isReadOnly, onOpenChange],
   );
-  useEffect(() => {
-    setOpenRef.current = setOpen;
-  }, [setOpen]);
 
   const showMenu = useCallback(() => {
     setOpen(true);
