@@ -1,12 +1,15 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {useState} from 'react';
+import {useState, type ReactNode} from 'react';
 import {Button} from 'components/Button';
 import {Card} from 'components/Card';
 import {Carousel, type CarouselProps} from 'components/Carousel/Carousel';
 import {Heading, Text} from 'components/Text';
 import {css} from 'styled-system/css';
 
-type CarouselStoryArgs = Omit<CarouselProps, 'children'>;
+type CarouselStoryArgs = Omit<
+  CarouselProps,
+  'children' | 'index' | 'onIndexChange'
+>;
 
 const photos = [
   {
@@ -77,6 +80,19 @@ function renderFeatureCards(): React.JSX.Element[] {
   ));
 }
 
+// The carousel is always controlled; most stories just keep the index in state.
+function StatefulCarousel({
+  children,
+  ...args
+}: CarouselStoryArgs & {children: ReactNode}): React.JSX.Element {
+  const [index, setIndex] = useState(0);
+  return (
+    <Carousel {...args} index={index} onIndexChange={setIndex}>
+      {children}
+    </Carousel>
+  );
+}
+
 const meta = {
   title: 'Components/Carousel',
   args: {
@@ -115,7 +131,9 @@ type Story = StoryObj<CarouselStoryArgs>;
  */
 export const Default: Story = {
   args: {'aria-label': 'Features', slideWidth: 220},
-  render: args => <Carousel {...args}>{renderFeatureCards()}</Carousel>,
+  render: args => (
+    <StatefulCarousel {...args}>{renderFeatureCards()}</StatefulCarousel>
+  ),
 };
 
 /**
@@ -129,7 +147,9 @@ export const Gallery: Story = {
     hasPagination: true,
     slideWidth: 'full',
   },
-  render: args => <Carousel {...args}>{renderPhotoSlides()}</Carousel>,
+  render: args => (
+    <StatefulCarousel {...args}>{renderPhotoSlides()}</StatefulCarousel>
+  ),
 };
 
 /**
@@ -144,7 +164,9 @@ export const PeekingNeighbors: Story = {
     padding: 10,
     slideWidth: '85%',
   },
-  render: args => <Carousel {...args}>{renderPhotoSlides()}</Carousel>,
+  render: args => (
+    <StatefulCarousel {...args}>{renderPhotoSlides()}</StatefulCarousel>
+  ),
 };
 
 /**
@@ -158,10 +180,12 @@ export const Looping: Story = {
     hasPagination: true,
     slideWidth: 'full',
   },
-  render: args => <Carousel {...args}>{renderPhotoSlides()}</Carousel>,
+  render: args => (
+    <StatefulCarousel {...args}>{renderPhotoSlides()}</StatefulCarousel>
+  ),
 };
 
-function ControlledStory(args: CarouselStoryArgs): React.JSX.Element {
+function ExternalControlsStory(args: CarouselStoryArgs): React.JSX.Element {
   const [index, setIndex] = useState(2);
   return (
     <div className={css({display: 'flex', flexDirection: 'column', gap: 3})}>
@@ -184,13 +208,13 @@ function ControlledStory(args: CarouselStoryArgs): React.JSX.Element {
 }
 
 /**
- * `index` and `onIndexChange` control the current slide. Scrolling or swiping
- * reports the slide that comes to the start edge, and setting `index` from
- * outside scrolls to it.
+ * The owner holds the index, so other UI can read and set it. Scrolling or
+ * swiping reports the slide that comes to the start edge, and setting `index`
+ * from outside scrolls to it.
  */
-export const Controlled: Story = {
+export const ExternalControls: Story = {
   args: {'aria-label': 'Landscapes', hasPagination: true, slideWidth: 'full'},
-  render: args => <ControlledStory {...args} />,
+  render: args => <ExternalControlsStory {...args} />,
 };
 
 /**
@@ -206,7 +230,7 @@ export const FreeScrolling: Story = {
     slideWidth: 120,
   },
   render: args => (
-    <Carousel {...args}>
+    <StatefulCarousel {...args}>
       {[...photos, ...photos].map((photo, photoIndex) => (
         <img
           alt={`${photo.alt} ${photoIndex + 1}`}
@@ -217,7 +241,7 @@ export const FreeScrolling: Story = {
           src={photo.src}
         />
       ))}
-    </Carousel>
+    </StatefulCarousel>
   ),
 };
 
@@ -234,7 +258,7 @@ export const MouseWheel: Story = {
       <Text color="secondary" size="sm">
         Hover the cards and hold Shift while scrolling the mouse wheel.
       </Text>
-      <Carousel {...args}>{renderFeatureCards()}</Carousel>
+      <StatefulCarousel {...args}>{renderFeatureCards()}</StatefulCarousel>
     </div>
   ),
 };
@@ -249,9 +273,9 @@ export const LabelledByHeading: Story = {
       <Heading id="carousel-heading" level={3}>
         Why silver-ui
       </Heading>
-      <Carousel {...args} aria-labelledby="carousel-heading">
+      <StatefulCarousel {...args} aria-labelledby="carousel-heading">
         {renderFeatureCards()}
-      </Carousel>
+      </StatefulCarousel>
     </div>
   ),
 };
@@ -269,7 +293,7 @@ export const RightToLeft: Story = {
   },
   render: args => (
     <div dir="rtl">
-      <Carousel {...args}>{renderPhotoSlides()}</Carousel>
+      <StatefulCarousel {...args}>{renderPhotoSlides()}</StatefulCarousel>
     </div>
   ),
 };

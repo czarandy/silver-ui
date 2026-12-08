@@ -56,11 +56,6 @@ export interface CarouselProps {
    */
   'data-testid'?: string;
   /**
-   * Initial slide index for uncontrolled usage.
-   * @default 0
-   */
-  defaultIndex?: number;
-  /**
    * Space between slides, on the spacing scale.
    * @default 2
    */
@@ -101,15 +96,16 @@ export interface CarouselProps {
    */
   hasSnap?: boolean;
   /**
-   * Controlled index of the current slide: the slide aligned to the start
-   * edge. Use together with `onIndexChange`.
+   * Index of the current slide: the slide aligned to the start edge. Setting
+   * it scrolls the carousel there. Out-of-range values are clamped.
    */
-  index?: number;
+  index: number;
   /**
-   * Called when the current slide changes, whether from the controls, the
-   * keyboard, or the user scrolling or swiping.
+   * Called with the new index when the current slide changes, whether from
+   * the controls, the keyboard, or the user scrolling or swiping. Store it
+   * and pass it back as `index`.
    */
-  onIndexChange?: (index: number) => void;
+  onIndexChange: (index: number) => void;
   /**
    * Inline padding inside the scroll area, on the spacing scale. Slides
    * snap to the padded edge, so neighbors peek in from both sides.
@@ -226,10 +222,16 @@ function getEdgeFade(geometry: Geometry, offset: number): EdgeFade {
  * Inline, non-modal carousel. Slides sit in a native horizontal scroll area
  * with CSS scroll snapping, so touch swipes, trackpads, and Shift + mouse
  * wheel scroll it natively. The current slide is the one aligned to the start
- * edge and can be controlled through `index`/`onIndexChange`.
+ * edge; the carousel is always controlled through `index`/`onIndexChange`.
  *
  * ```tsx
- * <Carousel aria-label="Featured" hasPagination slideWidth="full">
+ * const [index, setIndex] = useState(0);
+ * <Carousel
+ *   aria-label="Featured"
+ *   hasPagination
+ *   index={index}
+ *   onIndexChange={setIndex}
+ *   slideWidth="full">
  *   <Image alt="A" src="/a.jpg" />
  *   <Image alt="B" src="/b.jpg" />
  * </Carousel>
@@ -241,7 +243,6 @@ export function Carousel({
   children,
   className,
   'data-testid': dataTestId,
-  defaultIndex = 0,
   gap = 2,
   hasButtons = true,
   hasCounter = false,
@@ -275,13 +276,7 @@ export function Carousel({
   const pageCount = geometry.hasLayout ? geometry.stops.length : slideCount;
   const lastPage = Math.max(pageCount - 1, 0);
 
-  const [uncontrolledIndex, setUncontrolledIndex] = useState(defaultIndex);
-  const isControlled = indexFromProps !== undefined;
-  const index = clamp(
-    isControlled ? indexFromProps : uncontrolledIndex,
-    0,
-    lastPage,
-  );
+  const index = clamp(indexFromProps, 0, lastPage);
 
   // The page the viewport is showing or smoothly scrolling toward.
   const shownIndexRef = useRef(index);
@@ -291,11 +286,7 @@ export function Carousel({
   const hasPositionedRef = useRef(false);
 
   const {announce, announcer} = useAnnounce();
-  const latest = useLatest({
-    index,
-    isControlled,
-    onIndexChange,
-  });
+  const latest = useLatest({index, onIndexChange});
 
   const scrollToPage = useCallback(
     (page: number, behavior?: ScrollBehavior) => {
@@ -322,11 +313,8 @@ export function Carousel({
   const commitIndex = useCallback(
     (page: number) => {
       shownIndexRef.current = page;
-      if (!latest.current.isControlled) {
-        setUncontrolledIndex(page);
-      }
       if (page !== latest.current.index) {
-        latest.current.onIndexChange?.(page);
+        latest.current.onIndexChange(page);
       }
     },
     [latest],
@@ -501,19 +489,15 @@ export function Carousel({
     return () => viewport.removeEventListener('wheel', onWheel);
   }, [hasMultiplePages, hasSnap]);
 
-  // A controlled index set from outside scrolls the carousel to it. Index
-  // changes the carousel reported itself are already on screen.
+  // An index set from outside scrolls the carousel to it. Index changes the
+  // carousel reported itself are already on screen.
   useEffect(() => {
-    if (indexFromProps === undefined) {
+    if (index === shownIndexRef.current) {
       return;
     }
-    const page = clamp(indexFromProps, 0, lastPage);
-    if (page === shownIndexRef.current) {
-      return;
-    }
-    shownIndexRef.current = page;
-    scrollToPage(page);
-  }, [indexFromProps, lastPage, scrollToPage]);
+    shownIndexRef.current = index;
+    scrollToPage(index);
+  }, [index, scrollToPage]);
 
   const canPrev = hasMultiplePages && (hasLoop || index > 0);
   const canNext = hasMultiplePages && (hasLoop || index < lastPage);

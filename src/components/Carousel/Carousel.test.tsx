@@ -8,13 +8,61 @@ import {Carousel, type CarouselProps} from 'components/Carousel/Carousel';
 // scrolling and snapping are covered in Carousel.browser.test.tsx. Without
 // layout every slide counts as a page.
 
-function renderCarousel(props: Partial<CarouselProps> = {}, count = 4) {
+type HarnessProps = Omit<CarouselProps, 'index' | 'onIndexChange'> & {
+  initialIndex?: number;
+  onIndexChange?: (index: number) => void;
+};
+
+// Owns the index the way an app would, also reporting each change to an
+// optional spy.
+function StatefulCarousel({
+  initialIndex = 0,
+  onIndexChange,
+  ...props
+}: HarnessProps): React.JSX.Element {
+  const [index, setIndex] = useState(initialIndex);
+  return (
+    <Carousel
+      {...props}
+      index={index}
+      onIndexChange={next => {
+        setIndex(next);
+        onIndexChange?.(next);
+      }}
+    />
+  );
+}
+
+// With an explicit `index`, the owner holds it fixed and ignores changes.
+type RenderProps = Partial<CarouselProps> & {initialIndex?: number};
+
+function CarouselUnderTest({
+  children,
+  index,
+  onIndexChange,
+  ...props
+}: RenderProps & {children: React.ReactNode}): React.JSX.Element {
+  return index === undefined ? (
+    <StatefulCarousel {...props} onIndexChange={onIndexChange}>
+      {children}
+    </StatefulCarousel>
+  ) : (
+    <Carousel
+      {...props}
+      index={index}
+      onIndexChange={onIndexChange ?? (() => {})}>
+      {children}
+    </Carousel>
+  );
+}
+
+function renderCarousel(props: RenderProps = {}, count = 4) {
   return render(
-    <Carousel aria-label="Featured" {...props}>
+    <CarouselUnderTest aria-label="Featured" {...props}>
       {Array.from({length: count}, (_, slide) => (
         <div key={slide}>Content {slide + 1}</div>
       ))}
-    </Carousel>,
+    </CarouselUnderTest>,
   );
 }
 
@@ -51,9 +99,9 @@ describe('Carousel semantics', () => {
 
   it('defaults the region name to "Carousel"', () => {
     render(
-      <Carousel>
+      <StatefulCarousel>
         <div>One</div>
-      </Carousel>,
+      </StatefulCarousel>,
     );
     expect(screen.getByRole('region', {name: 'Carousel'})).toBeInTheDocument();
   });
@@ -67,9 +115,9 @@ describe('Carousel semantics', () => {
     render(
       <>
         <h2 id="heading">Products</h2>
-        <Carousel aria-label="Ignored" aria-labelledby="heading">
+        <StatefulCarousel aria-label="Ignored" aria-labelledby="heading">
           <div>One</div>
-        </Carousel>
+        </StatefulCarousel>
       </>,
     );
     const region = screen.getByRole('region', {name: 'Products'});
@@ -85,12 +133,12 @@ describe('Carousel semantics', () => {
 
   it('skips null and boolean children when numbering slides', () => {
     render(
-      <Carousel>
+      <StatefulCarousel>
         <div>One</div>
         {null}
         {false}
         <div>Two</div>
-      </Carousel>,
+      </StatefulCarousel>,
     );
     expect(screen.getByRole('group', {name: '2 of 2'})).toHaveTextContent(
       'Two',
@@ -136,7 +184,7 @@ describe('Carousel semantics', () => {
 
 describe('Carousel buttons', () => {
   it('hides Previous on the first slide and Next on the last', () => {
-    renderCarousel({defaultIndex: 0});
+    renderCarousel({initialIndex: 0});
     const previous = getButton('Previous slide');
     expect(previous).toBeDisabled();
     // eslint-disable-next-line testing-library/no-node-access -- the inert wrapper is what hides the button
@@ -173,7 +221,7 @@ describe('Carousel buttons', () => {
 
   it('moves focus to the scroll area when Next runs out', async () => {
     const user = userEvent.setup();
-    renderCarousel({defaultIndex: 2});
+    renderCarousel({initialIndex: 2});
     const next = getButton('Next slide');
     next.focus();
 
@@ -203,10 +251,28 @@ describe('Carousel buttons', () => {
   });
 });
 
-describe('Carousel controlled index', () => {
-  it('shows the controlled index and clamps it to the slides', () => {
+describe('Carousel index', () => {
+  it('shows the index and clamps it to the slides', () => {
     renderCarousel({hasCounter: true, index: 10});
     expect(screen.getByText('4 / 4', {exact: false})).toBeInTheDocument();
+  });
+
+  it('follows a new index from its owner', () => {
+    const {rerender} = render(
+      <Carousel hasCounter index={0} onIndexChange={() => {}}>
+        <div>1</div>
+        <div>2</div>
+        <div>3</div>
+      </Carousel>,
+    );
+    rerender(
+      <Carousel hasCounter index={2} onIndexChange={() => {}}>
+        <div>1</div>
+        <div>2</div>
+        <div>3</div>
+      </Carousel>,
+    );
+    expect(screen.getByText('3 / 3', {exact: false})).toBeInTheDocument();
   });
 
   it('reports without moving when the owner does not update index', async () => {
@@ -248,7 +314,7 @@ describe('Carousel controlled index', () => {
 
 describe('Carousel pagination', () => {
   it('renders a dot per page and marks the current one', () => {
-    renderCarousel({defaultIndex: 1, hasPagination: true});
+    renderCarousel({initialIndex: 1, hasPagination: true});
     const toolbar = screen.getByRole('toolbar', {name: 'Choose slide'});
     expect(toolbar).toBeInTheDocument();
     expect(getDot(2)).toHaveAttribute('aria-current', 'true');
@@ -256,7 +322,7 @@ describe('Carousel pagination', () => {
   });
 
   it('makes only the current dot a tab stop', () => {
-    renderCarousel({defaultIndex: 2, hasPagination: true});
+    renderCarousel({initialIndex: 2, hasPagination: true});
     expect(getDot(3)).toHaveAttribute('tabindex', '0');
     expect(getDot(1)).toHaveAttribute('tabindex', '-1');
   });
@@ -331,10 +397,10 @@ describe('Carousel keyboard', () => {
     const onIndexChange = vi.fn();
     render(
       <div dir="rtl" style={{direction: 'rtl'}}>
-        <Carousel onIndexChange={onIndexChange}>
+        <StatefulCarousel onIndexChange={onIndexChange}>
           <div>1</div>
           <div>2</div>
-        </Carousel>
+        </StatefulCarousel>
       </div>,
     );
 
@@ -346,10 +412,10 @@ describe('Carousel keyboard', () => {
   it('leaves keys typed inside a slide to the slide', () => {
     const onIndexChange = vi.fn();
     render(
-      <Carousel onIndexChange={onIndexChange}>
+      <StatefulCarousel onIndexChange={onIndexChange}>
         <input aria-label="Name" />
         <div>2</div>
-      </Carousel>,
+      </StatefulCarousel>,
     );
 
     fireEvent.keyDown(screen.getByRole('textbox', {name: 'Name'}), {

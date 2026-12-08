@@ -20,15 +20,63 @@ function Slides({count = SLIDE_COUNT}: {count?: number}): React.JSX.Element[] {
   ));
 }
 
+type HarnessProps = Omit<CarouselProps, 'index' | 'onIndexChange'> & {
+  initialIndex?: number;
+  onIndexChange?: (index: number) => void;
+};
+
+// Owns the index the way an app would, also reporting each change to an
+// optional spy.
+function StatefulCarousel({
+  initialIndex = 0,
+  onIndexChange,
+  ...props
+}: HarnessProps): React.JSX.Element {
+  const [index, setIndex] = useState(initialIndex);
+  return (
+    <Carousel
+      {...props}
+      index={index}
+      onIndexChange={next => {
+        setIndex(next);
+        onIndexChange?.(next);
+      }}
+    />
+  );
+}
+
+// With an explicit `index`, the owner holds it fixed and ignores changes.
+type RenderProps = Partial<CarouselProps> & {initialIndex?: number};
+
+function CarouselUnderTest({
+  children,
+  index,
+  onIndexChange,
+  ...props
+}: RenderProps & {children: React.ReactNode}): React.JSX.Element {
+  return index === undefined ? (
+    <StatefulCarousel {...props} onIndexChange={onIndexChange}>
+      {children}
+    </StatefulCarousel>
+  ) : (
+    <Carousel
+      {...props}
+      index={index}
+      onIndexChange={onIndexChange ?? (() => {})}>
+      {children}
+    </Carousel>
+  );
+}
+
 function renderCarousel(
-  props: Partial<CarouselProps> = {},
+  props: RenderProps = {},
   {count = SLIDE_COUNT, width = 400} = {},
 ) {
   return render(
     <div style={{width}}>
-      <Carousel aria-label="Test" slideWidth="full" {...props}>
+      <CarouselUnderTest aria-label="Test" slideWidth="full" {...props}>
         {Slides({count})}
-      </Carousel>
+      </CarouselUnderTest>
     </div>,
   );
 }
@@ -64,8 +112,8 @@ describe('Carousel layout', () => {
     );
   });
 
-  it('starts at defaultIndex without animating there', async () => {
-    renderCarousel({defaultIndex: 3, hasCounter: true});
+  it('starts at the initial index without animating there', async () => {
+    renderCarousel({initialIndex: 3, hasCounter: true});
     const viewport = getViewport();
     await waitFor(() => expect(isAtStart(getSlide(3), viewport)).toBe(true));
     expect(screen.getByText('4 / 5', {exact: false})).toBeInTheDocument();
@@ -179,9 +227,9 @@ describe('Carousel right-to-left', () => {
   it('starts at the right edge and pages leftward', async () => {
     render(
       <div dir="rtl" style={{width: 400}}>
-        <Carousel aria-label="Test" hasCounter slideWidth="full">
+        <StatefulCarousel aria-label="Test" hasCounter slideWidth="full">
           {Slides({})}
-        </Carousel>
+        </StatefulCarousel>
       </div>,
     );
     const viewport = getViewport();
@@ -215,7 +263,7 @@ describe('Carousel keyboard', () => {
   });
 
   it('moves focus to the scroll area when Next runs out of slides', async () => {
-    renderCarousel({defaultIndex: 3});
+    renderCarousel({initialIndex: 3});
     const next = screen.getByRole('button', {name: 'Next slide'});
     next.focus();
 
