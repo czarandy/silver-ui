@@ -13,11 +13,11 @@ import {
   type Ref,
 } from 'react';
 import {createPortal} from 'react-dom';
-import {ToastBase} from 'components/Toast/Toast';
 import {
   ToastContext,
   type ToastContextValue,
 } from 'components/Toast/ToastContext';
+import {ToastBase} from 'components/Toast/internal/ToastBase';
 import type {
   ToastDismissReason,
   ToastEntry,
