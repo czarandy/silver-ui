@@ -6,7 +6,11 @@ import {Button} from 'components/Button';
 import {Dialog} from 'components/Dialog/Dialog';
 import {Toast} from 'components/Toast/Toast';
 import {ToastViewport} from 'components/Toast/ToastViewport';
-import type {ToastDismissFn, ToastOptions} from 'components/Toast/types';
+import type {
+  ShowToastFn,
+  ToastDismissFn,
+  ToastOptions,
+} from 'components/Toast/types';
 import {useToast} from 'components/Toast/useToast';
 
 beforeAll(() => {
@@ -384,6 +388,235 @@ describe('Toast', () => {
 
     expect(screen.getByText('First toast')).toBeInTheDocument();
     expect(screen.queryByText('Second toast')).not.toBeInTheDocument();
+  });
+
+  describe('overwriting by uniqueID', () => {
+    function renderWithToastFn() {
+      const toastRef: {current: ShowToastFn | null} = {current: null};
+      function Capture(): null {
+        const toast = useToast();
+        useEffect(() => {
+          toastRef.current = toast;
+        }, [toast]);
+        return null;
+      }
+      render(
+        <ToastViewport isTopLayer={false}>
+          <Capture />
+        </ToastViewport>,
+      );
+      const show = (options: ToastOptions): ToastDismissFn => {
+        let dismiss: ToastDismissFn = () => {};
+        act(() => {
+          dismiss = toastRef.current!(options);
+        });
+        return dismiss;
+      };
+      return {show};
+    }
+
+    it('updates the toast in place, keeping focus on its controls', () => {
+      const {show} = renderWithToastFn();
+
+      show({body: 'Saving', isAutoHide: false, uniqueID: 'save'});
+      const content = screen.getByText('Saving');
+      const dismiss = screen.getByRole('button', {
+        name: 'Dismiss notification',
+      });
+      act(() => dismiss.focus());
+
+      show({body: 'Saved', isAutoHide: false, uniqueID: 'save'});
+
+      // The same element, so the toast was updated rather than remounted.
+      expect(screen.getByText('Saved')).toBe(content);
+      expect(screen.getByRole('button', {name: 'Dismiss notification'})).toBe(
+        dismiss,
+      );
+      expect(dismiss).toHaveFocus();
+    });
+
+    it('keeps focus on an end action the update keeps', () => {
+      const {show} = renderWithToastFn();
+
+      show({
+        body: 'Upload failed',
+        endContent: <Button label="Retry" />,
+        isAutoHide: false,
+        uniqueID: 'upload',
+      });
+      const retry = screen.getByRole('button', {name: 'Retry'});
+      act(() => retry.focus());
+
+      show({
+        body: 'Upload failed again',
+        endContent: <Button label="Retry" />,
+        isAutoHide: false,
+        uniqueID: 'upload',
+      });
+
+      expect(screen.getByRole('button', {name: 'Retry'})).toBe(retry);
+      expect(retry).toHaveFocus();
+    });
+
+    it('moves focus to the dismiss button when the update removes the focused control', () => {
+      const {show} = renderWithToastFn();
+
+      show({
+        body: 'Upload failed',
+        endContent: <Button label="Retry" />,
+        isAutoHide: false,
+        uniqueID: 'upload',
+      });
+      act(() => screen.getByRole('button', {name: 'Retry'}).focus());
+
+      show({body: 'Uploaded', isAutoHide: false, uniqueID: 'upload'});
+
+      expect(
+        screen.queryByRole('button', {name: 'Retry'}),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', {name: 'Dismiss notification'}),
+      ).toHaveFocus();
+    });
+
+    it('leaves focus alone when it was outside the toast', () => {
+      const {show} = renderWithToastFn();
+
+      show({
+        body: 'Upload failed',
+        endContent: <Button label="Retry" />,
+        isAutoHide: false,
+        uniqueID: 'upload',
+      });
+      const retry = screen.getByRole('button', {name: 'Retry'});
+      act(() => retry.focus());
+      act(() => retry.blur());
+
+      show({body: 'Uploaded', isAutoHide: false, uniqueID: 'upload'});
+
+      expect(document.body).toHaveFocus();
+    });
+
+    it('calls each onHide once, when the toast is dismissed', async () => {
+      vi.useFakeTimers();
+      const first = vi.fn();
+      const second = vi.fn();
+      const {show} = renderWithToastFn();
+
+      show({body: 'One', isAutoHide: false, onHide: first, uniqueID: 'a'});
+      show({body: 'Two', isAutoHide: false, onHide: second, uniqueID: 'a'});
+      show({body: 'Three', isAutoHide: false, onHide: first, uniqueID: 'a'});
+      expect(first).not.toHaveBeenCalled();
+      expect(second).not.toHaveBeenCalled();
+
+      fireEvent.click(
+        screen.getByRole('button', {name: 'Dismiss notification'}),
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+
+      expect(first).toHaveBeenCalledTimes(1);
+      expect(first).toHaveBeenCalledWith('manual');
+      expect(second).toHaveBeenCalledTimes(1);
+      expect(second).toHaveBeenCalledWith('manual');
+      expect(screen.queryByText('Three')).not.toBeInTheDocument();
+    });
+
+    it('dismisses the toast from the dismiss function of any call', async () => {
+      vi.useFakeTimers();
+      const {show} = renderWithToastFn();
+
+      show({body: 'One', isAutoHide: false, uniqueID: 'a'});
+      const dismissSecond = show({
+        body: 'Two',
+        isAutoHide: false,
+        uniqueID: 'a',
+      });
+      act(() => dismissSecond());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+      expect(screen.queryByText('Two')).not.toBeInTheDocument();
+
+      const dismissThird = show({
+        body: 'Three',
+        isAutoHide: false,
+        uniqueID: 'a',
+      });
+      show({body: 'Four', isAutoHide: false, uniqueID: 'a'});
+      act(() => dismissThird());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+      expect(screen.queryByText('Four')).not.toBeInTheDocument();
+    });
+
+    it('does not let a stale dismiss function hide a later toast', async () => {
+      vi.useFakeTimers();
+      const {show} = renderWithToastFn();
+
+      const dismissFirst = show({
+        body: 'One',
+        isAutoHide: false,
+        uniqueID: 'a',
+      });
+      act(() => dismissFirst());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+
+      show({body: 'Two', isAutoHide: false, uniqueID: 'a'});
+      act(() => dismissFirst());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+      expect(screen.getByText('Two')).toBeInTheDocument();
+    });
+
+    it('restarts the auto-hide timer', async () => {
+      vi.useFakeTimers();
+      const {show} = renderWithToastFn();
+
+      show({autoHideDuration: 1000, body: 'Saving', uniqueID: 'save'});
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(800);
+      });
+      show({autoHideDuration: 1000, body: 'Saved', uniqueID: 'save'});
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(800);
+      });
+      expect(screen.getByText('Saved')).toBeInTheDocument();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+    });
+
+    it('shows a new toast when the existing one is already exiting', async () => {
+      vi.useFakeTimers();
+      const first = vi.fn();
+      const second = vi.fn();
+      const {show} = renderWithToastFn();
+
+      const dismiss = show({
+        body: 'One',
+        isAutoHide: false,
+        onHide: first,
+        uniqueID: 'a',
+      });
+      act(() => dismiss());
+      show({body: 'Two', isAutoHide: false, onHide: second, uniqueID: 'a'});
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(200);
+      });
+
+      expect(screen.queryByText('One')).not.toBeInTheDocument();
+      expect(screen.getByText('Two')).toBeInTheDocument();
+      expect(first).toHaveBeenCalledTimes(1);
+      expect(second).not.toHaveBeenCalled();
+    });
   });
 
   it('auto-dismisses info toasts by default', async () => {

@@ -13,7 +13,9 @@ import {
 import {Button} from 'components/Button';
 import {toastRecipe} from 'components/Toast/Toast.recipe';
 import type {ToastDismissReason, ToastType} from 'components/Toast/types';
+import useMergeRefs from 'hooks/useMergeRefs';
 import {nowMonotonicMilliseconds} from 'internal/time';
+import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
 import useLatest from 'internal/useLatest';
 import {cx} from 'utils/cx';
 
@@ -75,10 +77,19 @@ const assertiveTypes: Partial<Record<ToastType, true>> = {
   warning: true,
 };
 
+interface ToastBaseProps extends ToastProps {
+  /**
+   * Changing this restarts the auto-hide timer, as `ToastViewport` does when
+   * a toast is updated in place.
+   * @default 0
+   */
+  revision?: number;
+}
+
 /**
- * An individual toast notification.
+ * The toast implementation, with the props `ToastViewport` uses internally.
  */
-export function Toast({
+export function ToastBase({
   autoHideDuration,
   body,
   className,
@@ -89,9 +100,14 @@ export function Toast({
   isPaused = false,
   onDismiss: onDismissFromProps,
   ref,
+  revision = 0,
   style,
   type,
-}: ToastProps): React.JSX.Element {
+}: ToastBaseProps): React.JSX.Element {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const dismissButtonRef = useRef<HTMLElement>(null);
+  const lastFocusedRef = useRef<Element | null>(null);
+  const mergedRef = useMergeRefs(rootRef, ref);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startedAtRef = useRef<number | null>(null);
   const remainingRef = useRef(autoHideDuration);
@@ -163,10 +179,27 @@ export function Toast({
       ) {
         return;
       }
+      lastFocusedRef.current = null;
       removePauseReason('focus');
     },
     [removePauseReason],
   );
+
+  // Removing the focused element fires no blur React can see, so focus would
+  // fall to the body, for instance when an update drops the control the user
+  // was on. Keep it in the toast, on the dismiss button.
+  useIsomorphicLayoutEffect(() => {
+    const lastFocused = lastFocusedRef.current;
+    const root = rootRef.current;
+    if (lastFocused == null || root == null || root.contains(lastFocused)) {
+      return;
+    }
+    lastFocusedRef.current = null;
+    const {activeElement, body} = root.ownerDocument;
+    if (activeElement == null || activeElement === body) {
+      dismissButtonRef.current?.focus({preventScroll: true});
+    }
+  });
 
   useEffect(() => {
     remainingRef.current = autoHideDuration;
@@ -178,7 +211,7 @@ export function Toast({
         clearTimeout(timerRef.current);
       }
     };
-  }, [autoHideDuration, startTimer, updatePausedState]);
+  }, [autoHideDuration, revision, startTimer, updatePausedState]);
 
   useEffect(() => {
     if (isPaused) {
@@ -197,10 +230,13 @@ export function Toast({
       className={cx(classes.root, className)}
       data-testid={dataTestId}
       onBlurCapture={handleBlurCapture}
-      onFocusCapture={() => addPauseReason('focus')}
+      onFocusCapture={event => {
+        lastFocusedRef.current = event.target;
+        addPauseReason('focus');
+      }}
       onMouseEnter={() => addPauseReason('hover')}
       onMouseLeave={() => removePauseReason('hover')}
-      ref={ref}
+      ref={mergedRef}
       role={assertiveTypes[type] ? 'alert' : 'status'}
       style={style}>
       <div className={classes.inner}>
@@ -212,6 +248,7 @@ export function Toast({
             isIconOnly
             label="Dismiss notification"
             onClick={() => onDismissRef.current('manual')}
+            ref={dismissButtonRef}
             size="sm"
             variant="onSolid"
           />
@@ -219,6 +256,15 @@ export function Toast({
       </div>
     </div>
   );
+}
+
+ToastBase.displayName = 'ToastBase';
+
+/**
+ * An individual toast notification.
+ */
+export function Toast(props: ToastProps): React.JSX.Element {
+  return <ToastBase {...props} />;
 }
 
 Toast.displayName = 'Toast';

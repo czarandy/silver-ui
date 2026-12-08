@@ -5,7 +5,6 @@ import type {ToastDismissReason, ToastEntry} from 'components/Toast/types';
 
 export interface ToastContextValue {
   addToast: (entry: ToastEntry) => void;
-  findByUniqueID: (uniqueID: string) => ToastEntry | undefined;
   removeToast: (id: string, reason: ToastDismissReason) => void;
 }
 
