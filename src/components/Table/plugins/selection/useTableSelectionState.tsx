@@ -17,6 +17,10 @@ export interface UseTableSelectionStateConfig<
 export interface UseTableSelectionStateResult<
   T extends Record<string, unknown>,
 > {
+  /**
+   * Number of selected keys, including keys that are not in `data`.
+   */
+  selectedCount: number;
   selectionConfig: UseTableSelectionConfig<T>;
 }
 
@@ -115,5 +119,5 @@ export function useTableSelectionState<T extends Record<string, unknown>>({
     ],
   );
 
-  return {selectionConfig};
+  return {selectedCount: selectedKeys.size, selectionConfig};
 }

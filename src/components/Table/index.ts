@@ -11,6 +11,10 @@ export {
 } from 'components/Table/columnUtils';
 export {Table, type TableProps} from 'components/Table/Table';
 export {TableBody, type TableBodyProps} from 'components/Table/TableBody';
+export {
+  TableBulkActions,
+  type TableBulkActionsProps,
+} from 'components/Table/TableBulkActions';
 export {TableCell, type TableCellProps} from 'components/Table/TableCell';
 export {TableFooter, type TableFooterProps} from 'components/Table/TableFooter';
 export {TableHeader, type TableHeaderProps} from 'components/Table/TableHeader';
