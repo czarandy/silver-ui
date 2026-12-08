@@ -8,7 +8,6 @@ import type {
   ToastEntry,
   ToastOptions,
 } from 'components/Toast/types';
-import {nowEpochMilliseconds} from 'internal/time';
 
 let toastIdCounter = 0;
 
@@ -34,11 +33,7 @@ export function useToast(): ShowToastFn {
   return useCallback(
     (options: ToastOptions): ToastDismissFn => {
       const id = generateToastId();
-      const entry: ToastEntry = {
-        createdAt: nowEpochMilliseconds(),
-        id,
-        options,
-      };
+      const entry: ToastEntry = {id, options};
       context.addToast(entry);
       return () => context.removeToast(id, 'manual');
     },

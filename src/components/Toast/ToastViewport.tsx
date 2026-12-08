@@ -13,14 +13,15 @@ import {
   type Ref,
 } from 'react';
 import {createPortal} from 'react-dom';
-import {Toast} from 'components/Toast/Toast';
 import {
   ToastContext,
   type ToastContextValue,
 } from 'components/Toast/ToastContext';
+import {ToastBase} from 'components/Toast/internal/ToastBase';
 import type {
   ToastDismissReason,
   ToastEntry,
+  ToastOptions,
   ToastPosition,
 } from 'components/Toast/types';
 import useHotkey from 'hooks/useHotkey';
@@ -133,6 +134,38 @@ function moveViewport(
   container.removeAttribute('data-toast-skip-entry');
 }
 
+/**
+ * A toast on screen. Showing a toast with the `uniqueID` of one already on
+ * screen updates it in place (unless the existing one is exiting), so it keeps
+ * its first `id` (its React key) and collects the ids and `onHide` callbacks of
+ * the calls that updated it.
+ */
+interface ViewportToast {
+  /**
+   * Ids of the later calls whose content replaced this toast's.
+   */
+  aliasIds: ReadonlyArray<string>;
+  /**
+   * Each distinct `onHide` passed over the toast's lifetime.
+   */
+  hideCallbacks: ReadonlyArray<NonNullable<ToastOptions['onHide']>>;
+  id: string;
+  options: ToastOptions;
+  /**
+   * Bumped on every update, restarting the auto-hide timer.
+   */
+  revision: number;
+}
+
+function addHideCallback(
+  callbacks: ViewportToast['hideCallbacks'],
+  onHide: ToastOptions['onHide'],
+): ViewportToast['hideCallbacks'] {
+  return onHide == null || callbacks.includes(onHide)
+    ? callbacks
+    : [...callbacks, onHide];
+}
+
 function subscribeToNothing(): () => void {
   return () => {};
 }
@@ -229,11 +262,12 @@ export function ToastViewport({
   ref,
   style,
 }: ToastViewportProps): React.JSX.Element {
-  const [toasts, setToasts] = useState<ToastEntry[]>([]);
+  const [toasts, setToasts] = useState<ViewportToast[]>([]);
   const [exitingIds, setExitingIds] = useState<Set<string>>(() => new Set());
   const [isFocusWithinViewport, setIsFocusWithinViewport] = useState(false);
   const toastsRef = useRef(toasts);
-  const shownToastIdsRef = useRef<ReadonlySet<string>>(new Set());
+  // Each shown toast's revision, by id.
+  const shownToastsRef = useRef<ReadonlyMap<string, number>>(new Map());
   const anchorRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   // Portals cannot render on the server, and the first client render must
@@ -270,49 +304,81 @@ export function ToastViewport({
   const addToast = useCallback((entry: ToastEntry) => {
     setToasts(previous => {
       const {uniqueID, collisionBehavior = 'overwrite'} = entry.options;
-      if (uniqueID != null) {
-        const existing = previous.find(
-          toast => toast.options.uniqueID === uniqueID,
-        );
-        if (existing != null) {
-          if (collisionBehavior === 'ignore') {
-            return previous;
-          }
-          return previous.map(toast =>
-            toast.options.uniqueID === uniqueID ? entry : toast,
-          );
-        }
+      // A toast that is exiting has already been dismissed: it no longer
+      // collides, and the new one enters beside it.
+      const existing =
+        uniqueID == null
+          ? undefined
+          : previous.find(
+              toast =>
+                toast.options.uniqueID === uniqueID &&
+                !exitTimeoutsRef.current.has(toast.id),
+            );
+      if (existing == null) {
+        return [
+          ...previous,
+          {
+            aliasIds: [],
+            hideCallbacks: addHideCallback([], entry.options.onHide),
+            id: entry.id,
+            options: entry.options,
+            revision: 0,
+          },
+        ];
       }
-      return [...previous, entry];
+      if (collisionBehavior === 'ignore') {
+        return previous;
+      }
+      // Update in place: the toast keeps its key, so it is not remounted,
+      // keeps focus, and does not replay its entry animation.
+      return previous.map(toast =>
+        toast === existing
+          ? {
+              aliasIds: [...toast.aliasIds, entry.id],
+              hideCallbacks: addHideCallback(
+                toast.hideCallbacks,
+                entry.options.onHide,
+              ),
+              id: toast.id,
+              options: entry.options,
+              revision: toast.revision + 1,
+            }
+          : toast,
+      );
     });
   }, []);
 
-  const removeToast = useCallback((id: string, reason: ToastDismissReason) => {
-    const entry = toastsRef.current.find(toast => toast.id === id);
-    if (entry == null || exitTimeoutsRef.current.has(id)) {
-      return;
-    }
-    setExitingIds(previous => new Set(previous).add(id));
-    const timeout = globalThis.setTimeout(() => {
-      exitTimeoutsRef.current.delete(id);
-      setExitingIds(previous => {
-        const next = new Set(previous);
-        next.delete(id);
-        return next;
-      });
-      setToasts(previous => previous.filter(toast => toast.id !== id));
-    }, 180);
-    exitTimeoutsRef.current.set(id, timeout);
-    entry.options.onHide?.(reason);
-  }, []);
-
-  const findByUniqueID = useCallback((uniqueID: string) => {
-    return toastsRef.current.find(toast => toast.options.uniqueID === uniqueID);
-  }, []);
+  const removeToast = useCallback(
+    (requestedId: string, reason: ToastDismissReason) => {
+      const entry = toastsRef.current.find(
+        toast =>
+          toast.id === requestedId || toast.aliasIds.includes(requestedId),
+      );
+      if (entry == null || exitTimeoutsRef.current.has(entry.id)) {
+        return;
+      }
+      const {id} = entry;
+      setExitingIds(previous => new Set(previous).add(id));
+      const timeout = globalThis.setTimeout(() => {
+        exitTimeoutsRef.current.delete(id);
+        setExitingIds(previous => {
+          const next = new Set(previous);
+          next.delete(id);
+          return next;
+        });
+        setToasts(previous => previous.filter(toast => toast.id !== id));
+      }, 180);
+      exitTimeoutsRef.current.set(id, timeout);
+      for (const onHide of entry.hideCallbacks) {
+        onHide(reason);
+      }
+    },
+    [],
+  );
 
   const contextValue = useMemo<ToastContextValue>(
-    () => ({addToast, findByUniqueID, removeToast}),
-    [addToast, findByUniqueID, removeToast],
+    () => ({addToast, removeToast}),
+    [addToast, removeToast],
   );
 
   // An open modal dialog makes everything outside it inert, so a top-layer
@@ -353,18 +419,21 @@ export function ToastViewport({
     };
   }, [container, isClient, isTopLayer]);
 
-  // A newly shown toast re-enters the top layer, so it appears above popovers
-  // opened after the viewport (and modals that do not register as hosts). A
-  // dialog opened from a toast stays on top: it is what the user is using.
+  // A newly shown or updated toast re-enters the top layer, so it appears
+  // above popovers opened after the viewport (and modals that do not register
+  // as hosts). A dialog opened from a toast stays on top: it is what the user
+  // is using.
   useIsomorphicLayoutEffect(() => {
-    const previousIds = shownToastIdsRef.current;
-    shownToastIdsRef.current = new Set(toasts.map(toast => toast.id));
+    const previous = shownToastsRef.current;
+    shownToastsRef.current = new Map(
+      toasts.map(toast => [toast.id, toast.revision]),
+    );
     const viewport = viewportRef.current;
     const activeHost = getActiveModalHost();
     if (
       !isTopLayer ||
       viewport == null ||
-      toasts.every(toast => previousIds.has(toast.id)) ||
+      toasts.every(toast => previous.get(toast.id) === toast.revision) ||
       (activeHost != null && viewport.contains(activeHost))
     ) {
       return;
@@ -428,7 +497,7 @@ export function ToastViewport({
             )}
             key={entry.id}>
             <div className={styles.wrapperInner}>
-              <Toast
+              <ToastBase
                 autoHideDuration={entry.options.autoHideDuration ?? 5000}
                 body={entry.options.body}
                 endContent={entry.options.endContent}
@@ -436,6 +505,7 @@ export function ToastViewport({
                 isExiting={exitingIds.has(entry.id)}
                 isPaused={isFocusWithinViewport}
                 onDismiss={reason => removeToast(entry.id, reason)}
+                revision={entry.revision}
                 type={type}
               />
             </div>
