@@ -2,14 +2,108 @@ import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {useRef} from 'react';
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import {Button} from 'components/Button';
+import {ButtonGroup} from 'components/ButtonGroup/ButtonGroup';
 import {useDialogContext} from 'components/Dialog/DialogContext';
+import {Fieldset} from 'components/Fieldset';
+import {InputGroup} from 'components/InputGroup';
 import {Layout, LayoutContent, LayoutHeader} from 'components/Layout';
 import {Popover} from 'components/Popover/Popover';
 import {usePopover} from 'components/Popover/usePopover';
+import {TextInput} from 'components/TextInput';
 import {SizeContext} from 'internal/SizeContext';
 import {assertNonNull} from 'internal/testHelpers';
 import type {LayerAlignment, LayerPlacement} from 'internal/useLayer';
 import {token} from 'styled-system/tokens';
+
+it('resets Fieldset context for its content', async () => {
+  showPopoverMock.mockClear();
+
+  render(
+    <Fieldset isReadOnly legend="Outer form">
+      <TextInput label="Outer email" onChange={() => {}} value="" />
+      <Popover
+        content={
+          <TextInput label="Popover email" onChange={() => {}} value="" />
+        }
+        isOpen
+        label="Actions">
+        <Button label="Open" />
+      </Popover>
+    </Fieldset>,
+  );
+
+  await waitFor(() => {
+    expect(showPopoverMock).toHaveBeenCalled();
+  });
+
+  const outerInput = screen.getByRole('textbox', {
+    name: 'Outer email',
+  });
+  const popoverInput = screen.getByRole('textbox', {
+    hidden: true,
+    name: 'Popover email',
+  });
+
+  expect(outerInput).toHaveAttribute('readonly');
+  expect(popoverInput).not.toHaveAttribute('readonly');
+  expect(screen.getByText('Popover email')).toBeInTheDocument();
+});
+
+it('resets InputGroup context for its content', async () => {
+  showPopoverMock.mockClear();
+
+  render(
+    <InputGroup isDisabled label="Outer group" size="lg">
+      <Popover
+        content={
+          <TextInput label="Popover email" onChange={() => {}} value="" />
+        }
+        isOpen
+        label="Actions">
+        <Button label="Open" />
+      </Popover>
+    </InputGroup>,
+  );
+
+  await waitFor(() => {
+    expect(showPopoverMock).toHaveBeenCalled();
+  });
+
+  const popoverInput = screen.getByRole('textbox', {
+    hidden: true,
+    name: 'Popover email',
+  });
+
+  expect(popoverInput).toBeEnabled();
+  expect(screen.getByText('Popover email')).toBeInTheDocument();
+});
+
+it('resets ButtonGroup context for its content', async () => {
+  showPopoverMock.mockClear();
+
+  render(
+    <ButtonGroup isDisabled label="Outer actions" size="lg">
+      <Popover
+        content={<Button label="Popover action" />}
+        isOpen
+        label="Actions">
+        <Button label="Open" />
+      </Popover>
+    </ButtonGroup>,
+  );
+
+  await waitFor(() => {
+    expect(showPopoverMock).toHaveBeenCalled();
+  });
+
+  const popoverButton = screen.getByRole('button', {
+    hidden: true,
+    name: 'Popover action',
+  });
+
+  expect(popoverButton).toBeEnabled();
+  expect(popoverButton).toHaveClass('silver-h_component.md');
+});
 
 const showPopoverMock = vi.fn();
 const hidePopoverMock = vi.fn();

@@ -11,4 +11,17 @@ export const inheritanceReset = {
   textAlign: 'start',
   textTransform: 'none',
   whiteSpace: 'normal',
+  color: 'fg',
+
+  '--silver-text-color': 'initial',
+  '--silver-text-color-muted': 'initial',
+  '--silver-button-primary-bg': 'initial',
+  '--silver-button-primary-fg': 'initial',
+  '--silver-button-primary-bg-hover': 'initial',
+  '--silver-button-primary-bg-active': 'initial',
+  '--silver-button-secondary-bg': 'initial',
+  '--silver-button-secondary-fg': 'initial',
+  '--silver-button-secondary-bg-hover': 'initial',
+  '--silver-button-secondary-bg-active': 'initial',
+  '--silver-button-focus-color': 'initial',
 } as const;
