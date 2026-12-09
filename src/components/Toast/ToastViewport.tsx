@@ -26,10 +26,10 @@ import type {
 } from 'components/Toast/types';
 import useHotkey from 'hooks/useHotkey';
 import useMergeRefs from 'hooks/useMergeRefs';
-import {inheritanceReset} from 'internal/inheritanceReset';
 import {getActiveModalHost, subscribeModalHosts} from 'internal/modalHostStack';
 import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
 import {css} from 'styled-system/css';
+import {inheritanceReset} from 'styled-system/recipes';
 import {cx} from 'utils/cx';
 
 export interface ToastViewportInset {
@@ -176,7 +176,6 @@ const styles = {
   // and the active modal. Neither generates a box.
   contents: css({display: 'contents'}),
   viewport: css({
-    ...inheritanceReset,
     position: 'fixed',
     zIndex: 500,
     display: 'flex',
@@ -476,7 +475,12 @@ export function ToastViewport({
     <div
       aria-keyshortcuts="F6"
       aria-label="Notifications"
-      className={cx(styles.viewport, styles.position[position], className)}
+      className={cx(
+        inheritanceReset(),
+        styles.viewport,
+        styles.position[position],
+        className,
+      )}
       data-testid={dataTestId}
       onBlurCapture={handleBlurCapture}
       onFocusCapture={() => setIsFocusWithinViewport(true)}

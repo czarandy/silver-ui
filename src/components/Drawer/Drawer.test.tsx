@@ -96,9 +96,9 @@ describe('Drawer', () => {
       </div>,
     );
 
-    const drawer = screen.getByRole('dialog', {name: 'Navigation'});
-    expect(drawer).toHaveClass('silver-ta_start');
-    expect(drawer).toHaveClass('silver-white-space_normal');
+    expect(screen.getByRole('dialog', {name: 'Navigation'})).toHaveClass(
+      'silver-inheritance-reset',
+    );
   });
 
   it('fills its inner surface so a Layout footer stays at the bottom', () => {

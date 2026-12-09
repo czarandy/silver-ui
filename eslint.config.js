@@ -23,6 +23,11 @@ const restrictedImportPaths = [
   },
 ];
 
+const relativeImportPattern = {
+  group: ['./*', '../*'],
+  message: 'Use configured path aliases instead of relative imports in src.',
+};
+
 export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -148,13 +153,7 @@ export default tseslint.config(
         'error',
         {
           paths: restrictedImportPaths,
-          patterns: [
-            {
-              group: ['./*', '../*'],
-              message:
-                'Use configured path aliases instead of relative imports in src.',
-            },
-          ],
+          patterns: [relativeImportPattern],
         },
       ],
       'import-x/order': [
@@ -169,6 +168,29 @@ export default tseslint.config(
             'index',
           ],
           alphabetize: {order: 'asc'},
+        },
+      ],
+    },
+  },
+  // inheritanceResetStyles takes effect only through the config recipes in
+  // panda.config.ts. Panda does not extract an imported object spread into a
+  // component's css()/sva(), so that yields class names with no CSS rules.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            ...restrictedImportPaths,
+            {
+              name: 'internal/inheritanceResetStyles',
+              message:
+                "Apply the `inheritanceReset` recipe from 'styled-system/recipes' instead; Panda generates no CSS for these styles spread into a component.",
+            },
+          ],
+          patterns: [relativeImportPattern],
         },
       ],
     },

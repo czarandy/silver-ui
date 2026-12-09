@@ -24,6 +24,7 @@ import {useBackdropDismiss} from 'internal/useBackdropDismiss';
 import {useDialogExit} from 'internal/useDialogExit';
 import {useEscapeDismiss} from 'internal/useEscapeDismiss';
 import {useScrollLock} from 'internal/useScrollLock';
+import {inheritanceReset} from 'styled-system/recipes';
 import {cx} from 'utils/cx';
 
 export type DialogVariant = 'fullscreen' | 'standard';
@@ -195,7 +196,7 @@ export function Dialog({
     <dialog
       aria-label={ariaLabel}
       aria-labelledby={ariaLabel == null ? titleId : undefined}
-      className={cx(classes.root, className)}
+      className={cx(inheritanceReset(), classes.root, className)}
       data-testid={dataTestId}
       onCancel={event => {
         event.preventDefault();

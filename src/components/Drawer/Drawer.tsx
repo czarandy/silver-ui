@@ -17,6 +17,7 @@ import {useBackdropDismiss} from 'internal/useBackdropDismiss';
 import {useDialogExit} from 'internal/useDialogExit';
 import {useEscapeDismiss} from 'internal/useEscapeDismiss';
 import {useScrollLock} from 'internal/useScrollLock';
+import {inheritanceReset} from 'styled-system/recipes';
 import {cx} from 'utils/cx';
 
 export type DrawerPlacement = 'start' | 'end' | 'top' | 'bottom';
@@ -168,7 +169,7 @@ export function Drawer({
     // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-noninteractive-element-interactions -- native dialog backdrop clicks close the drawer
     <dialog
       aria-label={label}
-      className={cx(classes.root, className)}
+      className={cx(inheritanceReset(), classes.root, className)}
       data-testid={dataTestId}
       onCancel={event => {
         event.preventDefault();

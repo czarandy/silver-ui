@@ -25,6 +25,7 @@ import {useEscapeDismiss} from 'internal/useEscapeDismiss';
 import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
 import {useModalHost} from 'internal/useModalHost';
 import {useScrollLock} from 'internal/useScrollLock';
+import {inheritanceReset} from 'styled-system/recipes';
 import {cx} from 'utils/cx';
 
 export type LightboxMediaType = 'image' | 'pdf' | 'video';
@@ -317,7 +318,7 @@ export function Lightbox({
   return (
     <dialog
       aria-label="Media lightbox"
-      className={cx(classes.dialog, className)}
+      className={cx(inheritanceReset(), classes.dialog, className)}
       data-testid={dataTestId}
       onCancel={event => {
         event.preventDefault();

@@ -11,6 +11,7 @@ import {toPixelSize, type SizeValue} from 'internal/toPixelSize';
 import {useModalHost} from 'internal/useModalHost';
 import {useScrollLock} from 'internal/useScrollLock';
 import {css} from 'styled-system/css';
+import {inheritanceReset} from 'styled-system/recipes';
 import {cx} from 'utils/cx';
 
 export type MobileNavSide = 'start' | 'end';
@@ -179,7 +180,7 @@ export function MobileNav({
   return (
     <dialog
       aria-label={label ?? (typeof header === 'string' ? header : 'Navigation')}
-      className={cx(mobileNavRecipe({isOpen}), className)}
+      className={cx(inheritanceReset(), mobileNavRecipe({isOpen}), className)}
       data-testid={dataTestId}
       onCancel={event => {
         event.preventDefault();
