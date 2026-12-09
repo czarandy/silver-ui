@@ -21,6 +21,7 @@ import type {
 } from 'components/TreeView/types';
 import useTypeahead from 'hooks/useTypeahead';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
 import {cx} from 'utils/cx';
 
 export interface TreeViewProps {
@@ -166,6 +167,7 @@ export function TreeView({
 }: TreeViewProps): React.JSX.Element {
   const headerId = useId();
   const itemElementsRef = useRef(new Map<string, HTMLLIElement>());
+  const focusedRowRef = useRef<HTMLElement | null>(null);
   const inputModalityRef = useRef<'keyboard' | 'pointer'>('keyboard');
   const expandedKeysFromProps = useMemo(
     () => new Set(collectExpandedKeys(items)),
@@ -184,6 +186,7 @@ export function TreeView({
       collectVisibleItems(items, expandedKeyOverrides, expandedKeysFromProps),
     [expandedKeyOverrides, expandedKeysFromProps, items],
   );
+  const previousVisibleItemsRef = useRef(visibleItems);
   const focusableItems = useMemo(
     () => visibleItems.filter(item => !item.isDisabled),
     [visibleItems],
@@ -195,7 +198,7 @@ export function TreeView({
           selectedKey != null &&
           focusableItems.some(item => item.id === selectedKey)
         ? selectedKey
-        : (focusableItems[0]?.id ?? null);
+        : (focusableItems.at(0)?.id ?? null);
 
   const handleToggle = useCallback(
     (id: string) => {
@@ -222,6 +225,53 @@ export function TreeView({
     itemElementsRef.current.get(id)?.focus();
   }, []);
 
+  useIsomorphicLayoutEffect(() => {
+    const previousVisibleItems = previousVisibleItemsRef.current;
+    previousVisibleItemsRef.current = visibleItems;
+
+    const focusedRow = focusedRowRef.current;
+    if (focusedRow == null || focusedRow.isConnected) {
+      return;
+    }
+    focusedRowRef.current = null;
+    if (
+      !hasFocusWithin ||
+      focusedId == null ||
+      activeFocusedId == null ||
+      itemElementsRef.current.has(focusedId)
+    ) {
+      return;
+    }
+
+    // Removing a focused row falls back to the body. Leave any focus that
+    // moved to another element during the update alone.
+    const {ownerDocument} = focusedRow;
+    if (ownerDocument.activeElement !== ownerDocument.body) {
+      return;
+    }
+
+    let ancestorId = previousVisibleItems.find(
+      item => item.id === focusedId,
+    )?.parentId;
+    while (ancestorId != null) {
+      if (focusableItems.some(item => item.id === ancestorId)) {
+        itemElementsRef.current.get(ancestorId)?.focus();
+        return;
+      }
+      ancestorId = previousVisibleItems.find(
+        item => item.id === ancestorId,
+      )?.parentId;
+    }
+
+    itemElementsRef.current.get(activeFocusedId)?.focus();
+  }, [
+    activeFocusedId,
+    focusableItems,
+    focusedId,
+    hasFocusWithin,
+    visibleItems,
+  ]);
+
   const handleSelect = useCallback(
     (id: string) => {
       onSelectionChange?.(id);
@@ -236,9 +286,14 @@ export function TreeView({
     );
   }, []);
 
-  const handleFocusCapture = useCallback(() => {
-    setHasFocusWithin(true);
-  }, []);
+  const handleFocusCapture = useCallback(
+    (event: FocusEvent<HTMLDivElement>) => {
+      focusedRowRef.current =
+        event.target.getAttribute('role') === 'treeitem' ? event.target : null;
+      setHasFocusWithin(true);
+    },
+    [],
+  );
 
   const handleBlurCapture = useCallback((event: FocusEvent<HTMLDivElement>) => {
     const nextFocusedElement = event.relatedTarget;
