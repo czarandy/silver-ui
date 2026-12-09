@@ -11,7 +11,11 @@ import {
   type RefCallback,
 } from 'react';
 import {ButtonGroupContext} from 'components/ButtonGroup/ButtonGroupContext';
-import {FieldsetContext} from 'components/Fieldset/FieldsetContext';
+import {
+  FieldsetContext,
+  useFieldset,
+  type FieldsetContextValue,
+} from 'components/Fieldset/FieldsetContext';
 import {InputGroupContext} from 'components/InputGroup/InputGroupContext';
 import {LayerContext} from 'internal/LayerContext';
 import {SizeContext} from 'internal/SizeContext';
@@ -20,6 +24,15 @@ import {LAYER_SPAN_ALL_POSITION_TRY} from 'internal/layerPositionTry';
 import {useEscapeDismiss} from 'internal/useEscapeDismiss';
 import {layerReset} from 'styled-system/recipes';
 import {cx} from 'utils/cx';
+
+// A layer renders inline, so it stays a DOM descendant of any native
+// `<fieldset disabled>` around its trigger, and the browser keeps disabling
+// the native controls inside it. silver-ui controls in the layer follow suit;
+// a read-only fieldset, which the browser does not enforce, stops at the layer.
+const DISABLED_FIELDSET_IN_LAYER: FieldsetContextValue = {
+  isDisabled: true,
+  isReadOnly: false,
+};
 
 export type LayerPlacement = 'above' | 'below' | 'start' | 'end';
 export type LayerAlignment = 'start' | 'center' | 'end';
@@ -357,6 +370,8 @@ export function useLayer({
     onEscape: onEscape ?? hide,
   });
   const layerContextValue = escapeDismiss.layerContextValue;
+  const fieldsetContextValue =
+    useFieldset()?.isDisabled === true ? DISABLED_FIELDSET_IN_LAYER : null;
 
   const popoverRefCallback = useCallback(
     (element: HTMLElement | null) => {
@@ -405,7 +420,7 @@ export function useLayer({
             <SizeContext value={null}>
               <ButtonGroupContext value={null}>
                 <InputGroupContext value={null}>
-                  <FieldsetContext value={null}>
+                  <FieldsetContext value={fieldsetContextValue}>
                     {isContentMounted ? children : null}
                   </FieldsetContext>
                 </InputGroupContext>
@@ -417,6 +432,7 @@ export function useLayer({
     },
     [
       anchorId,
+      fieldsetContextValue,
       isContentMounted,
       isDismissable,
       id,

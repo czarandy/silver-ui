@@ -290,6 +290,20 @@ describe('Toast', () => {
     expect(screen.getByText('Saved successfully')).toBeInTheDocument();
   });
 
+  it('resets inherited text styles and surface colors on the viewport', () => {
+    render(
+      <ToastViewport isTopLayer={false}>
+        <ShowToastFixture body="Saved successfully" />
+      </ToastViewport>,
+    );
+
+    // The rules live in the `inheritanceReset` config recipe; see
+    // internal/inheritanceReset.ts.
+    expect(screen.getByRole('region', {name: 'Notifications'})).toHaveClass(
+      'silver-inheritance-reset',
+    );
+  });
+
   it('moves focus to active notifications with F6 and pauses auto-dismiss', async () => {
     vi.useFakeTimers();
 

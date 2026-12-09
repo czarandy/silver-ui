@@ -49,6 +49,42 @@ it('resets Fieldset context for its content', async () => {
   expect(screen.getByText('Popover email')).toBeInTheDocument();
 });
 
+it('keeps a disabled Fieldset disabled in its content', async () => {
+  showPopoverMock.mockClear();
+
+  // The native fieldset already disables every native control in the layer, a
+  // DOM descendant, so silver-ui controls in it must report disabled as well.
+  render(
+    <Fieldset isDisabled legend="Outer form">
+      <Popover
+        content={
+          <Fieldset legend="Popover form">
+            <TextInput label="Popover email" onChange={() => {}} value="" />
+          </Fieldset>
+        }
+        isOpen
+        label="Actions">
+        <Button label="Open" />
+      </Popover>
+    </Fieldset>,
+  );
+
+  await waitFor(() => {
+    expect(showPopoverMock).toHaveBeenCalled();
+  });
+
+  // toBeDisabled() is satisfied by the outer native fieldset alone; the
+  // attributes show that the components read the disabled state themselves.
+  expect(
+    screen.getByRole('group', {hidden: true, name: 'Popover form'}),
+    // eslint-disable-next-line jest-dom-ya/prefer-enabled-disabled -- checks the component's own attribute, not the inherited state
+  ).toHaveAttribute('disabled');
+  expect(
+    screen.getByRole('textbox', {hidden: true, name: 'Popover email'}),
+    // eslint-disable-next-line jest-dom-ya/prefer-enabled-disabled -- checks the component's own attribute, not the inherited state
+  ).toHaveAttribute('disabled');
+});
+
 it('resets InputGroup context for its content', async () => {
   showPopoverMock.mockClear();
 

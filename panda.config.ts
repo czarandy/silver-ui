@@ -1,6 +1,6 @@
 import {defineConfig, defineRecipe} from '@pandacss/dev';
 import {generateColorScale} from './scripts/generate-color-scale';
-import {inheritanceReset} from './src/internal/inheritanceReset';
+import {inheritanceResetStyles} from './src/internal/inheritanceReset';
 import {layerPositionTryGlobalCss} from './src/internal/layerPositionTry';
 import {
   gapVariants,
@@ -121,6 +121,13 @@ export default defineConfig({
   theme: {
     extend: {
       recipes: {
+        // Dialog, Drawer, and the toast viewport: top-layer surfaces that keep
+        // their own box styles but must not inherit text styles or tinted
+        // Text/Button colors from wherever they are rendered.
+        inheritanceReset: defineRecipe({
+          className: 'inheritance-reset',
+          base: inheritanceResetStyles,
+        }),
         layerReset: defineRecipe({
           className: 'layer-reset',
           base: {
@@ -131,7 +138,7 @@ export default defineConfig({
             borderColor: 'transparent',
             overflow: 'visible',
             bg: 'transparent',
-            ...inheritanceReset,
+            ...inheritanceResetStyles,
           },
         }),
       },

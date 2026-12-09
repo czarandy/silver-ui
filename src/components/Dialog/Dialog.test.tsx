@@ -99,7 +99,7 @@ describe('Dialog', () => {
     );
 
     expect(screen.getByRole('dialog', {name: 'Instructions'})).toHaveClass(
-      'silver-white-space_normal',
+      'silver-inheritance-reset',
     );
   });
 
@@ -114,7 +114,7 @@ describe('Dialog', () => {
 
     expect(
       screen.getByRole('dialog', {name: 'New Secure Message'}),
-    ).toHaveClass('silver-ta_start');
+    ).toHaveClass('silver-inheritance-reset');
   });
 
   it('closes the native dialog when isOpen is false', () => {
