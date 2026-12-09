@@ -343,7 +343,6 @@ export function MultiSelect({
     (isReadOnlyFromProps ||
       inputGroup?.isReadOnly === true ||
       fieldset?.isReadOnly === true);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const size = useResolvedSize(inputGroup?.size, sizeProp);
   const statusType = status?.type ?? inputGroup?.statusType;
 
@@ -411,6 +410,7 @@ export function MultiSelect({
 
   const {
     activeDescendantId,
+    buttonRef,
     describedBy,
     descriptionID,
     filteredValues,
@@ -481,7 +481,7 @@ export function MultiSelect({
       setQuery('');
       buttonRef.current?.blur();
     }
-  }, [hidePopover, isReadOnly, setQuery]);
+  }, [buttonRef, hidePopover, isReadOnly, setQuery]);
 
   const selectedOptions = useMemo(
     () => selectableOptions.filter(option => selectedValues.has(option.value)),

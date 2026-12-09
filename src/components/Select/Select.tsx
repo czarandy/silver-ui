@@ -5,7 +5,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   type CSSProperties,
   type ReactNode,
   type Ref,
@@ -316,7 +315,6 @@ export function Select<TAuxiliaryData = unknown>({
     (isReadOnlyFromProps ||
       inputGroup?.isReadOnly === true ||
       fieldset?.isReadOnly === true);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const size = useResolvedSize(inputGroup?.size, sizeProp);
   const effectiveStatusType = status?.type ?? inputGroup?.statusType;
 
@@ -350,6 +348,7 @@ export function Select<TAuxiliaryData = unknown>({
 
   const {
     activeDescendantId,
+    buttonRef,
     describedBy,
     descriptionID,
     filteredValues,
@@ -406,7 +405,7 @@ export function Select<TAuxiliaryData = unknown>({
       setQuery('');
       buttonRef.current?.blur();
     }
-  }, [isReadOnly, hidePopover, setQuery]);
+  }, [buttonRef, hidePopover, isReadOnly, setQuery]);
 
   const selectedOption = useMemo(
     () => selectableOptions.find(option => option.value === value),

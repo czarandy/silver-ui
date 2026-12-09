@@ -99,6 +99,7 @@ export type UseSelectListboxOptions<TOption extends SelectListboxOptionData> = {
 
 export type UseSelectListboxResult<TOption extends SelectListboxOptionData> = {
   activeDescendantId: string | undefined;
+  buttonRef: RefObject<HTMLButtonElement | null>;
   describedBy: string | undefined;
   descriptionID: string | undefined;
   filteredValues: ReadonlySet<string>;
@@ -194,6 +195,7 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
     }
     previousIsOpenRef.current = isOpen;
   }, [isOpen]);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
   const listboxId = `${inputId}-listbox`;
   const selectableOptions = useMemo(
@@ -355,6 +357,11 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
       return;
     }
 
+    // Clicks on the trigger wrapper may leave focus outside the button.
+    // Focus it before the popover records where to restore focus on close.
+    isPointerPressRef.current = true;
+    buttonRef.current?.focus({preventScroll: true});
+    isPointerPressRef.current = false;
     requestOpenChange(!isOpen);
   }, [isInteractionDisabled, isOpen, isReadOnly, requestOpenChange]);
 
@@ -397,6 +404,7 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
 
   return {
     activeDescendantId,
+    buttonRef,
     describedBy,
     descriptionID,
     filteredValues,
