@@ -74,6 +74,13 @@ function isFocusable(element: HTMLElement): boolean {
   return element.isContentEditable;
 }
 
+function isTriggerFocus(event: Event): boolean {
+  const trigger = event.currentTarget as HTMLElement;
+  // A roving trigger can receive focus before its tab stop is updated.
+  // For focus bubbling from descendants, keep the existing focusable-trigger rule.
+  return event.target === trigger || isFocusable(trigger);
+}
+
 function isTouchDevice(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -213,12 +220,22 @@ export function useHoverLayer({
   const stableMouseLeave = useCallback(() => {
     handlersRef.current.mouseLeave();
   }, []);
-  const stableFocusIn = useCallback((event: Event) => {
-    handlersRef.current.focusIn(event as FocusEvent);
-  }, []);
-  const stableFocusOut = useCallback((event: Event) => {
-    handlersRef.current.focusOut(event as FocusEvent);
-  }, []);
+  const stableFocusIn = useCallback(
+    (event: Event) => {
+      if (focusTrigger === 'always' || isTriggerFocus(event)) {
+        handlersRef.current.focusIn(event as FocusEvent);
+      }
+    },
+    [focusTrigger],
+  );
+  const stableFocusOut = useCallback(
+    (event: Event) => {
+      if (focusTrigger === 'always' || isTriggerFocus(event)) {
+        handlersRef.current.focusOut(event as FocusEvent);
+      }
+    },
+    [focusTrigger],
+  );
   const stableKeyDown = useCallback((event: Event) => {
     handlersRef.current.keyDown(event as KeyboardEvent);
   }, []);
@@ -244,11 +261,7 @@ export function useHoverLayer({
         element.addEventListener('mouseenter', stableMouseEnter);
         element.addEventListener('mouseleave', stableMouseLeave);
 
-        const shouldAttachFocus =
-          focusTrigger === 'always' ||
-          (focusTrigger === 'auto' && isFocusable(element));
-
-        if (shouldAttachFocus) {
+        if (focusTrigger !== 'never') {
           element.addEventListener('focusin', stableFocusIn);
           element.addEventListener('focusout', stableFocusOut);
         }
