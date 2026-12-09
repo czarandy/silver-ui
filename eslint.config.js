@@ -185,7 +185,7 @@ export default tseslint.config(
           paths: [
             ...restrictedImportPaths,
             {
-              name: 'internal/inheritanceReset',
+              name: 'internal/inheritanceResetStyles',
               message:
                 "Apply the `inheritanceReset` recipe from 'styled-system/recipes' instead; Panda generates no CSS for these styles spread into a component.",
             },

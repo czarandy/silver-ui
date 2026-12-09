@@ -3,7 +3,7 @@ import {alertRecipe} from 'components/Alert/Alert.recipe';
 import {buttonRecipe} from 'components/Button/Button.recipe';
 import {textRecipe} from 'components/Text/Text.recipe';
 import {toastRecipe} from 'components/Toast/Toast.recipe';
-import {surfaceThemeProperties} from 'internal/inheritanceReset';
+import {surfaceThemeProperties} from 'internal/inheritanceResetStyles';
 
 // cva and sva both keep their full definition (base, variants, compound
 // variants) on `config` at runtime; Panda only types it for cva.

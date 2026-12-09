@@ -10,7 +10,7 @@ import {Popover} from 'components/Popover/Popover';
 import {Text} from 'components/Text';
 import {Toast} from 'components/Toast/Toast';
 import {MobileNav} from 'internal/MobileNav';
-import {surfaceThemeProperties} from 'internal/inheritanceReset';
+import {surfaceThemeProperties} from 'internal/inheritanceResetStyles';
 
 // Alert and Toast retint the Text and Button inside them through inherited
 // custom properties. A surface opened from one of them is still its DOM

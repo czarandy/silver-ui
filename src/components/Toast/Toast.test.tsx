@@ -298,7 +298,7 @@ describe('Toast', () => {
     );
 
     // The rules live in the `inheritanceReset` config recipe; see
-    // internal/inheritanceReset.ts.
+    // internal/inheritanceResetStyles.ts.
     expect(screen.getByRole('region', {name: 'Notifications'})).toHaveClass(
       'silver-inheritance-reset',
     );

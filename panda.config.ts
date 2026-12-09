@@ -1,6 +1,6 @@
 import {defineConfig, defineRecipe} from '@pandacss/dev';
 import {generateColorScale} from './scripts/generate-color-scale';
-import {inheritanceResetStyles} from './src/internal/inheritanceReset';
+import {inheritanceResetStyles} from './src/internal/inheritanceResetStyles';
 import {layerPositionTryGlobalCss} from './src/internal/layerPositionTry';
 import {
   gapVariants,

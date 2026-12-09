@@ -1,7 +1,7 @@
 // Custom properties that tinted surfaces (Alert, Toast) set to retint the Text
 // and Button inside them. Text.recipe.ts and Button.recipe.ts read each one as
 // `var(--name, <theme default>)`, so resetting it to `initial` restores the
-// theme default. inheritanceReset.test.ts fails when either recipe reads one
+// theme default. inheritanceResetStyles.test.ts fails when either recipe reads one
 // that is missing here.
 export const surfaceThemeProperties = [
   '--silver-text-color',
