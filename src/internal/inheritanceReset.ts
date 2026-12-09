@@ -35,7 +35,8 @@ type SurfaceThemeProperty = (typeof surfaceThemeProperties)[number];
 //
 // Panda extracts these styles only through panda.config.ts, which defines the
 // `inheritanceReset` and `layerReset` recipes from them: a component recipe
-// that spread this object would get class names with no CSS rules behind them.
+// that spread this object would get class names with no CSS rules behind them,
+// so eslint.config.js blocks importing this module elsewhere in src.
 export const inheritanceResetStyles = {
   fontStyle: 'normal',
   fontWeight: 'normal',

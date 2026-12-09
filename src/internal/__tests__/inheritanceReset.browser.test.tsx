@@ -5,9 +5,12 @@ import {Alert} from 'components/Alert/Alert';
 import {Button} from 'components/Button';
 import {Dialog} from 'components/Dialog';
 import {Drawer} from 'components/Drawer';
+import {Lightbox} from 'components/Lightbox';
 import {Popover} from 'components/Popover/Popover';
 import {Text} from 'components/Text';
 import {Toast} from 'components/Toast/Toast';
+import {MobileNav} from 'internal/MobileNav';
+import {surfaceThemeProperties} from 'internal/inheritanceReset';
 
 // Alert and Toast retint the Text and Button inside them through inherited
 // custom properties. A surface opened from one of them is still its DOM
@@ -21,11 +24,21 @@ const STYLE_PROPERTIES = [
   'boxShadow',
 ] as const;
 
+// Includes the custom properties themselves, which also covers the ones read
+// only in states a test does not render, such as the focus ring color.
 function getStyles(element: Element): Record<string, string> {
   const style = getComputedStyle(element);
-  return Object.fromEntries(
-    STYLE_PROPERTIES.map(property => [property, style[property]]),
-  );
+  const entries: [string, string][] = [
+    ...STYLE_PROPERTIES.map((property): [string, string] => [
+      property,
+      style[property],
+    ]),
+    ...surfaceThemeProperties.map((property): [string, string] => [
+      property,
+      style.getPropertyValue(property),
+    ]),
+  ];
+  return Object.fromEntries(entries);
 }
 
 // Computed colors of the Text and each Button variant rendered by Contents.
@@ -68,6 +81,9 @@ const hosts = {
   ),
 };
 
+const PIXEL =
+  'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+
 const surfaces = {
   Dialog: (children: ReactNode) => (
     <Dialog isOpen label="Surface" onOpenChange={vi.fn()}>
@@ -78,6 +94,18 @@ const surfaces = {
     <Drawer isOpen label="Surface" onOpenChange={vi.fn()}>
       {children}
     </Drawer>
+  ),
+  Lightbox: (children: ReactNode) => (
+    <Lightbox
+      isOpen
+      media={{alt: 'Surface media', caption: children, src: PIXEL}}
+      onOpenChange={vi.fn()}
+    />
+  ),
+  MobileNav: (children: ReactNode) => (
+    <MobileNav isOpen label="Surface" onOpenChange={vi.fn()}>
+      {children}
+    </MobileNav>
   ),
   Popover: (children: ReactNode) => (
     <Popover content={children} isOpen label="Surface">
@@ -104,7 +132,7 @@ describe.each(Object.entries(hosts))('a surface opened from %s', (_, host) => {
   );
 });
 
-describe.each(Object.entries(surfaces))('%s', (_, surface) => {
+describe.each(Object.entries(surfaces))('%s', (name, surface) => {
   it('resets text properties inherited from its DOM ancestry', () => {
     render(
       <div
@@ -129,7 +157,8 @@ describe.each(Object.entries(surfaces))('%s', (_, surface) => {
     }).toEqual({
       fontStyle: 'normal',
       fontWeight: '400',
-      textAlign: 'start',
+      // Lightbox centers its caption itself.
+      textAlign: name === 'Lightbox' ? 'center' : 'start',
       textTransform: 'none',
       whiteSpace: 'normal',
     });
