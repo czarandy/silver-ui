@@ -92,7 +92,8 @@ export interface PopoverProps {
    */
   isOpen?: boolean;
   /**
-   * Accessible label for the popover dialog.
+   * Accessible label for the popover dialog. When omitted or blank, the
+   * dialog uses its LayoutHeader title if present.
    */
   label?: string;
   /**
