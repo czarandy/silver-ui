@@ -82,7 +82,7 @@ describe('TextInput', () => {
     expect(input).toHaveAttribute('data-lpignore', 'true');
   });
 
-  it('does not offset a clear button when end content follows it', () => {
+  it('keeps the clear button offset when there is end content', () => {
     render(
       <TextInput
         endContent={<span>Suffix</span>}
@@ -93,7 +93,7 @@ describe('TextInput', () => {
       />,
     );
 
-    expect(screen.getByRole('button', {name: 'Clear Name'})).not.toHaveClass(
+    expect(screen.getByRole('button', {name: 'Clear Name'})).toHaveClass(
       inputStyles.clearButton,
     );
   });

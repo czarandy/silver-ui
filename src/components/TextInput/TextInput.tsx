@@ -329,13 +329,16 @@ export function TextInput({
         type={type}
         value={value}
       />
+      {endContent}
+      {isLoading ? <Spinner size="sm" /> : null}
+      {status != null ? (
+        <span className={inputStyles.iconSlot}>
+          {getStatusIcon(status.type)}
+        </span>
+      ) : null}
       {hasClear && value !== '' && !isDisabled && !isReadOnly ? (
         <Button
-          className={
-            !isNonEmptyReactNode(endContent) && !isLoading && status == null
-              ? inputStyles.clearButton
-              : undefined
-          }
+          className={inputStyles.clearButton}
           icon={X}
           isIconOnly
           label={`Clear ${label}`}
@@ -346,13 +349,6 @@ export function TextInput({
           size="sm"
           variant="ghost"
         />
-      ) : null}
-      {endContent}
-      {isLoading ? <Spinner size="sm" /> : null}
-      {status != null ? (
-        <span className={inputStyles.iconSlot}>
-          {getStatusIcon(status.type)}
-        </span>
       ) : null}
     </div>
   );
