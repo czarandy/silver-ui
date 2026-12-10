@@ -1,6 +1,7 @@
 import {fireEvent, render, screen} from '@testing-library/react';
 import {Home, Inbox, Settings} from 'lucide-react';
 import {describe, expect, it} from 'vitest';
+import {userEvent} from 'vitest/browser';
 import {SideNav} from 'components/SideNav/SideNav';
 import {SideNavItem} from 'components/SideNav/SideNavItem';
 import {SideNavSection} from 'components/SideNav/SideNavSection';
@@ -133,5 +134,36 @@ describe('SideNav spacing', () => {
     // `py: 0` SideNavSection asks for when collapsed.
     expect(rect('bare-1').top - rect('bare-scrollable').top).toBe(0);
     expect(rect('bare-scrollable').bottom - rect('bare-3').bottom).toBe(0);
+  });
+});
+
+describe('SideNav keyboard focus', () => {
+  it('draws only the split-action chevron outline when it receives focus', async () => {
+    render(
+      <SideNav collapseBreakpoint="none">
+        <SideNavItem
+          data-testid="inbox"
+          isCollapsible
+          label="Inbox"
+          onClick={() => {}}>
+          <SideNavItem label="Unread" />
+        </SideNavItem>
+      </SideNav>,
+    );
+
+    const row = screen.getByTestId('inbox');
+    const rowAction = screen.getByRole('button', {name: 'Inbox'});
+    const toggle = screen.getByRole('button', {
+      name: /^(Expand|Collapse) Inbox$/,
+    });
+
+    await userEvent.tab();
+    expect(rowAction).toHaveFocus();
+    expect(getComputedStyle(row).outlineStyle).toBe('solid');
+
+    await userEvent.tab();
+    expect(toggle).toHaveFocus();
+    expect(getComputedStyle(toggle).outlineStyle).toBe('solid');
+    expect(getComputedStyle(row).outlineStyle).toBe('none');
   });
 });
