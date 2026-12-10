@@ -107,7 +107,11 @@ export function SideNavSection({
       ref={ref}
       role="group"
       style={style}>
-      {shouldHideHeader ? <VisuallyHidden>{header}</VisuallyHidden> : header}
+      {shouldHideHeader ? (
+        <VisuallyHidden id={titleId}>{title}</VisuallyHidden>
+      ) : (
+        header
+      )}
       <div className={styles.items}>{children}</div>
     </div>
   );
