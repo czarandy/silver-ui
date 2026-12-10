@@ -106,6 +106,7 @@ export const stepRecipe = sva({
           ps: '3',
           pb: '6',
           flex: 1,
+          minW: 0,
         },
         indicatorColumn: {
           display: 'flex',
