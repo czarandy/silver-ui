@@ -15,10 +15,10 @@ import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
 
 /**
- * How a Link lays out. `inline-flex` (the default) keeps the link on one line,
- * which suits standalone links. `inline` lets a link inside running text wrap
- * across lines; when the link text is a plain string, the external-link icon
- * stays attached to its last word.
+ * How a Link lays out. `inline-flex` (the default) lays out the link as one box
+ * and wraps its text if it would overflow. `inline` lets the link wrap with
+ * surrounding text and keeps the external-link icon with the last word of a
+ * plain-text label.
  */
 export type LinkDisplay = 'inline-flex' | 'inline';
 
@@ -98,8 +98,8 @@ export interface LinkProps {
    */
   'data-testid'?: string;
   /**
-   * Layout of the link. Default is `inline-flex`, which never breaks the link
-   * across lines. Use `inline` for links inside sentences so they wrap with the
+   * Layout of the link. Default is `inline-flex`, which lays out the link as
+   * one box. Use `inline` for links inside sentences so they wrap with the
    * surrounding text.
    */
   display?: LinkDisplay;
@@ -279,9 +279,8 @@ export function Link({
 Link.displayName = 'Link';
 
 /**
- * Keeps the last word of an inline link on the same line as its icon. Browsers
- * may break before an inline-flex box even after a non-breaking space, so only
- * `white-space: nowrap` around both holds them together.
+ * Keeps the last word and icon in one inline box so the icon cannot wrap on
+ * its own. An oversized word can still wrap inside that box.
  */
 function InlineLinkText({
   suffix,
@@ -303,5 +302,5 @@ function InlineLinkText({
 }
 
 const styles = {
-  lastWord: css({whiteSpace: 'nowrap'}),
+  lastWord: css({display: 'inline-flex', alignItems: 'end'}),
 };
