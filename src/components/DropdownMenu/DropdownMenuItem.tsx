@@ -21,15 +21,6 @@ const ROLES = {
   radio: 'menuitemradio',
 } as const satisfies Record<DropdownMenuItemSelectionMode, string>;
 
-/**
- * Matches every enabled item a menu's arrow keys and typeahead can land on.
- * A single compound selector rather than a selector list: jsdom returns a
- * scoped list's matches grouped per selector instead of in document order.
- */
-export const MENU_ITEM_SELECTOR = `:is(${['menuitem', ...Object.values(ROLES)]
-  .map(role => `[role="${role}"]`)
-  .join(', ')}):not(:disabled):not([aria-disabled="true"])`;
-
 export interface DropdownMenuItemProps {
   /**
    * Keyboard shortcuts that activate the menu item.
@@ -135,7 +126,6 @@ export function DropdownMenuItem({
   const menuSize = context?.menuSize ?? 'md';
   const classes = dropdownMenuItemRecipe({size: menuSize});
   const hasTooltip = isNonEmptyReactNode(tooltip);
-  const useAriaDisabled = hasTooltip && isDisabled;
   // Checkbox items stay open so several can be flipped in one visit; a radio
   // choice, like an action, is done once picked.
   const shouldCloseOnSelect = hasCloseOnSelect ?? selectionMode !== 'checkbox';
@@ -165,12 +155,11 @@ export function DropdownMenuItem({
   const item = (
     <button
       aria-checked={isCheckable ? isSelected : undefined}
-      aria-disabled={useAriaDisabled || undefined}
+      aria-disabled={isDisabled || undefined}
       aria-keyshortcuts={ariaKeyshortcuts}
       className={cx(classes.root, className)}
       data-testid={dataTestId}
       data-typeahead-label={label}
-      disabled={isDisabled && !useAriaDisabled}
       onClick={event => {
         if (isDisabled) {
           event.preventDefault();
@@ -184,6 +173,7 @@ export function DropdownMenuItem({
       ref={ref}
       role={selectionMode == null ? 'menuitem' : ROLES[selectionMode]}
       style={style}
+      tabIndex={isDisabled ? -1 : undefined}
       type="button">
       <Item
         as="span"
@@ -205,7 +195,11 @@ export function DropdownMenuItem({
   );
 
   if (hasTooltip) {
-    return <Tooltip content={tooltip}>{item}</Tooltip>;
+    return (
+      <Tooltip content={tooltip} focusTrigger="always">
+        {item}
+      </Tooltip>
+    );
   }
 
   return item;

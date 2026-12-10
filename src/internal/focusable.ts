@@ -28,3 +28,19 @@ export const FOCUSABLE_SELECTOR = FOCUSABLE_PARTS.join(', ');
 export const TABBABLE_SELECTOR = FOCUSABLE_PARTS.map(
   part => `${part}:not([disabled]):not([tabindex="-1"])`,
 ).join(', ');
+
+// Keep this a single compound selector so jsdom returns mixed roles in DOM order.
+export const MENU_ITEM_SELECTOR =
+  ':is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]):not(:disabled)';
+
+const ENABLED_MENU_ITEM_SELECTOR = `${MENU_ITEM_SELECTOR}:not([aria-disabled="true"])`;
+
+export function getInitialMenuItem(
+  menu: HTMLElement | null,
+): HTMLElement | null {
+  return (
+    menu?.querySelector<HTMLElement>(ENABLED_MENU_ITEM_SELECTOR) ??
+    menu?.querySelector<HTMLElement>(MENU_ITEM_SELECTOR) ??
+    null
+  );
+}

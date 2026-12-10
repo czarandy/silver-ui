@@ -7,10 +7,7 @@ import {
   type RefObject,
 } from 'react';
 import {Divider} from 'components/Divider';
-import {
-  DropdownMenuItem,
-  MENU_ITEM_SELECTOR,
-} from 'components/DropdownMenu/DropdownMenuItem';
+import {DropdownMenuItem} from 'components/DropdownMenu/DropdownMenuItem';
 import type {
   DropdownMenuItemData,
   DropdownMenuOption,
@@ -18,6 +15,7 @@ import type {
 import {Text} from 'components/Text';
 import useListFocus from 'hooks/useListFocus';
 import useTypeahead from 'hooks/useTypeahead';
+import {MENU_ITEM_SELECTOR} from 'internal/focusable';
 import {isComposingEvent} from 'internal/isComposingEvent';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {css} from 'styled-system/css';
@@ -132,12 +130,16 @@ export function useMenuKeyboard(
           focusTargetRef?.current?.focus();
           return;
         case 'Enter':
-        case ' ':
-          if (document.activeElement instanceof HTMLElement) {
+        case ' ': {
+          const activeItem = document.activeElement;
+          if (activeItem instanceof HTMLElement) {
             event.preventDefault();
-            document.activeElement.click();
+            if (activeItem.getAttribute('aria-disabled') !== 'true') {
+              activeItem.click();
+            }
           }
           return;
+        }
         default:
           if (!listFocus.handleKeyDown(event)) {
             handleTypeahead(event);

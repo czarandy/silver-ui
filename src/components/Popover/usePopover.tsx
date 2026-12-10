@@ -12,6 +12,7 @@ import {
 import {Button} from 'components/Button';
 import {DialogContext} from 'components/Dialog/DialogContext';
 import {VisuallyHidden} from 'components/VisuallyHidden';
+import {getInitialMenuItem} from 'internal/focusable';
 import {useFocusTrap} from 'internal/useFocusTrap';
 import {useLayer, type ContextRenderProps} from 'internal/useLayer';
 import {css} from 'styled-system/css';
@@ -210,7 +211,13 @@ export function usePopover({
       autoFocusFrameRef.current = requestAnimationFrame(() => {
         autoFocusFrameRef.current = null;
         const activeElementBeforeFocus = document.activeElement;
-        focusFirst();
+        const firstMenuItem =
+          role === 'menu' ? getInitialMenuItem(contentRef.current) : null;
+        if (firstMenuItem == null) {
+          focusFirst();
+        } else {
+          firstMenuItem.focus();
+        }
         const activeElementAfterFocus = document.activeElement;
 
         if (
@@ -229,7 +236,7 @@ export function usePopover({
         autoFocusFrameRef.current = null;
       }
     };
-  }, [contentRef, focusFirst, hasAutoFocus, layer.isOpen]);
+  }, [contentRef, focusFirst, hasAutoFocus, layer.isOpen, role]);
 
   const show = useCallback(
     (options?: {isAutoFocusSkipped?: boolean}) => {
