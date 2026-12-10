@@ -50,10 +50,16 @@ export const stepRecipe = sva({
       display: 'flex',
       flexDirection: 'column',
     },
+    // `anywhere` (not `break-word`) also lowers the text's min-content width,
+    // so a long URL or ID wraps instead of widening the step past its
+    // container.
     label: {
       textAlign: 'center',
+      overflowWrap: 'anywhere',
     },
-    description: {},
+    description: {
+      overflowWrap: 'anywhere',
+    },
     connectorWrapper: {
       flex: 1,
       display: 'flex',
@@ -66,6 +72,9 @@ export const stepRecipe = sva({
     },
     childrenContent: {
       pt: '3',
+      // Wraps long tokens in plain-text content without shrinking the
+      // intrinsic width of consumer layouts such as tables.
+      overflowWrap: 'break-word',
     },
   },
   variants: {
@@ -75,7 +84,9 @@ export const stepRecipe = sva({
           flexDirection: 'row',
           alignItems: 'flex-start',
           flex: 1,
-          _last: {flex: 'none'},
+          // The last step has no connector and keeps its natural width, but it
+          // may still shrink so the row never overflows a narrow container.
+          _last: {flex: '0 1 auto'},
         },
         content: {
           alignItems: 'center',
