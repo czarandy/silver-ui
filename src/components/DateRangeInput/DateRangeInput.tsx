@@ -364,6 +364,7 @@ export function DateRangeInput({
         content={
           <Calendar
             getIsDateDisabled={getIsDateDisabled}
+            hasAutoFocus={isOpen}
             max={max}
             maxRangeSpan={maxRangeSpan}
             min={min}
@@ -380,7 +381,7 @@ export function DateRangeInput({
             viewDate={value?.start}
           />
         }
-        hasAutoFocus
+        hasAutoFocus={false}
         id={popoverId}
         isEnabled={false}
         isOpen={isOpen}

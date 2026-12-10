@@ -63,10 +63,10 @@ interface CalendarBaseProps {
    */
   getIsDateDisabled?: (date: PlainDate) => boolean;
   /**
-   * Whether to move focus into the day grid — onto the selected date, otherwise
-   * today, otherwise the first enabled day. Focus is (re)applied whenever this
-   * transitions to `true`, so driving it from an open state focuses the grid
-   * each time the calendar opens.
+   * Whether to move focus into the day grid — onto the selected date or range
+   * start, otherwise today or the first enabled day. Focus is reapplied
+   * when this transitions to `true`, so an open state focuses the grid each
+   * time the calendar opens.
    * @default false
    */
   hasAutoFocus?: boolean;
@@ -706,7 +706,7 @@ const MonthGrid = memo(function MonthGrid({
     [getIsDateDisabledProp, max, min, rangeSpanBounds],
   );
   const selectedDate =
-    mode === 'single' && value != null && 'year' in value ? value : null;
+    (value != null && 'start' in value ? value.start : value) ?? null;
   const tabbableDate = getSelectedTabDate({
     days,
     getIsDisabled: isDisabled,
