@@ -102,7 +102,7 @@ export const itemRecipe = sva({
           transitionTimingFunction: 'default',
           _hover: {bg: 'bg.subtle'},
           _active: {bg: 'bg.hover'},
-          '&:has(:focus-visible)': {
+          '&:has(> .silver-item-action:focus-visible)': {
             outlineWidth: 'focus',
             outlineStyle: 'solid',
             outlineColor: 'primary',
