@@ -1,6 +1,7 @@
-import {render, screen, waitFor} from '@testing-library/react';
+import {act, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {describe, expect, it, vi} from 'vitest';
+import {userEvent as browserUser} from 'vitest/browser';
 import {MultiSelect} from 'components/MultiSelect';
 import {Select} from 'components/Select/Select';
 import {Tooltip} from 'components/Tooltip';
@@ -157,4 +158,97 @@ describe('disabledReason', () => {
       expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     },
   );
+});
+
+describe('trigger focus', () => {
+  it.each(['Select', 'MultiSelect'] as const)(
+    'keeps %s operable by keyboard after clicking its chevron',
+    async component => {
+      const onChange = vi.fn();
+      const props = {
+        hasEntriesOnFocus: true,
+        label: 'Fruit',
+        onChange,
+        options: ['Apple', 'Banana'],
+      };
+      render(
+        <div tabIndex={-1}>
+          {component === 'Select' ? (
+            <Select {...props} value={null} />
+          ) : (
+            <MultiSelect {...props} value={[]} />
+          )}
+        </div>,
+      );
+
+      const trigger = screen.getByRole('combobox', {name: 'Fruit'});
+      // eslint-disable-next-line testing-library/no-node-access -- the decorative chevron is outside the combobox button
+      const chevron = trigger.nextElementSibling!;
+      await act(async () => {
+        await browserUser.click(chevron);
+      });
+      expect(
+        screen.getByRole('listbox', {name: 'Fruit options'}),
+      ).toBeVisible();
+      expect(trigger).toHaveFocus();
+
+      const apple = screen.getByRole('option', {name: 'Apple'});
+      await act(async () => {
+        await browserUser.keyboard('{ArrowDown}');
+      });
+      expect(trigger).toHaveAttribute('aria-activedescendant', apple.id);
+      await act(async () => {
+        await browserUser.keyboard('{Enter}');
+        if (component === 'MultiSelect') {
+          await browserUser.keyboard('{Escape}');
+        }
+      });
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange.mock.calls[0][0]).toEqual(
+        component === 'Select' ? 'Apple' : ['Apple'],
+      );
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(trigger).toHaveFocus();
+    },
+  );
+
+  it('restores focus after picking an option in a searchable Select opened from its padding', async () => {
+    const onChange = vi.fn();
+    render(
+      <div tabIndex={-1}>
+        <Select
+          hasEntriesOnFocus
+          hasSearch
+          label="Fruit"
+          onChange={onChange}
+          options={['Apple', 'Banana']}
+          value={null}
+        />
+      </div>,
+    );
+
+    const trigger = screen.getByRole('combobox', {name: 'Fruit'});
+    // eslint-disable-next-line testing-library/no-node-access -- measure the padding of the visual trigger
+    const wrapper = trigger.parentElement!;
+    const {height, left, top} = wrapper.getBoundingClientRect();
+    const position = {x: 4, y: height / 2};
+    expect(document.elementFromPoint(left + position.x, top + position.y)).toBe(
+      wrapper,
+    );
+    await act(async () => {
+      await browserUser.click(wrapper, {position});
+    });
+    expect(screen.getByLabelText('Search Fruit')).toHaveFocus();
+
+    const banana = screen.getByRole('option', {name: 'Banana'});
+    await act(async () => {
+      await browserUser.click(banana);
+    });
+    expect(onChange).toHaveBeenCalledWith(
+      'Banana',
+      expect.objectContaining({value: 'Banana'}),
+    );
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
 });
