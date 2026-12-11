@@ -36,26 +36,39 @@ const initialState: TruncationState = {
   fullText: '',
 };
 
-function getContentHeight(element: HTMLElement): number {
-  if (typeof document === 'undefined') {
-    return element.scrollHeight;
-  }
-
-  try {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    return range.getBoundingClientRect().height;
-  } catch {
-    return element.scrollHeight;
-  }
-}
-
 function hasOverflow(element: HTMLElement, maxLines: number): boolean {
   if (maxLines === 1) {
     return element.scrollWidth > element.offsetWidth;
   }
 
-  return getContentHeight(element) > element.offsetHeight;
+  // Inline padding and tall glyphs can extend past the line boxes.
+  // Measure the natural height of the lines, even when a fixed height
+  // or max-height also constrains the clamped element.
+  const clampedHeight = element.offsetHeight;
+  const {style} = element;
+  const measurementStyles = [
+    ['-webkit-line-clamp', 'none'],
+    ['height', 'max-content'],
+    ['max-height', 'none'],
+  ] as const;
+  const originalStyles = measurementStyles.map(
+    ([property]) =>
+      [
+        property,
+        style.getPropertyValue(property),
+        style.getPropertyPriority(property),
+      ] as const,
+  );
+  try {
+    for (const [property, value] of measurementStyles) {
+      style.setProperty(property, value, 'important');
+    }
+    return element.offsetHeight > clampedHeight;
+  } finally {
+    for (const [property, value, priority] of originalStyles) {
+      style.setProperty(property, value, priority);
+    }
+  }
 }
 
 function getTruncationState(

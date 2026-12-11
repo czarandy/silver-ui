@@ -18,6 +18,78 @@ async function flushMeasurements(): Promise<void> {
   });
 }
 
+describe('Text multiline truncation', () => {
+  it('does not add a tooltip for two fitting lines with a tight line height', async () => {
+    render(
+      <Text maxLines={2} style={{width: 300, fontSize: 20, lineHeight: 1}}>
+        First line
+        <br />
+        Second line
+      </Text>,
+    );
+
+    await flushMeasurements();
+    expect(
+      screen.queryByRole('tooltip', {hidden: true}),
+    ).not.toBeInTheDocument();
+  });
+
+  it('does not add a tooltip when inline padding extends beyond the line box', async () => {
+    render(
+      <Text maxLines={2} style={{width: 300}}>
+        First line
+        <br />
+        <span style={{paddingBlock: 24}}>Second line</span>
+      </Text>,
+    );
+
+    await flushMeasurements();
+    expect(
+      screen.queryByRole('tooltip', {hidden: true}),
+    ).not.toBeInTheDocument();
+  });
+
+  it('adds a tooltip when a third line is clamped', async () => {
+    render(
+      <Text maxLines={2} style={{width: 300, fontSize: 20, lineHeight: 1}}>
+        First line
+        <br />
+        <span style={{paddingBlock: 24}}>Second line</span>
+        <br />
+        Third line
+      </Text>,
+    );
+
+    await flushMeasurements();
+    await expect
+      .poll(() => screen.queryByRole('tooltip', {hidden: true})?.textContent)
+      .toBe('First lineSecond lineThird line');
+  });
+
+  it('detects hidden lines when the element height is constrained', async () => {
+    render(
+      <Text
+        data-testid="fixed-height-text"
+        maxLines={2}
+        style={{width: 300, height: 40, fontSize: 20, lineHeight: 1}}>
+        First line
+        <br />
+        Second line
+        <br />
+        Third line
+      </Text>,
+    );
+
+    await flushMeasurements();
+    await expect
+      .poll(() => screen.queryByRole('tooltip', {hidden: true})?.textContent)
+      .toBe('First lineSecond lineThird line');
+    const element = screen.getByTestId('fixed-height-text');
+    expect(element).toHaveStyle({height: '40px'});
+    expect(element.style.getPropertyValue('-webkit-line-clamp')).toBe('2');
+  });
+});
+
 describe.each(['Text', 'Heading'] as const)(
   '%s truncation with stable refs',
   kind => {
