@@ -625,6 +625,13 @@ export function NumberInput({
       {isNonEmptyReactNode(units) ? (
         <span className={styles.units}>{units}</span>
       ) : null}
+      {endContent}
+      {isLoading ? <Spinner size="sm" /> : null}
+      {status != null ? (
+        <span className={inputStyles.iconSlot}>
+          {getStatusIcon(status.type)}
+        </span>
+      ) : null}
       {hasClear === true && value != null && !isDisabled && !isReadOnly ? (
         <Button
           icon={X}
@@ -634,13 +641,6 @@ export function NumberInput({
           size="sm"
           variant="ghost"
         />
-      ) : null}
-      {endContent}
-      {isLoading ? <Spinner size="sm" /> : null}
-      {status != null ? (
-        <span className={inputStyles.iconSlot}>
-          {getStatusIcon(status.type)}
-        </span>
       ) : null}
       {isReadOnly ? null : (
         <span className={numberInputStyles.stepper}>
