@@ -6,6 +6,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type ReactNode,
   type RefCallback,
 } from 'react';
@@ -56,6 +57,7 @@ export interface UsePopoverOptions {
   isLazy?: boolean;
   /**
    * Accessible label applied to the popover content via `aria-label`.
+   * When omitted or blank, a dialog uses its LayoutHeader title if present.
    */
   label?: string;
   /**
@@ -155,6 +157,9 @@ export function usePopover({
   const skipAutoFocusRef = useRef(false);
   const autoFocusFrameRef = useRef<number | null>(null);
   const restoreFocusTargetRef = useRef<HTMLElement | null>(null);
+  const [titleElement, setTitleElement] = useState<HTMLHeadingElement | null>(
+    null,
+  );
 
   const restoreFocus = useCallback(() => {
     if (autoFocusFrameRef.current != null) {
@@ -245,6 +250,7 @@ export function usePopover({
 
   const dialogContextValue = useMemo(
     () => ({
+      hasCloseButton,
       onOpenChange: (isNextOpen: boolean) => {
         if (isNextOpen) {
           show();
@@ -253,9 +259,14 @@ export function usePopover({
         }
       },
       titleId: `${layer.id}-title`,
+      titleRef: setTitleElement,
     }),
-    [layer, show],
+    [hasCloseButton, layer, show],
   );
+  const labelledBy =
+    role === 'dialog' && !label?.trim() && titleElement != null
+      ? dialogContextValue.titleId
+      : undefined;
 
   const toggle = useCallback(() => {
     if (layer.isOpen) {
@@ -271,6 +282,7 @@ export function usePopover({
       const surface = (
         <div
           aria-label={label}
+          aria-labelledby={labelledBy}
           className={hasSurface ? styles.surface : undefined}
           ref={contentRef}
           role={role}>
@@ -291,7 +303,7 @@ export function usePopover({
       );
 
       return layer.render(
-        hasCloseButton && role === 'dialog' ? (
+        role === 'dialog' ? (
           <DialogContext value={dialogContextValue}>{surface}</DialogContext>
         ) : (
           surface
@@ -309,6 +321,7 @@ export function usePopover({
       hasCloseButton,
       hasSurface,
       label,
+      labelledBy,
       layer,
       role,
     ],

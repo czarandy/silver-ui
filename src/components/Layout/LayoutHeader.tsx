@@ -122,9 +122,11 @@ export function LayoutHeader({
   const hasDivider = regions?.hasDividers ?? false;
   const rootStyle: CSSProperties = {height: toPixelSize(height), ...style};
   const classes = layoutHeaderRecipe({align, hasDivider});
+  const hasDialogActions =
+    dialogContext != null && dialogContext.hasCloseButton !== false;
 
   const closeButton =
-    dialogContext != null && hasCloseButton ? (
+    hasDialogActions && hasCloseButton ? (
       <Button
         className={classes.closeButton}
         icon={X}
@@ -150,10 +152,11 @@ export function LayoutHeader({
         <div className={classes.titleArea}>
           <Heading
             accessibilityLevel={accessibilityLevel}
-            data-dialog-autofocus={dialogContext != null ? 'true' : undefined}
+            data-dialog-autofocus={hasDialogActions ? 'true' : undefined}
             id={dialogContext?.titleId}
             level={level}
-            tabIndex={dialogContext != null ? -1 : undefined}>
+            ref={dialogContext?.titleRef}
+            tabIndex={hasDialogActions ? -1 : undefined}>
             {title}
           </Heading>
           {isNonEmptyReactNode(subtitle) ? (
