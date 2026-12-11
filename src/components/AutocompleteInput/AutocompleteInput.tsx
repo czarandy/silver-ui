@@ -32,6 +32,7 @@ import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {useInputGroup} from 'components/InputGroup';
 import {Tag} from 'components/Tag';
+import useAnnounce from 'hooks/useAnnounce';
 import useMergeRefs from 'hooks/useMergeRefs';
 import {useResolvedSize} from 'internal/SizeContext';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
@@ -263,6 +264,7 @@ export function AutocompleteInput<T extends SearchableItem>({
   const inputRef = useRef<HTMLInputElement>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [queryValue, setQueryValue] = useState('');
+  const {announce, announcer} = useAnnounce();
   const showTag = value != null && !isEditing;
   const fieldStatus = useMemo(
     () =>
@@ -298,6 +300,14 @@ export function AutocompleteInput<T extends SearchableItem>({
     },
     [isDisabled, isReadOnly],
   );
+
+  const clearSelection = (selectedLabel: string): void => {
+    setIsEditing(false);
+    setQueryValue('');
+    onChange(null);
+    inputRef.current?.focus();
+    announce(`Removed ${selectedLabel}`);
+  };
 
   useEffect(() => {
     if (!isReadOnly) {
@@ -346,7 +356,26 @@ export function AutocompleteInput<T extends SearchableItem>({
         </span>
       ) : null}
       {showTag ? (
-        <span className={styles.tagSlot}>
+        // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- Keyboard events bubble from the tag button.
+        <span
+          className={styles.tagSlot}
+          onKeyDown={event => {
+            if (
+              isDisabled ||
+              isReadOnly ||
+              event.defaultPrevented ||
+              (event.key !== 'Backspace' && event.key !== 'Delete')
+            ) {
+              return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            if (hasClear) {
+              clearSelection(value.label);
+            } else {
+              startEditing(value.label);
+            }
+          }}>
           <Tag
             className={styles.tag}
             isDisabled={isDisabled}
@@ -396,14 +425,13 @@ export function AutocompleteInput<T extends SearchableItem>({
           label={`Clear ${label}`}
           onClick={event => {
             event.stopPropagation();
-            setIsEditing(false);
-            onChange(null);
-            inputRef.current?.focus();
+            clearSelection(value.label);
           }}
           size="sm"
           variant="ghost"
         />
       ) : null}
+      {announcer}
     </div>
   );
 
