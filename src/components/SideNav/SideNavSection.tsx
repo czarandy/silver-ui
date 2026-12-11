@@ -4,7 +4,6 @@ import type {CSSProperties, ReactNode, Ref} from 'react';
 import {useId} from 'react';
 import {useSideNavCollapse} from 'components/SideNav/SideNavContext';
 import {Text} from 'components/Text';
-import {VisuallyHidden} from 'components/VisuallyHidden';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
@@ -69,6 +68,8 @@ export function SideNavSection({
   const {isCollapsed} = useSideNavCollapse();
   const id = useId();
   const titleId = `${id}-title`;
+  const subtitleId = `${id}-subtitle`;
+  const hasSubtitle = isNonEmptyReactNode(subtitle);
   const shouldHideHeader = isHeaderHidden || isCollapsed;
   const header = (
     <div className={styles.header}>
@@ -81,7 +82,7 @@ export function SideNavSection({
           weight="semibold">
           {title}
         </Text>
-        {isNonEmptyReactNode(subtitle) ? (
+        {hasSubtitle ? (
           <Text as="span" color="secondary" type="supporting">
             {subtitle}
           </Text>
@@ -95,6 +96,9 @@ export function SideNavSection({
 
   return (
     <div
+      aria-describedby={
+        shouldHideHeader && hasSubtitle ? subtitleId : undefined
+      }
       aria-labelledby={titleId}
       className={cx(
         styles.root,
@@ -108,7 +112,18 @@ export function SideNavSection({
       role="group"
       style={style}>
       {shouldHideHeader ? (
-        <VisuallyHidden id={titleId}>{title}</VisuallyHidden>
+        // `hidden` text still names and describes the group through the ARIA
+        // references, but isn't read a second time as content of the group.
+        <>
+          <span hidden id={titleId}>
+            {title}
+          </span>
+          {hasSubtitle ? (
+            <span hidden id={subtitleId}>
+              {subtitle}
+            </span>
+          ) : null}
+        </>
       ) : (
         header
       )}
