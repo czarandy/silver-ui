@@ -6,6 +6,7 @@ import {Link, type LinkDisplay} from 'components/Link/Link';
 // where a link breaks across lines.
 
 const TEXT = 'Business Associate Agreement';
+const URL_LABEL = `https://example.com/${'a'.repeat(128)}`;
 
 function renderInWidth(width: number, display: LinkDisplay): void {
   render(
@@ -19,18 +20,28 @@ function renderInWidth(width: number, display: LinkDisplay): void {
   );
 }
 
+function renderUrlLink(display: LinkDisplay, isExternalLink: boolean): void {
+  render(
+    <p style={{fontSize: 16, width: 200}}>
+      <Link display={display} href={URL_LABEL} isExternalLink={isExternalLink}>
+        {URL_LABEL}
+      </Link>
+    </p>,
+  );
+}
+
 function lineCount(element: HTMLElement): number {
   return element.getClientRects().length;
 }
 
-function lastWordTop(link: HTMLElement): number {
-  const lastWord = TEXT.slice(TEXT.lastIndexOf(' ') + 1);
+function lastCharacterTop(link: HTMLElement, label: string): number {
+  const lastWord = label.slice(label.lastIndexOf(' ') + 1);
   const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node != null; node = walker.nextNode()) {
     const text = node.textContent ?? '';
     if (text.endsWith(lastWord)) {
       const range = document.createRange();
-      range.setStart(node, text.length - lastWord.length);
+      range.setStart(node, text.length - 1);
       range.setEnd(node, text.length);
       return range.getBoundingClientRect().top;
     }
@@ -60,6 +71,31 @@ describe('Link display', () => {
     expect(lineCount(screen.getByRole('link'))).toBeGreaterThan(1);
   });
 
+  describe.each<LinkDisplay>(['inline-flex', 'inline'])('%s', display => {
+    it.each([false, true])(
+      'wraps a long URL in a narrow container (external: %s)',
+      isExternalLink => {
+        renderUrlLink(display, isExternalLink);
+
+        const paragraph = screen.getByRole('paragraph');
+        const link = screen.getByRole('link');
+        expect(paragraph.scrollWidth).toBe(paragraph.clientWidth);
+        const range = document.createRange();
+        range.selectNodeContents(link);
+        expect(range.getBoundingClientRect().height).toBeGreaterThan(32);
+      },
+    );
+  });
+
+  it('keeps the icon beside the last line of a wrapped inline URL', () => {
+    renderUrlLink('inline', true);
+
+    const link = screen.getByRole('link');
+    expect(
+      Math.abs(iconTop(link) - lastCharacterTop(link, URL_LABEL)),
+    ).toBeLessThan(8);
+  });
+
   it('never leaves the external icon alone on a line', () => {
     // Sweep widths so some put the line break exactly where the icon would
     // no longer fit beside the last word.
@@ -70,7 +106,7 @@ describe('Link display', () => {
       paragraph.style.width = `${width}px`;
 
       expect(
-        Math.abs(iconTop(link) - lastWordTop(link)),
+        Math.abs(iconTop(link) - lastCharacterTop(link, TEXT)),
         `at ${width}px`,
       ).toBeLessThan(8);
     }

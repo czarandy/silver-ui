@@ -12,6 +12,7 @@ export const linkRecipe = cva({
     fontFamily: 'body',
     fontWeight: 'inherit',
     lineHeight: 'normal',
+    overflowWrap: 'anywhere',
     textAlign: 'inherit',
     textDecoration: 'none',
     cursor: 'pointer',
@@ -33,9 +34,8 @@ export const linkRecipe = cva({
     },
   },
   variants: {
-    // `inline-flex` keeps the external-link icon centered beside the text but
-    // makes the whole link one unbreakable box. `inline` lets a link inside a
-    // sentence wrap mid-link like the words around it.
+    // `inline-flex` lays out the link as one box. `inline` lets it wrap with
+    // the surrounding sentence.
     display: {
       'inline-flex': {},
       inline: {display: 'inline'},
