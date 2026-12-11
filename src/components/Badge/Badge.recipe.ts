@@ -5,6 +5,7 @@ export const badgeRecipe = sva({
   base: {
     root: {
       display: 'inline-flex',
+      w: 'fit-content',
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: 'full',
