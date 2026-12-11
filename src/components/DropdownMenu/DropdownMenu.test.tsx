@@ -54,7 +54,7 @@ describe('DropdownMenu', () => {
     expect(onEdit).toHaveBeenCalled();
     expect(
       screen.getByRole('menuitem', {hidden: true, name: 'Delete'}),
-    ).toBeDisabled();
+    ).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('renders dividers', async () => {
@@ -143,16 +143,24 @@ describe('DropdownMenu', () => {
     expect(onArchive).toHaveBeenCalled();
   });
 
-  it('skips aria-disabled items during keyboard navigation', async () => {
+  it('focuses custom aria-disabled items without activating them', async () => {
     const user = userEvent.setup();
+    const onClick = vi.fn();
 
     render(
       <DropdownMenu button={{label: 'Actions'}}>
         <button role="menuitem" type="button">
           First
         </button>
-        <button aria-disabled="true" role="menuitem" type="button">
+        <button
+          aria-disabled="true"
+          onClick={onClick}
+          role="menuitem"
+          type="button">
           Second
+        </button>
+        <button disabled role="menuitem" type="button">
+          Native disabled
         </button>
         <button role="menuitem" type="button">
           Third
@@ -167,6 +175,13 @@ describe('DropdownMenu', () => {
 
     fireEvent.keyDown(first, {key: 'ArrowDown'});
 
+    const second = screen.getByRole('menuitem', {hidden: true, name: 'Second'});
+    expect(second).toHaveFocus();
+    fireEvent.keyDown(second, {key: 'Enter'});
+    fireEvent.keyDown(second, {key: ' '});
+    expect(onClick).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(second, {key: 'ArrowDown'});
     expect(
       screen.getByRole('menuitem', {hidden: true, name: 'Third'}),
     ).toHaveFocus();

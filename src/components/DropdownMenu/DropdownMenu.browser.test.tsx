@@ -1,12 +1,122 @@
-import {render, screen} from '@testing-library/react';
+import {act, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Settings} from 'lucide-react';
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
+import {userEvent as browserUser} from 'vitest/browser';
 import {Avatar} from 'components/Avatar';
 import type {ButtonSize} from 'components/Button';
+import {ContextMenu} from 'components/ContextMenu';
 import {Divider} from 'components/Divider';
 import {DropdownMenu} from 'components/DropdownMenu/DropdownMenu';
 import {DropdownMenuItem} from 'components/DropdownMenu/DropdownMenuItem';
+import type {DropdownMenuOption} from 'components/DropdownMenu/types';
+
+async function press(keys: string): Promise<void> {
+  await act(async () => {
+    await browserUser.keyboard(keys);
+  });
+}
+
+describe.each(['dropdown', 'context'] as const)(
+  'disabled items in a %s menu',
+  kind => {
+    async function openWithKeyboard(
+      items: ReadonlyArray<DropdownMenuOption>,
+    ): Promise<void> {
+      render(
+        kind === 'dropdown' ? (
+          <DropdownMenu button={{label: 'Actions'}} items={items} />
+        ) : (
+          <ContextMenu items={items}>
+            <button type="button">Actions</button>
+          </ContextMenu>
+        ),
+      );
+      const trigger =
+        kind === 'dropdown'
+          ? screen.getByRole('button', {name: 'Actions'})
+          : screen.getByText('Actions');
+      trigger.focus();
+      await press(kind === 'dropdown' ? '{Enter}' : '{Shift>}{F10}{/Shift}');
+      await screen.findByRole('menu');
+    }
+
+    it('opens on the first enabled item and lets navigation reach disabled items', async () => {
+      await openWithKeyboard([
+        {
+          isDisabled: true,
+          label: 'Archive',
+          tooltip: 'Only owners can archive',
+        },
+        {label: 'Copy'},
+        {isDisabled: true, label: 'Pin', selectionMode: 'checkbox'},
+        {isDisabled: true, label: 'Sort', selectionMode: 'radio'},
+      ]);
+      const copy = screen.getByRole('menuitem', {name: 'Copy'});
+      const pin = screen.getByRole('menuitemcheckbox', {name: 'Pin'});
+      const sort = screen.getByRole('menuitemradio', {name: 'Sort'});
+      const archive = screen.getByRole('menuitem', {name: 'Archive'});
+
+      await waitFor(() => expect(copy).toHaveFocus());
+      await press('{ArrowDown}');
+      expect(pin).toHaveFocus();
+      await press('{End}');
+      expect(sort).toHaveFocus();
+      await press('{Home}');
+      expect(archive).toHaveFocus();
+      await press('{ArrowUp}');
+      expect(sort).toHaveFocus();
+    });
+
+    it('lets typeahead reach a disabled item and reveal its tooltip', async () => {
+      await openWithKeyboard([
+        {label: 'Copy'},
+        {
+          isDisabled: true,
+          label: 'Archive',
+          tooltip: 'Only owners can archive',
+        },
+      ]);
+      const copy = screen.getByRole('menuitem', {name: 'Copy'});
+      const archive = screen.getByRole('menuitem', {name: 'Archive'});
+
+      await waitFor(() => expect(copy).toHaveFocus());
+      await press('a');
+      expect(archive).toHaveFocus();
+      expect(archive).toHaveAttribute('aria-disabled', 'true');
+      expect(archive).toHaveAccessibleDescription('Only owners can archive');
+      await screen.findByRole('tooltip');
+    });
+
+    it('focuses the first item when the menu has no enabled items', async () => {
+      await openWithKeyboard([
+        {isDisabled: true, label: 'Archive'},
+        {isDisabled: true, label: 'Remove'},
+      ]);
+
+      const archive = screen.getByRole('menuitem', {name: 'Archive'});
+      await waitFor(() => expect(archive).toHaveFocus());
+    });
+
+    it('ignores Enter, Space and pointer activation on a focused disabled item', async () => {
+      const onClick = vi.fn();
+      await openWithKeyboard([
+        {label: 'Copy'},
+        {isDisabled: true, label: 'Remove', onClick},
+      ]);
+      const copy = screen.getByRole('menuitem', {name: 'Copy'});
+      const remove = screen.getByRole('menuitem', {name: 'Remove'});
+
+      await waitFor(() => expect(copy).toHaveFocus());
+      await press('{ArrowDown}');
+      expect(remove).toHaveFocus();
+      await press('{Enter} ');
+      await browserUser.click(remove, {force: true});
+      expect(onClick).not.toHaveBeenCalled();
+      expect(screen.getByRole('menu')).toBeVisible();
+    });
+  },
+);
 
 // Real-layout tests for the checkable-item gutter. jsdom evaluates neither
 // `:has()` nor layout, so it cannot show whether labels line up.
