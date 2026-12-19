@@ -320,36 +320,33 @@ function getRangeSpanBounds(
   };
 }
 
-function getSelectedTabDate({
-  days,
-  getIsDisabled,
-  month,
-  selectedDate,
-  today,
-  year,
-}: {
-  days: CalendarDay[];
-  getIsDisabled: (date: PlainDate) => boolean;
-  month: number;
-  selectedDate: PlainDate | null;
-  today: PlainDate;
-  year: number;
-}): PlainDate | null {
-  if (
-    selectedDate?.year === year &&
-    selectedDate.month === month &&
-    !getIsDisabled(selectedDate)
-  ) {
-    return selectedDate;
+function getSelectedTabDate(
+  months: PlainDate[],
+  selected: PlainDate | null,
+  today: PlainDate,
+  isDisabled: (date: PlainDate) => boolean,
+): PlainDate | null {
+  for (const candidate of [selected, today]) {
+    if (
+      candidate != null &&
+      months.some(
+        month =>
+          month.year === candidate.year && month.month === candidate.month,
+      ) &&
+      !isDisabled(candidate)
+    ) {
+      return candidate;
+    }
   }
-
-  if (today.year === year && today.month === month && !getIsDisabled(today)) {
-    return today;
+  for (const month of months) {
+    for (let day = 1; day <= month.daysInMonth; day++) {
+      const date = month.with({day});
+      if (!isDisabled(date)) {
+        return date;
+      }
+    }
   }
-
-  return (
-    days.find(day => !day.isOutside && !getIsDisabled(day.date))?.date ?? null
-  );
+  return null;
 }
 
 /**
@@ -420,6 +417,30 @@ export function Calendar({
   const rangeSpanBounds = useMemo(
     () => getRangeSpanBounds(rangeSelectionStart, minRangeSpan, maxRangeSpan),
     [maxRangeSpan, minRangeSpan, rangeSelectionStart],
+  );
+  const isDisabled = useCallback(
+    (date: PlainDate) =>
+      checkDateDisabled(date, {
+        min,
+        max,
+        getIsDateDisabled: getIsDateDisabledProp,
+        rangeSpanBounds,
+      }),
+    [getIsDateDisabledProp, max, min, rangeSpanBounds],
+  );
+
+  // Both grids share a single tab stop, including while choosing a range end.
+  const tabbableDate = useMemo(
+    () =>
+      getSelectedTabDate(
+        visibleMonths,
+        rangeSelectionStart ??
+          (value != null && 'start' in value ? value.start : value) ??
+          null,
+        today,
+        isDisabled,
+      ),
+    [visibleMonths, rangeSelectionStart, value, today, isDisabled],
   );
   const monthYearLabel = useMemo(
     () =>
@@ -608,14 +629,12 @@ export function Calendar({
       <div className={styles.months}>
         {visibleMonths.map(month => (
           <MonthGrid
-            getIsDateDisabled={getIsDateDisabledProp}
+            getIsDisabled={isDisabled}
             hasOutsideDays={hasOutsideDays}
             hasVariableRowCount={hasVariableRowCount}
             hasWeekNumbers={hasWeekNumbers}
             hoveredDate={hoveredDate}
             key={month.toString()}
-            max={max}
-            min={min}
             mode={mode}
             month={month}
             onDayClick={handleDayClick}
@@ -626,7 +645,7 @@ export function Calendar({
             onPendingFocusHandled={handlePendingFocusHandled}
             pendingFocus={pendingFocus}
             rangeSelectionStart={rangeSelectionStart}
-            rangeSpanBounds={rangeSpanBounds}
+            tabbableDate={tabbableDate}
             today={today}
             value={value}
             weekStartsOn={weekStartsOn}
@@ -638,13 +657,11 @@ export function Calendar({
 }
 
 interface MonthGridProps {
-  getIsDateDisabled?: (date: PlainDate) => boolean;
+  getIsDisabled: (date: PlainDate) => boolean;
   hasOutsideDays: boolean;
   hasVariableRowCount: boolean;
   hasWeekNumbers: boolean;
   hoveredDate: PlainDate | null;
-  max?: PlainDate;
-  min?: PlainDate;
   mode: 'single' | 'range';
   month: PlainDate;
   onDayClick: (date: PlainDate) => void;
@@ -655,7 +672,7 @@ interface MonthGridProps {
   onPendingFocusHandled: () => void;
   pendingFocus: PlainDate | null;
   rangeSelectionStart: PlainDate | null;
-  rangeSpanBounds: RangeSpanBounds | null;
+  tabbableDate: PlainDate | null;
   today: PlainDate;
   value: DateRange | PlainDate | undefined;
   weekStartsOn: DayOfWeek;
@@ -667,9 +684,8 @@ const MonthGrid = memo(function MonthGrid({
   mode,
   rangeSelectionStart,
   hoveredDate,
-  min,
-  max,
-  getIsDateDisabled: getIsDateDisabledProp,
+  getIsDisabled: isDisabled,
+  tabbableDate,
   hasOutsideDays,
   hasWeekNumbers,
   hasVariableRowCount,
@@ -682,7 +698,6 @@ const MonthGrid = memo(function MonthGrid({
   onNavigateYear,
   pendingFocus,
   onPendingFocusHandled,
-  rangeSpanBounds,
 }: MonthGridProps): React.JSX.Element {
   const {dayNames, weeks} = useMemo(
     () =>
@@ -694,28 +709,7 @@ const MonthGrid = memo(function MonthGrid({
       }),
     [hasVariableRowCount, month.month, month.year, weekStartsOn],
   );
-  const days = weeks.flat();
-  const isDisabled = useCallback(
-    (date: PlainDate) =>
-      checkDateDisabled(date, {
-        min,
-        max,
-        getIsDateDisabled: getIsDateDisabledProp,
-        rangeSpanBounds,
-      }),
-    [getIsDateDisabledProp, max, min, rangeSpanBounds],
-  );
-  const selectedDate =
-    (value != null && 'start' in value ? value.start : value) ?? null;
-  const tabbableDate = getSelectedTabDate({
-    days,
-    getIsDisabled: isDisabled,
-    month: month.month,
-    selectedDate,
-    today,
-    year: month.year,
-  });
-
+  const selectedDate = value != null && 'year' in value ? value : null;
   const getFocusedDate = useCallback((): PlainDate | null => {
     const activeElement = document.activeElement as HTMLElement | null;
     const date = activeElement?.dataset.date;
@@ -861,6 +855,7 @@ const MonthGrid = memo(function MonthGrid({
                     }
                     isSelectingRange={isSelectingRange}
                     isTabbable={
+                      !day.isOutside &&
                       tabbableDate != null &&
                       plainDateIsEqual(tabbableDate, day.date)
                     }
@@ -1000,6 +995,7 @@ const DayCell = memo(function DayCell({
           isSelected || isInRange || isPendingRangeStart || undefined
         }
         className={styles.day}
+        data-autofocus={isTabbable ? 'true' : undefined}
         data-date={day.date.toString()}
         data-range-span-disabled={
           (isPendingRangeStart && isDisabledFromProps) || undefined

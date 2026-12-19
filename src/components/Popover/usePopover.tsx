@@ -210,7 +210,14 @@ export function usePopover({
       autoFocusFrameRef.current = requestAnimationFrame(() => {
         autoFocusFrameRef.current = null;
         const activeElementBeforeFocus = document.activeElement;
-        focusFirst();
+        // Honor a declared focus target only after the native layer is shown.
+        const initial = contentRef.current?.querySelector<HTMLElement>(
+          '[data-autofocus="true"]',
+        );
+        initial?.focus();
+        if (initial == null || document.activeElement !== initial) {
+          focusFirst();
+        }
         const activeElementAfterFocus = document.activeElement;
 
         if (

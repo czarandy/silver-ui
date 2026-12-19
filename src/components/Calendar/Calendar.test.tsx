@@ -957,3 +957,26 @@ describe('Calendar', () => {
     ).toHaveFocus();
   });
 });
+
+it('uses one tab stop across months and follows the new range start', async () => {
+  const user = userEvent.setup();
+  const start = plainDateCreate(2026, 6, 12);
+  render(
+    <Calendar
+      hasAutoFocus
+      mode="range"
+      numberOfMonths={2}
+      onChange={vi.fn()}
+      value={{start, end: plainDateCreate(2026, 6, 14)}}
+      viewDate={plainDateCreate(2026, 5, 1)}
+    />,
+  );
+  const stops = () =>
+    screen.getAllByRole('gridcell').filter(day => day.tabIndex === 0);
+  expect(stops()).toHaveLength(1);
+  expect(stops()[0]).toHaveFocus();
+  expect(stops()[0]).toHaveAttribute('data-date', '2026-06-12');
+  await user.click(screen.getByRole('gridcell', {name: /May 20, 2026/}));
+  expect(stops()).toHaveLength(1);
+  expect(stops()[0]).toHaveAttribute('data-date', '2026-05-20');
+});
