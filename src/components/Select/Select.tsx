@@ -359,7 +359,7 @@ export function Select<TAuxiliaryData = unknown>({
     handleTriggerBlur,
     handleTriggerClick,
     handleTriggerFocus,
-    handleTriggerPointerDown,
+    handleTriggerMouseDown,
     highlightedValue,
     inputId,
     isInteractionDisabled,
@@ -564,7 +564,7 @@ export function Select<TAuxiliaryData = unknown>({
       onClickCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
       onFocusCapture={isReadOnly ? blurReadOnlyInteraction : undefined}
       onKeyDownCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
-      onPointerDown={handleTriggerPointerDown}
+      onMouseDown={handleTriggerMouseDown}
       onPointerDownCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
       ref={combinedTriggerRef}
       style={inputGroup != null ? style : undefined}>
@@ -613,6 +613,7 @@ export function Select<TAuxiliaryData = unknown>({
           onClick={event => {
             event.stopPropagation();
             onChange(null, null);
+            buttonRef.current?.focus({preventScroll: true});
           }}
           size="sm"
           variant="ghost"

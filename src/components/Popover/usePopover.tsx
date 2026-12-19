@@ -154,7 +154,10 @@ export function usePopover({
 }: UsePopoverOptions = {}): UsePopoverReturn {
   const skipAutoFocusRef = useRef(false);
   const autoFocusFrameRef = useRef<number | null>(null);
-  const restoreFocusTargetRef = useRef<HTMLElement | null>(null);
+  const restoreFocusTargetRef = useRef<{
+    target: HTMLElement;
+    content: HTMLElement;
+  } | null>(null);
 
   const restoreFocus = useCallback(() => {
     if (autoFocusFrameRef.current != null) {
@@ -162,8 +165,19 @@ export function usePopover({
       autoFocusFrameRef.current = null;
     }
 
-    restoreFocusTargetRef.current?.focus();
+    const restore = restoreFocusTargetRef.current;
     restoreFocusTargetRef.current = null;
+    if (restore != null) {
+      const {activeElement, body} = restore.target.ownerDocument;
+      // Light dismiss may already have put focus on another control.
+      if (
+        activeElement == null ||
+        activeElement === body ||
+        restore.content.contains(activeElement)
+      ) {
+        restore.target.focus();
+      }
+    }
   }, []);
 
   // Guards against a light-dismiss close immediately re-opening the popover.
@@ -218,7 +232,10 @@ export function usePopover({
           activeElementAfterFocus !== activeElementBeforeFocus &&
           contentRef.current?.contains(activeElementAfterFocus) === true
         ) {
-          restoreFocusTargetRef.current = previouslyFocusedElement;
+          restoreFocusTargetRef.current = {
+            target: previouslyFocusedElement,
+            content: contentRef.current,
+          };
         }
       });
     }

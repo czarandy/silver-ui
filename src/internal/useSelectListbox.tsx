@@ -112,7 +112,7 @@ export type UseSelectListboxResult<TOption extends SelectListboxOptionData> = {
   handleTriggerBlur: () => void;
   handleTriggerClick: () => void;
   handleTriggerFocus: () => void;
-  handleTriggerPointerDown: () => void;
+  handleTriggerMouseDown: () => void;
   highlightedValue: string | null;
   inputId: string;
   isInteractionDisabled: boolean;
@@ -169,6 +169,7 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
   //   focus-to-open, and `handleTriggerBlur` re-arms it once focus has settled
   //   outside the field.
   const isPointerPressRef = useRef(false);
+  const openedOnFocusRef = useRef(false);
   const isFocusOpenAllowedRef = useRef(true);
 
   // Explicit close paths go through here, so focus-to-open is disarmed before
@@ -342,7 +343,8 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
     [optionByValue, setHighlightedValue],
   );
 
-  const handleTriggerPointerDown = useCallback((): void => {
+  const handleTriggerMouseDown = useCallback((): void => {
+    // Use mousedown, which also fires just before focus on a touch tap.
     // The focus that belongs to this press lands before the frame is out; by
     // the next one the click has had its say and the flag is spent, whether or
     // not the press ever became a click.
@@ -359,9 +361,14 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
 
     // Clicks on the trigger wrapper may leave focus outside the button.
     // Focus it before the popover records where to restore focus on close.
+    // A label forwards a click just after focusing its associated button.
+    if (openedOnFocusRef.current) {
+      return;
+    }
+    const wasPressed = isPointerPressRef.current;
     isPointerPressRef.current = true;
     buttonRef.current?.focus({preventScroll: true});
-    isPointerPressRef.current = false;
+    isPointerPressRef.current = wasPressed;
     requestOpenChange(!isOpen);
   }, [isInteractionDisabled, isOpen, isReadOnly, requestOpenChange]);
 
@@ -377,6 +384,10 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
       return;
     }
 
+    openedOnFocusRef.current = true;
+    requestAnimationFrame(() => {
+      openedOnFocusRef.current = false;
+    });
     requestOpenChange(true);
   }, [
     hasEntriesOnFocus,
@@ -415,7 +426,7 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
     handleTriggerBlur,
     handleTriggerClick,
     handleTriggerFocus,
-    handleTriggerPointerDown,
+    handleTriggerMouseDown,
     highlightedValue,
     inputId,
     isInteractionDisabled,

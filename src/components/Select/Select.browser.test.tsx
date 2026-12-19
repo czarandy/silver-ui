@@ -192,6 +192,7 @@ describe('trigger focus', () => {
       ).toBeVisible();
       expect(trigger).toHaveFocus();
 
+      expect(trigger.matches(':focus-visible')).toBe(false);
       const apple = screen.getByRole('option', {name: 'Apple'});
       await act(async () => {
         await browserUser.keyboard('{ArrowDown}');
@@ -238,7 +239,9 @@ describe('trigger focus', () => {
     await act(async () => {
       await browserUser.click(wrapper, {position});
     });
-    expect(screen.getByLabelText('Search Fruit')).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByLabelText('Search Fruit')).toHaveFocus(),
+    );
 
     const banana = screen.getByRole('option', {name: 'Banana'});
     await act(async () => {
@@ -250,5 +253,96 @@ describe('trigger focus', () => {
     );
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveFocus();
+  });
+});
+
+describe('focus on dismiss', () => {
+  const common = {
+    label: 'Fruit',
+    options: ['Apple', 'Banana'],
+    onChange: vi.fn(),
+  };
+  async function clickChevron(label = 'Fruit') {
+    const trigger = screen.getByRole('combobox', {name: label});
+    // eslint-disable-next-line testing-library/no-node-access -- the chevron is a decorative sibling
+    await browserUser.click(trigger.nextElementSibling!);
+    await waitFor(() =>
+      expect(screen.getByLabelText('Search ' + label)).toHaveFocus(),
+    );
+    return trigger;
+  }
+  describe.each(['Select', 'MultiSelect'])('%s', kind => {
+    it.each(['textbox', 'button'])(
+      'leaves focus on an outside %s',
+      async role => {
+        render(
+          <div style={{display: 'flex', gap: 40}}>
+            {kind === 'Select' ? (
+              <Select {...common} hasSearch value={null} />
+            ) : (
+              <MultiSelect {...common} hasSearch value={[]} />
+            )}
+            {role === 'textbox' ? (
+              <input aria-label="Next" />
+            ) : (
+              <button type="button">Next</button>
+            )}
+          </div>,
+        );
+        const trigger = await clickChevron();
+        const other = screen.getByRole(role, {name: 'Next'});
+        await browserUser.click(other);
+        await waitFor(() =>
+          expect(trigger).toHaveAttribute('aria-expanded', 'false'),
+        );
+        expect(other).toHaveFocus();
+      },
+    );
+    it('returns focus to the trigger on clear', async () => {
+      render(
+        kind === 'Select' ? (
+          <Select {...common} hasClear value="Apple" />
+        ) : (
+          <MultiSelect {...common} hasClear value={['Apple']} />
+        ),
+      );
+      await browserUser.click(
+        screen.getByRole('button', {name: 'Clear Fruit'}),
+      );
+      expect(screen.getByRole('combobox')).toHaveFocus();
+    });
+  });
+  it('keeps focus in a second Select and restores it on Escape', async () => {
+    render(
+      <div style={{display: 'flex', gap: 40}}>
+        <Select {...common} hasSearch value={null} />
+        <Select {...common} hasSearch label="Other" value={null} />
+      </div>,
+    );
+    const first = await clickChevron();
+    const second = await clickChevron('Other');
+    expect(first).toHaveAttribute('aria-expanded', 'false');
+    await browserUser.keyboard('{Escape}');
+    await waitFor(() => expect(second).toHaveFocus());
+  });
+  it('opens once when the label forwards a click', async () => {
+    render(<Select {...common} hasEntriesOnFocus value={null} />);
+    await browserUser.click(screen.getByText('Fruit'));
+    expect(screen.getByRole('combobox')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  });
+  it('keeps the MultiSelect keyboard target after clicking an option', async () => {
+    render(<MultiSelect {...common} value={[]} />);
+    const input = screen.getByRole('combobox');
+    await browserUser.click(input);
+    await browserUser.click(screen.getByRole('option', {name: 'Apple'}));
+    await browserUser.keyboard('{ArrowDown}');
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute(
+      'aria-activedescendant',
+      screen.getByRole('option', {name: 'Banana'}).id,
+    );
   });
 });

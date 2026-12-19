@@ -421,7 +421,7 @@ export function MultiSelect({
     handleTriggerBlur,
     handleTriggerClick,
     handleTriggerFocus,
-    handleTriggerPointerDown,
+    handleTriggerMouseDown,
     highlightedValue,
     inputId,
     isInteractionDisabled,
@@ -601,6 +601,7 @@ export function MultiSelect({
         id={getOptionId(option.value)}
         key={option.value}
         onClick={option.isDisabled ? undefined : handleOptionClick}
+        onMouseDown={event => event.preventDefault()}
         onMouseEnter={handleOptionMouseEnter}
         role="option"
         tabIndex={isHighlighted ? 0 : -1}>
@@ -718,7 +719,7 @@ export function MultiSelect({
       onClickCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
       onFocusCapture={isReadOnly ? blurReadOnlyInteraction : undefined}
       onKeyDownCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
-      onPointerDown={handleTriggerPointerDown}
+      onMouseDown={handleTriggerMouseDown}
       onPointerDownCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
       ref={combinedTriggerRef}
       style={inputGroup != null ? style : undefined}>
@@ -765,6 +766,7 @@ export function MultiSelect({
           onClick={event => {
             event.stopPropagation();
             onChange([]);
+            buttonRef.current?.focus({preventScroll: true});
           }}
           size="sm"
           variant="ghost"
