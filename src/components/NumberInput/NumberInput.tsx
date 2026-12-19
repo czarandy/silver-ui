@@ -59,7 +59,8 @@ type NumberInputBaseProps = {
    */
   description?: ReactNode;
   /**
-   * Content rendered after the input, before the status icon.
+   * Content rendered after the input, before the spinner, status icon and
+   * Clear button. Tab reaches focusable end content before Clear.
    */
   endContent?: ReactNode;
   /**

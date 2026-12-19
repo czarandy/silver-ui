@@ -788,3 +788,22 @@ describe('NumberInput empty values', () => {
     );
   });
 });
+
+it('tabs through focusable end content before Clear', async () => {
+  const user = userEvent.setup();
+  render(
+    <NumberInput
+      endContent={<button type="button">Units</button>}
+      hasClear
+      label="Amount"
+      onChange={vi.fn()}
+      value={5}
+    />,
+  );
+  await user.tab();
+  expect(screen.getByLabelText('Amount')).toHaveFocus();
+  await user.tab();
+  expect(screen.getByRole('button', {name: 'Units'})).toHaveFocus();
+  await user.tab();
+  expect(screen.getByRole('button', {name: 'Clear Amount'})).toHaveFocus();
+});
