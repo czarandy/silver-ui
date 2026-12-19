@@ -22,9 +22,9 @@ import {
   type InputSize,
   type InputStatus,
 } from 'components/Field';
-import {InputEndContent} from 'components/Field/InputEndContent';
 import {inputRecipe, inputStyles} from 'components/Field/inputStyles';
 import {getDescribedBy, getStatusMessageID} from 'components/Field/inputUtils';
+import {InputEndContent} from 'components/Field/internal/InputEndContent';
 import {useFieldset} from 'components/Fieldset';
 import type {IconComponent} from 'components/Icon';
 import {Popover} from 'components/Popover';
