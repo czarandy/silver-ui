@@ -21,11 +21,10 @@ export interface ScheduleEventPopoverRenderProps<
 
 export interface ScheduleEventPopoverPluginOptions<TAuxiliaryData = unknown> {
   /**
-   * When `true`, custom popover content receives the standard visually hidden
-   * close affordance and Dialog context. A nested `LayoutHeader` uses that
-   * context to append its automatic close button. This option only applies
-   * when `renderContent` is provided; the built-in content continues to render
-   * its own close button.
+   * When enabled for custom content, adds a visually hidden close button
+   * and lets the popover's LayoutHeader render its own close button. The
+   * header can name the popover with or without this option. Built-in
+   * content always renders its own close button.
    *
    * @default false
    */
