@@ -92,13 +92,16 @@ export function useHoverCard({
     // tooltip — the closed content must stay mounted for screen readers that
     // read descriptions without ever opening the card.
     isLazy: false,
-    onFocusIn: () => {
+    onFocusIn: event => {
       if (isEscapeDismissingRef.current) {
         isEscapeDismissingRef.current = false;
         return false;
       }
 
-      return true;
+      // Like a tooltip, only keyboard focus opens the card: a pointer press
+      // that focuses the trigger must not skip the hover delay.
+      const target = event.target as HTMLElement;
+      return target.matches(':focus-visible');
     },
     onFocusOut: event => {
       const relatedTarget = event.relatedTarget as HTMLElement | null;
