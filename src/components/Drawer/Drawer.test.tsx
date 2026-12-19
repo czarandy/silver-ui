@@ -7,6 +7,7 @@ import {Drawer} from 'components/Drawer/Drawer';
 import {drawerRecipe} from 'components/Drawer/Drawer.recipe';
 import {useDrawer} from 'components/Drawer/useDrawer';
 import {Layout, LayoutContent, LayoutHeader} from 'components/Layout';
+import {PopoverHeaderContext} from 'internal/PopoverHeaderContext';
 import {SizeContext} from 'internal/SizeContext';
 
 beforeAll(() => {
@@ -958,4 +959,18 @@ describe('drawerRecipe animation atoms', () => {
     expect(atoms).not.toContain('silver-d_flex');
     expect(atoms).not.toContain('[&[open]]:silver-d_flex');
   });
+});
+
+it('isolates its header from an enclosing popover', () => {
+  render(
+    <PopoverHeaderContext value={{titleId: 'outer', hasCloseButton: false}}>
+      <Drawer isOpen label="Settings" onOpenChange={() => {}}>
+        <LayoutHeader title="Nested" />
+      </Drawer>
+    </PopoverHeaderContext>,
+  );
+  const heading = screen.getByRole('heading', {name: 'Nested'});
+  expect(heading.id).not.toBe('outer');
+  expect(heading.id).not.toBe('');
+  expect(heading).toHaveAttribute('data-dialog-autofocus', 'true');
 });

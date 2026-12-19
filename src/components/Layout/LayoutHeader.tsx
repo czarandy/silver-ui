@@ -2,6 +2,7 @@
 
 import {X} from 'lucide-react';
 import type {CSSProperties, ReactNode, Ref} from 'react';
+import {use} from 'react';
 import {Button} from 'components/Button';
 import {useDialogContext} from 'components/Dialog/DialogContext';
 import {
@@ -10,6 +11,7 @@ import {
 } from 'components/Layout/Layout.recipe';
 import {useLayoutRegions} from 'components/Layout/LayoutContext';
 import {Heading, Text, type HeadingLevel} from 'components/Text';
+import {PopoverHeaderContext} from 'internal/PopoverHeaderContext';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import type {SpacingToken} from 'internal/spacingTokens';
 import {toPixelSize, type SizeValue} from 'internal/toPixelSize';
@@ -118,15 +120,16 @@ export function LayoutHeader({
   title,
 }: LayoutHeaderProps): React.JSX.Element {
   const regions = useLayoutRegions();
-  const dialogContext = useDialogContext();
+  const popover = use(PopoverHeaderContext);
+  const dialog = useDialogContext();
+  const dialogContext =
+    popover === undefined || popover?.hasCloseButton ? dialog : null;
   const hasDivider = regions?.hasDividers ?? false;
   const rootStyle: CSSProperties = {height: toPixelSize(height), ...style};
   const classes = layoutHeaderRecipe({align, hasDivider});
-  const hasDialogActions =
-    dialogContext != null && dialogContext.hasCloseButton !== false;
 
   const closeButton =
-    hasDialogActions && hasCloseButton ? (
+    dialogContext != null && hasCloseButton ? (
       <Button
         className={classes.closeButton}
         icon={X}
@@ -152,11 +155,10 @@ export function LayoutHeader({
         <div className={classes.titleArea}>
           <Heading
             accessibilityLevel={accessibilityLevel}
-            data-dialog-autofocus={hasDialogActions ? 'true' : undefined}
-            id={dialogContext?.titleId}
+            data-dialog-autofocus={dialogContext != null ? 'true' : undefined}
+            id={popover?.titleId ?? dialogContext?.titleId}
             level={level}
-            ref={dialogContext?.titleRef}
-            tabIndex={hasDialogActions ? -1 : undefined}>
+            tabIndex={dialogContext != null ? -1 : undefined}>
             {title}
           </Heading>
           {isNonEmptyReactNode(subtitle) ? (

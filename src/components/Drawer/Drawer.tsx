@@ -6,6 +6,7 @@ import {DialogContext} from 'components/Dialog/DialogContext';
 import {drawerRecipe} from 'components/Drawer/Drawer.recipe';
 import useMergeRefs from 'hooks/useMergeRefs';
 import {LayerContext} from 'internal/LayerContext';
+import {PopoverHeaderBoundary} from 'internal/PopoverHeaderContext';
 import {SizeContext} from 'internal/SizeContext';
 import {
   resolveDismissBehavior,
@@ -190,7 +191,9 @@ export function Drawer({
       <LayerContext value={layerContextValue}>
         <SizeContext value={null}>
           <DialogContext value={dialogContextValue}>
-            <div className={classes.inner}>{children}</div>
+            <PopoverHeaderBoundary isDialog>
+              <div className={classes.inner}>{children}</div>
+            </PopoverHeaderBoundary>
           </DialogContext>
         </SizeContext>
       </LayerContext>

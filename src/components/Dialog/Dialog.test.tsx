@@ -13,6 +13,7 @@ import {Dialog, type DialogPosition} from 'components/Dialog/Dialog';
 import {dialogRecipe} from 'components/Dialog/Dialog.recipe';
 import {useDialog} from 'components/Dialog/useDialog';
 import {LayoutHeader} from 'components/Layout';
+import {PopoverHeaderContext} from 'internal/PopoverHeaderContext';
 import {SizeContext} from 'internal/SizeContext';
 
 beforeAll(() => {
@@ -802,4 +803,18 @@ describe('Dialog empty label', () => {
     const dialog = screen.getByRole('dialog', {name: 'Preferences'});
     expect(dialog).not.toHaveAttribute('aria-label');
   });
+});
+
+it('isolates its header from an enclosing popover', () => {
+  render(
+    <PopoverHeaderContext value={{titleId: 'outer', hasCloseButton: false}}>
+      <Dialog isOpen onOpenChange={() => {}}>
+        <LayoutHeader title="Nested" />
+      </Dialog>
+    </PopoverHeaderContext>,
+  );
+  const heading = screen.getByRole('heading', {name: 'Nested'});
+  expect(heading.id).not.toBe('outer');
+  expect(heading.id).not.toBe('');
+  expect(heading).toHaveAttribute('data-dialog-autofocus', 'true');
 });

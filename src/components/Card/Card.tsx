@@ -1,5 +1,6 @@
 import type {ComponentPropsWithRef} from 'react';
 import {cardRecipe} from 'components/Card/Card.recipe';
+import {PopoverHeaderBoundary} from 'internal/PopoverHeaderContext';
 import type {SpacingToken} from 'internal/spacingTokens';
 import {cx} from 'utils/cx';
 
@@ -69,7 +70,7 @@ export function Card({
       data-testid={dataTestId}
       ref={ref}
       style={style}>
-      {children}
+      <PopoverHeaderBoundary>{children}</PopoverHeaderBoundary>
     </div>
   );
 }

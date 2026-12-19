@@ -6,13 +6,13 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
   type ReactNode,
   type RefCallback,
 } from 'react';
 import {Button} from 'components/Button';
 import {DialogContext} from 'components/Dialog/DialogContext';
 import {VisuallyHidden} from 'components/VisuallyHidden';
+import {PopoverHeaderContext} from 'internal/PopoverHeaderContext';
 import {useFocusTrap} from 'internal/useFocusTrap';
 import {useLayer, type ContextRenderProps} from 'internal/useLayer';
 import {css} from 'styled-system/css';
@@ -57,7 +57,6 @@ export interface UsePopoverOptions {
   isLazy?: boolean;
   /**
    * Accessible label applied to the popover content via `aria-label`.
-   * When omitted or blank, a dialog uses its LayoutHeader title if present.
    */
   label?: string;
   /**
@@ -157,9 +156,6 @@ export function usePopover({
   const skipAutoFocusRef = useRef(false);
   const autoFocusFrameRef = useRef<number | null>(null);
   const restoreFocusTargetRef = useRef<HTMLElement | null>(null);
-  const [titleElement, setTitleElement] = useState<HTMLHeadingElement | null>(
-    null,
-  );
 
   const restoreFocus = useCallback(() => {
     if (autoFocusFrameRef.current != null) {
@@ -250,7 +246,6 @@ export function usePopover({
 
   const dialogContextValue = useMemo(
     () => ({
-      hasCloseButton,
       onOpenChange: (isNextOpen: boolean) => {
         if (isNextOpen) {
           show();
@@ -259,14 +254,17 @@ export function usePopover({
         }
       },
       titleId: `${layer.id}-title`,
-      titleRef: setTitleElement,
     }),
-    [hasCloseButton, layer, show],
+    [layer, show],
   );
-  const labelledBy =
-    role === 'dialog' && !label?.trim() && titleElement != null
-      ? dialogContextValue.titleId
-      : undefined;
+
+  const header = useMemo(
+    () =>
+      role === 'dialog'
+        ? {titleId: dialogContextValue.titleId, hasCloseButton}
+        : null,
+    [role, dialogContextValue.titleId, hasCloseButton],
+  );
 
   const toggle = useCallback(() => {
     if (layer.isOpen) {
@@ -281,12 +279,12 @@ export function usePopover({
     (children: ReactNode, props?: ContextRenderProps): ReactNode => {
       const surface = (
         <div
-          aria-label={label}
-          aria-labelledby={labelledBy}
+          aria-label={label?.trim() ? label : undefined}
+          aria-labelledby={label?.trim() ? undefined : header?.titleId}
           className={hasSurface ? styles.surface : undefined}
           ref={contentRef}
           role={role}>
-          {children}
+          <PopoverHeaderContext value={header}>{children}</PopoverHeaderContext>
           {hasCloseButton ? (
             <VisuallyHidden>
               <Button
@@ -303,7 +301,7 @@ export function usePopover({
       );
 
       return layer.render(
-        role === 'dialog' ? (
+        hasCloseButton && role === 'dialog' ? (
           <DialogContext value={dialogContextValue}>{surface}</DialogContext>
         ) : (
           surface
@@ -320,8 +318,8 @@ export function usePopover({
       dialogContextValue,
       hasCloseButton,
       hasSurface,
+      header,
       label,
-      labelledBy,
       layer,
       role,
     ],
