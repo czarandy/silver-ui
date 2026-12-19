@@ -32,6 +32,8 @@ describe('TextInput', () => {
 
     const clearButton = screen.getByRole('button', {name: 'Clear Name'});
     expect(clearButton).toHaveClass(inputStyles.clearButton);
+    // eslint-disable-next-line testing-library/no-node-access -- the trailing offset requires the last slot
+    expect(clearButton.parentElement?.lastElementChild).toBe(clearButton);
     await user.click(clearButton);
     expect(onChange).toHaveBeenCalledWith('', null);
     expect(screen.getByRole('textbox', {name: 'Name'})).toHaveFocus();

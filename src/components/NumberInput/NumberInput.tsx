@@ -1,6 +1,6 @@
 'use client';
 
-import {ChevronDown, ChevronUp, X} from 'lucide-react';
+import {ChevronDown, ChevronUp} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -15,7 +15,6 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import {Button} from 'components/Button';
 import {
   Field,
   getNecessity,
@@ -23,17 +22,13 @@ import {
   type InputSize,
   type InputStatus,
 } from 'components/Field';
+import {InputEndContent} from 'components/Field/InputEndContent';
 import {inputRecipe, inputStyles} from 'components/Field/inputStyles';
-import {
-  getDescribedBy,
-  getStatusIcon,
-  getStatusMessageID,
-} from 'components/Field/inputUtils';
+import {getDescribedBy, getStatusMessageID} from 'components/Field/inputUtils';
 import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {useInputGroup} from 'components/InputGroup';
 import {numberInputRecipe} from 'components/NumberInput/NumberInput.recipe';
-import {Spinner} from 'components/Spinner';
 import useMergeRefs from 'hooks/useMergeRefs';
 import {useResolvedSize} from 'internal/SizeContext';
 import {isComposingEvent} from 'internal/isComposingEvent';
@@ -625,23 +620,17 @@ export function NumberInput({
       {isNonEmptyReactNode(units) ? (
         <span className={styles.units}>{units}</span>
       ) : null}
-      {endContent}
-      {isLoading ? <Spinner size="sm" /> : null}
-      {status != null ? (
-        <span className={inputStyles.iconSlot}>
-          {getStatusIcon(status.type)}
-        </span>
-      ) : null}
-      {hasClear === true && value != null && !isDisabled && !isReadOnly ? (
-        <Button
-          icon={X}
-          isIconOnly
-          label={`Clear ${label}`}
-          onClick={() => onChange(null)}
-          size="sm"
-          variant="ghost"
-        />
-      ) : null}
+      <InputEndContent
+        clear={
+          hasClear === true && !isDisabled && !isReadOnly
+            ? {label, isVisible: value != null, onClick: () => onChange(null)}
+            : undefined
+        }
+        endContent={endContent}
+        hasStepper
+        isLoading={isLoading}
+        status={status}
+      />
       {isReadOnly ? null : (
         <span className={numberInputStyles.stepper}>
           <button

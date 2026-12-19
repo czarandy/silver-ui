@@ -14,6 +14,22 @@ describe('NumberInput clear button layout', () => {
     value: 42,
   } satisfies NumberInputProps;
 
+  it('keeps the suffix still when Clear disappears', () => {
+    const input = {
+      ...props,
+      endContent: <span>Suffix</span>,
+      status: {type: 'error'} as const,
+    };
+    const {rerender} = render(<NumberInput {...input} />);
+    const left = screen.getByText('Suffix').getBoundingClientRect().left;
+    rerender(<NumberInput {...input} value={null} />);
+    expect(screen.getByText('Suffix').getBoundingClientRect().left).toBeCloseTo(
+      left,
+    );
+    expect(
+      screen.queryByRole('button', {name: /Clear/}),
+    ).not.toBeInTheDocument();
+  });
   it.each<{
     name: string;
     adornment: Pick<NumberInputProps, 'endContent' | 'isLoading' | 'status'>;

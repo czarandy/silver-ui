@@ -1,6 +1,6 @@
 'use client';
 
-import {CalendarIcon, X} from 'lucide-react';
+import {CalendarIcon} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -22,16 +22,12 @@ import {
   type InputSize,
   type InputStatus,
 } from 'components/Field';
+import {InputEndContent} from 'components/Field/InputEndContent';
 import {inputRecipe, inputStyles} from 'components/Field/inputStyles';
-import {
-  getDescribedBy,
-  getStatusIcon,
-  getStatusMessageID,
-} from 'components/Field/inputUtils';
+import {getDescribedBy, getStatusMessageID} from 'components/Field/inputUtils';
 import {useFieldset} from 'components/Fieldset';
 import type {IconComponent} from 'components/Icon';
 import {Popover} from 'components/Popover';
-import {Spinner} from 'components/Spinner';
 import useMergeRefs from 'hooks/useMergeRefs';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {parseDateInput} from 'internal/parseDateInput';
@@ -449,27 +445,19 @@ export function DateInput({
           type="text"
           value={displayValue}
         />
-        {hasClear &&
-        value != null &&
-        !isDisabled &&
-        !isReadOnly &&
-        !isLoading ? (
-          <Button
-            className={status == null ? inputStyles.clearButton : undefined}
-            icon={X}
-            isIconOnly
-            label={`Clear ${label}`}
-            onClick={handleClear}
-            size="sm"
-            variant="ghost"
-          />
-        ) : null}
-        {isLoading ? <Spinner size="sm" /> : null}
-        {status != null ? (
-          <span className={inputStyles.iconSlot}>
-            {getStatusIcon(status.type)}
-          </span>
-        ) : null}
+        <InputEndContent
+          clear={
+            hasClear === true && !isDisabled && !isReadOnly
+              ? {
+                  label,
+                  isVisible: value != null && !isLoading,
+                  onClick: handleClear,
+                }
+              : undefined
+          }
+          isLoading={isLoading}
+          status={status}
+        />
       </div>
     </Field>
   );

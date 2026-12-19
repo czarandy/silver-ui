@@ -10,6 +10,22 @@ describe('TextInput clear button layout', () => {
     value: 'Ada',
   } satisfies TextInputProps;
 
+  it('keeps the suffix still when Clear disappears', () => {
+    const input = {
+      ...props,
+      endContent: <span>Suffix</span>,
+      status: {type: 'error'} as const,
+    };
+    const {rerender} = render(<TextInput {...input} />);
+    const left = screen.getByText('Suffix').getBoundingClientRect().left;
+    rerender(<TextInput {...input} value={''} />);
+    expect(screen.getByText('Suffix').getBoundingClientRect().left).toBeCloseTo(
+      left,
+    );
+    expect(
+      screen.queryByRole('button', {name: /Clear/}),
+    ).not.toBeInTheDocument();
+  });
   it.each<{name: string; adornment: Partial<TextInputProps>}>([
     {name: 'loading', adornment: {isLoading: true}},
     {name: 'a status', adornment: {status: {type: 'error'}}},
