@@ -6,7 +6,7 @@ import {Link, type LinkDisplay} from 'components/Link/Link';
 // where a link breaks across lines.
 
 const TEXT = 'Business Associate Agreement';
-const URL_LABEL = `https://example.com/${'a'.repeat(128)}`;
+const URL_LABEL = `https://example.com/${'a'.repeat(128)}z`;
 
 function renderInWidth(width: number, display: LinkDisplay): void {
   render(
@@ -59,6 +59,20 @@ function iconTop(link: HTMLElement): number {
 }
 
 describe('Link display', () => {
+  it('allows a rich label to shrink inside a flex link', () => {
+    render(
+      <p style={{width: 180}}>
+        <Link href={URL_LABEL} isExternalLink>
+          <strong>{URL_LABEL}</strong>
+        </Link>
+      </p>,
+    );
+    const paragraph = screen.getByRole('paragraph');
+    expect(paragraph.scrollWidth).toBe(paragraph.clientWidth);
+    expect(
+      screen.getByText(URL_LABEL).getBoundingClientRect().height,
+    ).toBeGreaterThan(32);
+  });
   it('wraps an inline link with the surrounding text', () => {
     renderInWidth(200, 'inline');
 

@@ -37,7 +37,13 @@ export const linkRecipe = cva({
     // `inline-flex` lays out the link as one box. `inline` lets it wrap with
     // the surrounding sentence.
     display: {
-      'inline-flex': {},
+      'inline-flex': {
+        // Allow a rich label to shrink just like a plain-text label.
+        '& > :where(strong, em, span, b, i)': {
+          minWidth: 0,
+          overflowWrap: 'break-word',
+        },
+      },
       inline: {display: 'inline', overflowWrap: 'break-word'},
     },
     size: {
