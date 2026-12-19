@@ -72,9 +72,15 @@ export default defineConfig({
             instances: [
               {browser: 'chromium'},
               {
+                browser: 'firefox',
+                name: 'browser-firefox',
+                include: ['src/components/TreeView/TreeView.browser.test.tsx'],
+              },
+              {
                 browser: 'webkit',
                 name: 'browser-webkit',
                 include: [
+                  'src/components/TreeView/TreeView.browser.test.tsx',
                   'src/components/CheckboxInput/CheckboxInput.browser.test.tsx',
                   'src/components/Switch/Switch.browser.test.tsx',
                   'src/components/RadioGroup/RadioGroup.browser.test.tsx',

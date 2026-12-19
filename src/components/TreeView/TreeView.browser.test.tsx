@@ -1,4 +1,4 @@
-import {act, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen} from '@testing-library/react';
 import {describe, expect, it} from 'vitest';
 import {userEvent} from 'vitest/browser';
 import {TreeView} from 'components/TreeView/TreeView';
@@ -112,4 +112,92 @@ describe('TreeView focus after item changes', () => {
 
     expect(button).toHaveFocus();
   });
+});
+
+it.each(['button', 'link', 'end'] as const)(
+  'restores focus when a row containing a focused %s disappears',
+  kind => {
+    const action =
+      kind === 'button'
+        ? {onClick: () => {}}
+        : kind === 'link'
+          ? {href: '#child'}
+          : {endContent: <button type="button">Edit</button>};
+    const {rerender} = render(
+      <TreeView
+        items={[first, {...branch, children: [{...leaf, ...action}]}]}
+      />,
+    );
+    const control = screen.getByRole(kind === 'link' ? 'link' : 'button', {
+      name: kind === 'end' ? 'Edit' : 'Leaf',
+    });
+    control.focus();
+    expect(control).toHaveFocus();
+    rerender(<TreeView items={[first, {...branch, children: []}]} />);
+    expect(screen.getByRole('treeitem', {name: 'Branch'})).toHaveFocus();
+  },
+);
+it('follows a moved leaf and skips its disabled parent on removal', async () => {
+  const {rerender} = render(<TreeView items={items} />);
+  await pressKeys('{Tab}{End}');
+  rerender(<TreeView items={[first, {...root, children: [leaf]}]} />);
+  expect(screen.getByRole('treeitem', {name: 'Leaf'})).toHaveFocus();
+  rerender(
+    <TreeView items={[first, {...root, isDisabled: true, children: []}]} />,
+  );
+  expect(screen.getByRole('treeitem', {name: 'First'})).toHaveFocus();
+});
+it('keeps navigation working after disabling the focused row', async () => {
+  const {rerender} = render(<TreeView items={items} />);
+  await pressKeys('{Tab}{End}');
+  rerender(
+    <TreeView
+      items={[
+        first,
+        {
+          ...root,
+          children: [{...branch, children: [{...leaf, isDisabled: true}]}],
+        },
+      ]}
+    />,
+  );
+  expect(screen.getByRole('treeitem', {name: 'Branch'})).toHaveFocus();
+  await pressKeys('{ArrowUp}');
+  expect(screen.getByRole('treeitem', {name: 'Root'})).toHaveFocus();
+});
+it('does not steal focus from a new sibling or after emptying the tree', async () => {
+  const {rerender} = render(<TreeView items={items} />);
+  await pressKeys('{Tab}{End}');
+  rerender(
+    <>
+      <TreeView items={[first]} />
+      <button
+        ref={node => {
+          node?.focus();
+        }}
+        type="button">
+        Undo
+      </button>
+    </>,
+  );
+  expect(screen.getByRole('button', {name: 'Undo'})).toHaveFocus();
+  rerender(<TreeView items={[]} />);
+  rerender(<TreeView items={items} />);
+  expect(document.body).toHaveFocus();
+});
+
+it('recovers from collapse through the branch toggle without moving focus first', async () => {
+  render(<TreeView items={[first, {...branch, onClick: () => {}}]} />);
+  await pressKeys('{Tab}{End}');
+  expect(screen.getByRole('treeitem', {name: 'Leaf'})).toHaveFocus();
+  fireEvent.click(screen.getByRole('button', {name: 'Toggle Branch children'}));
+  expect(screen.getByRole('treeitem', {name: 'Branch'})).toHaveFocus();
+});
+it('does not refocus a repopulated tree after its last row disappeared', async () => {
+  const {rerender} = render(<TreeView items={[first]} />);
+  await pressKeys('{Tab}');
+  expect(screen.getByRole('treeitem')).toHaveFocus();
+  rerender(<TreeView items={[]} />);
+  rerender(<TreeView items={[first]} />);
+  expect(document.body).toHaveFocus();
 });

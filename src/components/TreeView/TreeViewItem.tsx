@@ -1,4 +1,4 @@
-/* eslint-disable jsx-a11y-x/no-noninteractive-element-to-interactive-role, jsx-a11y-x/no-static-element-interactions, silver-ui/require-component-props -- internal recursive tree item */
+/* eslint-disable jsx-a11y-x/no-noninteractive-element-to-interactive-role, jsx-a11y-x/no-static-element-interactions -- internal recursive tree item */
 'use client';
 
 import {ChevronRight} from 'lucide-react';
@@ -351,6 +351,7 @@ export function TreeViewItem({
       aria-labelledby={labelId}
       aria-selected={isSelectionEnabled && !isDisabled ? isSelected : undefined}
       className={styles.wrapper}
+      data-tree-item-id={id}
       onFocus={handleFocus}
       onKeyDown={handleRowKeyDown}
       ref={ref}

@@ -37,7 +37,7 @@ jobs:
       # Re-run the same gates the local driver ran, on a clean checkout.
       - run: pnpm typecheck
       # Layout tests run in Chromium; checkbox hit areas also run in WebKit.
-      - run: pnpm exec playwright install --with-deps chromium-headless-shell webkit
+      - run: pnpm exec playwright install --with-deps chromium-headless-shell webkit firefox
       - run: pnpm test
       - run: pnpm lint
       - run: pnpm build
