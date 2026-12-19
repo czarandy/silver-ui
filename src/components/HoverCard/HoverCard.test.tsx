@@ -1,17 +1,25 @@
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {Button} from 'components/Button';
 import {HoverCard} from 'components/HoverCard/HoverCard';
 import {useHoverCard} from 'components/HoverCard/useHoverCard';
 import {HoverLayerTrigger} from 'internal/HoverLayerTrigger';
+import {createPopoverFocusShim} from 'internal/testHelpers';
 
-const showPopoverMock = vi.fn();
-const hidePopoverMock = vi.fn();
+const shim = createPopoverFocusShim();
+const {hidePopover: hidePopoverMock, showPopover: showPopoverMock} = shim;
 
 beforeAll(() => {
-  HTMLElement.prototype.showPopover = showPopoverMock;
-  HTMLElement.prototype.hidePopover = hidePopoverMock;
+  shim.install();
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
     value: vi.fn().mockReturnValue({
@@ -27,9 +35,10 @@ beforeAll(() => {
   });
 });
 
+beforeEach(shim.reset);
+
 afterAll(() => {
-  Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
-  Reflect.deleteProperty(HTMLElement.prototype, 'hidePopover');
+  shim.uninstall();
   Reflect.deleteProperty(window, 'matchMedia');
 });
 
@@ -149,6 +158,32 @@ describe('HoverCard', () => {
     await waitFor(() => {
       expect(showPopoverMock).toHaveBeenCalled();
     });
+  });
+
+  it('opens only for keyboard-visible focus', () => {
+    shim.setFocusVisible(false);
+
+    render(
+      <HoverCard content="Details" delay={0} focusTrigger="always">
+        <Button label="Account" />
+      </HoverCard>,
+    );
+
+    const trigger = screen.getByRole('button', {name: 'Account'});
+    // Pointer-style focus: `:focus-visible` does not match.
+    act(() => {
+      trigger.focus();
+    });
+    expect(showPopoverMock).not.toHaveBeenCalled();
+
+    act(() => {
+      trigger.blur();
+    });
+    shim.setFocusVisible(true);
+    act(() => {
+      trigger.focus();
+    });
+    expect(showPopoverMock).toHaveBeenCalledTimes(1);
   });
 
   it('does not open on focus when focusTrigger is never', async () => {

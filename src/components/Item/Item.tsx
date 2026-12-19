@@ -318,7 +318,11 @@ export function Item({
       {isNonEmptyReactNode(startContent) ? (
         <span className={classes.startContent}>{startContent}</span>
       ) : null}
-      <span className={classes.textContent}>{labelAndDescription}</span>
+      <span
+        className={classes.textContent}
+        data-item-action-content={ownsInteraction || undefined}>
+        {labelAndDescription}
+      </span>
       {hasHoistedEndContent ? null : endContentSlot}
     </>
   );
@@ -330,7 +334,7 @@ export function Item({
       aria-current={ariaCurrent ?? undefined}
       aria-disabled={href != null && isDisabled ? true : undefined}
       as={linkComponent}
-      className={cx(classes.interactiveContent, 'silver-item-action')}
+      className={classes.interactiveContent}
       href={href}
       isDisabled={href == null ? isDisabled : undefined}
       isLink={href != null}
