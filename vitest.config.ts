@@ -44,7 +44,8 @@ export default defineConfig({
       {
         // Layout-dependent behavior that jsdom cannot compute runs in real
         // Chromium. Control hit areas and Stepper containment are also
-        // covered in WebKit, where intrinsic sizing has differed.
+        // covered in WebKit, where intrinsic sizing has differed, as is the
+        // clipboard fallback, where execCommand's return value has.
         extends: true,
         // Pre-bundle up front: dependencies discovered mid-run make Vite
         // reload the page, which can load a second copy of React.
@@ -80,6 +81,7 @@ export default defineConfig({
                   'src/components/Switch/Switch.browser.test.tsx',
                   'src/components/RadioGroup/RadioGroup.browser.test.tsx',
                   'src/components/Stepper/Stepper.browser.test.tsx',
+                  'src/hooks/useClipboard.browser.test.tsx',
                 ],
               },
             ],

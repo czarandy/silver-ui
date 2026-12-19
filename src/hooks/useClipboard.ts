@@ -47,10 +47,59 @@ export interface UseClipboardResult {
 }
 
 /**
+ * Copies `text` through the legacy `copy` command. Returns whether it worked.
+ *
+ * Supplying the data from a `copy` listener, rather than selecting a hidden
+ * textarea, leaves focus and the user's selection alone and still works while a
+ * modal dialog makes the rest of the page inert.
+ */
+function copyWithExecCommand(text: string): boolean {
+  let hasCopied = false;
+  const handleCopy = (event: ClipboardEvent): void => {
+    event.clipboardData?.setData('text/plain', text);
+    event.preventDefault();
+    event.stopPropagation();
+    hasCopied = true;
+  };
+  document.addEventListener('copy', handleCopy, true);
+  try {
+    // The return value is ignored: WebKit returns false for a copy that worked.
+    // A browser that refuses the command never dispatches the event.
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- there is no other synchronous copy
+    document.execCommand('copy');
+  } catch {
+    // Not implemented in this environment.
+  } finally {
+    document.removeEventListener('copy', handleCopy, true);
+  }
+  return hasCopied;
+}
+
+/**
+ * Writes `text` with the Clipboard API, falling back to the `copy` command where
+ * the API is missing (insecure contexts) or rejects (a permissions policy).
+ */
+async function writeToClipboard(text: string): Promise<void> {
+  try {
+    const clipboard = (navigator as {clipboard?: Clipboard}).clipboard;
+    if (clipboard?.writeText == null) {
+      throw new Error('Clipboard API is unavailable.');
+    }
+    await clipboard.writeText(text);
+  } catch (error) {
+    if (!copyWithExecCommand(text)) {
+      throw error;
+    }
+  }
+}
+
+/**
  * Copies text to the clipboard, tracks transient copied state, and announces
  * the result to assistive technology.
  *
- * Render the returned `announcer` for announcements to have any effect.
+ * Render the returned `announcer` for announcements to have any effect. If the
+ * component unmounts before a copy settles, the result is not announced, but
+ * `onCopy` and `onCopyError` still run.
  */
 const useClipboard = ({
   copiedMessage = 'Copied',
@@ -60,6 +109,7 @@ const useClipboard = ({
   resetTimeout = 2000,
 }: UseClipboardOptions = {}): UseClipboardResult => {
   const [isCopied, setIsCopied] = useState(false);
+  const isMountedRef = useRef(false);
   const resetTimeoutRef = useRef<number | null>(null);
   const {announce, announcer} = useAnnounce();
 
@@ -70,32 +120,37 @@ const useClipboard = ({
     }
   }, []);
 
-  useEffect(() => clearResetTimeout, [clearResetTimeout]);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      clearResetTimeout();
+    };
+  }, [clearResetTimeout]);
 
   const copy = useCallback(
     async (value: ClipboardValue) => {
       try {
-        const resolvedValue = typeof value === 'function' ? value() : value;
-        const clipboard = (navigator as {clipboard?: Clipboard}).clipboard;
-        if (clipboard?.writeText == null) {
-          throw new Error('Clipboard API is unavailable.');
-        }
-        await clipboard.writeText(resolvedValue);
+        await writeToClipboard(typeof value === 'function' ? value() : value);
       } catch (error) {
-        clearResetTimeout();
-        setIsCopied(false);
-        announce(errorMessage, 'assertive');
+        if (isMountedRef.current) {
+          clearResetTimeout();
+          setIsCopied(false);
+          announce(errorMessage, 'assertive');
+        }
         onCopyError?.(error);
         return false;
       }
 
-      clearResetTimeout();
-      setIsCopied(true);
-      announce(copiedMessage);
-      resetTimeoutRef.current = window.setTimeout(() => {
-        setIsCopied(false);
-        resetTimeoutRef.current = null;
-      }, resetTimeout);
+      if (isMountedRef.current) {
+        clearResetTimeout();
+        setIsCopied(true);
+        announce(copiedMessage);
+        resetTimeoutRef.current = window.setTimeout(() => {
+          setIsCopied(false);
+          resetTimeoutRef.current = null;
+        }, resetTimeout);
+      }
       onCopy?.();
       return true;
     },
