@@ -617,16 +617,23 @@ export function NumberInput({
         type="text"
         value={displayValue}
       />
-      {isNonEmptyReactNode(units) ? (
-        <span className={styles.units}>{units}</span>
-      ) : null}
+
       <InputEndContent
         clear={
           hasClear === true && !isDisabled && !isReadOnly
             ? {label, isVisible: value != null, onClick: () => onChange(null)}
             : undefined
         }
-        endContent={endContent}
+        endContent={
+          isNonEmptyReactNode(units) ? (
+            <>
+              <span className={styles.units}>{units}</span>
+              {endContent}
+            </>
+          ) : (
+            endContent
+          )
+        }
         hasStepper
         isLoading={isLoading}
         status={status}

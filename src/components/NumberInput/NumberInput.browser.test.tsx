@@ -14,6 +14,14 @@ describe('NumberInput clear button layout', () => {
     value: 42,
   } satisfies NumberInputProps;
 
+  it('keeps units aligned when they are the only adornment', () => {
+    const {rerender} = render(<NumberInput {...props} />);
+    const initial = screen.getByText('kg').getBoundingClientRect().left;
+    rerender(<NumberInput {...props} value={null} />);
+    expect(screen.getByText('kg').getBoundingClientRect().left).toBeCloseTo(
+      initial,
+    );
+  });
   it('keeps the suffix still when Clear disappears', () => {
     const input = {
       ...props,
