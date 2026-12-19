@@ -167,6 +167,8 @@ export function TreeView({
 }: TreeViewProps): React.JSX.Element {
   const headerId = useId();
   const itemElementsRef = useRef(new Map<string, HTMLLIElement>());
+  // Retain the ID of a detached row until focus recovery, without exposing it in the DOM.
+  const rowIdsRef = useRef(new WeakMap<HTMLElement, string>());
   const focusedRowRef = useRef<HTMLElement | null>(null);
   const inputModalityRef = useRef<'keyboard' | 'pointer'>('keyboard');
   const expandedKeysFromProps = useMemo(
@@ -239,8 +241,11 @@ export function TreeView({
     const previous = previousVisibleItemsRef.current;
     previousVisibleItemsRef.current = visibleItems;
     const row = focusedRowRef.current;
-    const id = row?.dataset.treeItemId;
-    if (row == null || id == null) {
+    if (row == null) {
+      return;
+    }
+    const id = rowIdsRef.current.get(row);
+    if (id == null) {
       return;
     }
     const {activeElement, body} = row.ownerDocument;
@@ -292,9 +297,8 @@ export function TreeView({
 
   const handleFocusCapture = useCallback(
     (event: FocusEvent<HTMLDivElement>) => {
-      focusedRowRef.current = event.target.closest<HTMLElement>(
-        '[data-tree-item-id]',
-      );
+      focusedRowRef.current =
+        event.target.closest<HTMLElement>('[role="treeitem"]');
       setHasFocusWithin(true);
     },
     [],
@@ -485,6 +489,7 @@ export function TreeView({
                 itemElementsRef.current.delete(item.id);
               } else {
                 itemElementsRef.current.set(item.id, element);
+                rowIdsRef.current.set(element, item.id);
               }
             }}
             renderedChildren={renderedChildren}

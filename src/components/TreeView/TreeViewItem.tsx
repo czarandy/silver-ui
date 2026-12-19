@@ -351,7 +351,6 @@ export function TreeViewItem({
       aria-labelledby={labelId}
       aria-selected={isSelectionEnabled && !isDisabled ? isSelected : undefined}
       className={styles.wrapper}
-      data-tree-item-id={id}
       onFocus={handleFocus}
       onKeyDown={handleRowKeyDown}
       ref={ref}
