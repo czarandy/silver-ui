@@ -43,9 +43,8 @@ export default defineConfig({
       },
       {
         // Layout-dependent behavior that jsdom cannot compute runs in real
-        // Chromium. Control hit areas and Stepper containment are also
-        // covered in WebKit, where intrinsic sizing has differed, as is the
-        // clipboard fallback, where execCommand's return value has.
+        // Chromium. Control hit areas, Stepper containment and the clipboard
+        // fallback are also covered in WebKit, where behavior has differed.
         extends: true,
         // Pre-bundle up front: dependencies discovered mid-run make Vite
         // reload the page, which can load a second copy of React.

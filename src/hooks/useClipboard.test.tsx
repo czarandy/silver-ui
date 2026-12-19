@@ -127,13 +127,11 @@ describe('useClipboard', () => {
     'only runs callbacks when a copy $outcome after unmount',
     async ({hasCopied}) => {
       vi.useFakeTimers({toFake: ['clearTimeout', 'setTimeout']});
-      let settle = (): void => {};
-      const pendingWrite = new Promise<void>((resolve, reject) => {
-        settle = hasCopied
-          ? resolve
-          : () => reject(new Error('Permission denied'));
-      });
-      installClipboard(vi.fn().mockReturnValue(pendingWrite));
+      installClipboard(
+        hasCopied
+          ? undefined
+          : vi.fn().mockRejectedValue(new Error('Permission denied')),
+      );
       const onCopy = vi.fn();
       const onCopyError = vi.fn();
       const onResult = vi.fn();
@@ -144,9 +142,9 @@ describe('useClipboard', () => {
         />,
       );
 
-      await clickCopy();
+      // Not `clickCopy`, which would let the copy settle before unmounting.
+      fireEvent.click(screen.getByRole('button', {name: 'Copy'}));
       unmount();
-      settle();
       await act(async () => {
         await Promise.resolve();
       });

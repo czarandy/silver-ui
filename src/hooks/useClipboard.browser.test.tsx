@@ -22,7 +22,7 @@ async function copyAndPaste(): Promise<string> {
     name: 'Paste target',
   });
   await userEvent.click(target);
-  await userEvent.keyboard('{ControlOrMeta>}v{/ControlOrMeta}');
+  await userEvent.paste();
   return target.value;
 }
 

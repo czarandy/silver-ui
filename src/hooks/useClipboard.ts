@@ -65,7 +65,7 @@ function copyWithExecCommand(text: string): boolean {
   try {
     // The return value is ignored: WebKit returns false for a copy that worked.
     // A browser that refuses the command never dispatches the event.
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- there is no other synchronous copy
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- the only fallback when the Clipboard API is unavailable
     document.execCommand('copy');
   } catch {
     // Not implemented in this environment.
