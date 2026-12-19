@@ -48,7 +48,8 @@ export interface DrawerProps {
    */
   isOpen: boolean;
   /**
-   * Accessible label for the drawer.
+   * Accessible label for the drawer. A blank label falls back to the
+   * title of its LayoutHeader.
    */
   label: string;
   /**
@@ -166,10 +167,12 @@ export function Drawer({
   });
 
   const mergedRef = useMergeRefs(ref, dialogRef);
+  const ariaLabel = label.trim() ? label : undefined;
   return (
     // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-noninteractive-element-interactions -- native dialog backdrop clicks close the drawer
     <dialog
-      aria-label={label}
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabel == null ? titleId : undefined}
       className={cx(inheritanceReset(), classes.root, className)}
       data-testid={dataTestId}
       onCancel={event => {

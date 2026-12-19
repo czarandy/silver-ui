@@ -961,6 +961,20 @@ describe('drawerRecipe animation atoms', () => {
   });
 });
 
+it('uses the LayoutHeader title instead of a whitespace-only label', () => {
+  render(
+    <Drawer isOpen label="  " onOpenChange={() => {}}>
+      <LayoutHeader title="Details" />
+    </Drawer>,
+  );
+  const dialog = screen.getByRole('dialog', {name: 'Details'});
+  expect(dialog).not.toHaveAttribute('aria-label');
+  expect(dialog).toHaveAttribute(
+    'aria-labelledby',
+    screen.getByRole('heading', {name: 'Details'}).id,
+  );
+});
+
 it('isolates its header from an enclosing popover', () => {
   render(
     <PopoverHeaderContext value={{titleId: 'outer', hasCloseButton: false}}>

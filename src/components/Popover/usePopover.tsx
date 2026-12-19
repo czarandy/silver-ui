@@ -32,7 +32,8 @@ export interface UsePopoverOptions {
   hasAutoFocus?: boolean;
   /**
    * When `true`, renders a visually hidden close button inside the popover so
-   * assistive technology users can dismiss it. Defaults to `true`.
+   * assistive technology users can dismiss it. Also enables the dialog
+   * header close action and title autofocus. Defaults to `true`.
    */
   hasCloseButton?: boolean;
   /**
