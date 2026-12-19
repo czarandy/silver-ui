@@ -3,7 +3,11 @@
 import {ExternalLink} from 'lucide-react';
 import type {CSSProperties, MouseEventHandler, ReactNode, Ref} from 'react';
 import {Icon} from 'components/Icon';
-import {externalLinkIconRecipe, linkRecipe} from 'components/Link/Link.recipe';
+import {
+  externalLinkIconRecipe,
+  inlineLinkSuffixRecipe,
+  linkRecipe,
+} from 'components/Link/Link.recipe';
 import type {LinkComponent} from 'components/Link/types';
 import type {TextColor, TextSize, TextWeight} from 'components/Text';
 import {Tooltip} from 'components/Tooltip';
@@ -11,7 +15,6 @@ import {VisuallyHidden} from 'components/VisuallyHidden';
 import {ActionElement} from 'internal/ActionElement';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {getAriaLabel, useRel} from 'internal/linkAccessibility';
-import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
 
 /**
@@ -263,7 +266,7 @@ export function Link({
       ) : (
         <>
           {display === 'inline-flex' && typeof children === 'string' ? (
-            <span className={styles.flexLabel}>{children}</span>
+            <span>{children}</span>
           ) : (
             children
           )}
@@ -297,7 +300,7 @@ function InlineLinkText({
   return (
     <>
       {label.slice(0, label.length - last.length)}
-      <span className={styles.suffix}>
+      <span className={inlineLinkSuffix}>
         {last}
         {suffix}
       </span>
@@ -305,7 +308,4 @@ function InlineLinkText({
   );
 }
 
-const styles = {
-  suffix: css({whiteSpace: 'nowrap'}),
-  flexLabel: css({minWidth: 0, overflowWrap: 'break-word'}),
-};
+const inlineLinkSuffix = inlineLinkSuffixRecipe();

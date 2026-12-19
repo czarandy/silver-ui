@@ -73,6 +73,23 @@ describe('Link display', () => {
       screen.getByText(URL_LABEL).getBoundingClientRect().height,
     ).toBeGreaterThan(32);
   });
+  it('keeps copied text on the same line after an inline external link', () => {
+    renderInWidth(600, 'inline');
+    const selection = window.getSelection();
+    if (selection == null) {
+      throw new Error('Expected a browser selection');
+    }
+    try {
+      selection.selectAllChildren(screen.getByRole('paragraph'));
+      // Ignore the space separating the accessible suffix, but preserve newlines.
+      expect(selection.toString().replace(/ +/g, ' ')).toBe(
+        `I agree to the ${TEXT} and acknowledge it.`,
+      );
+    } finally {
+      selection.removeAllRanges();
+    }
+  });
+
   it('wraps an inline link with the surrounding text', () => {
     renderInWidth(200, 'inline');
 

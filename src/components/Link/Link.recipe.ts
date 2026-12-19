@@ -39,7 +39,7 @@ export const linkRecipe = cva({
     display: {
       'inline-flex': {
         // Allow a rich label to shrink just like a plain-text label.
-        '& > :where(strong, em, span, b, i)': {
+        '& > :where(strong, em, span:not([aria-hidden="true"]), b, i)': {
           minWidth: 0,
           overflowWrap: 'break-word',
         },
@@ -99,6 +99,10 @@ export const linkRecipe = cva({
     size: 'inherit',
     hasUnderline: false,
   },
+});
+
+export const inlineLinkSuffixRecipe = cva({
+  base: {whiteSpace: 'nowrap'},
 });
 
 export const externalLinkIconRecipe = cva({
