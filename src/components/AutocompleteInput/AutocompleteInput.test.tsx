@@ -1,6 +1,7 @@
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Search, User} from 'lucide-react';
+import {useState} from 'react';
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import {AutocompleteInput} from 'components/AutocompleteInput/AutocompleteInput';
 import {autocompleteItemRecipe} from 'components/AutocompleteInput/AutocompleteInput.recipe';
@@ -1166,4 +1167,147 @@ describe('createStaticSearchSource', () => {
       expect(children[1]).toBe(screen.getByTestId('ac'));
     });
   });
+});
+
+const person = {id: 'ada', label: 'Ada Lovelace'};
+const searchSource = createStaticSearchSource([person]);
+
+async function renderWithFocusedTag(hasClear: boolean) {
+  const onChange = vi.fn();
+
+  function Example(): React.JSX.Element {
+    const [value, setValue] = useState<SearchableItem | null>(person);
+    return (
+      <AutocompleteInput
+        hasClear={hasClear}
+        label="Assignee"
+        onChange={nextValue => {
+          onChange(nextValue);
+          setValue(nextValue);
+        }}
+        searchSource={searchSource}
+        value={value}
+      />
+    );
+  }
+
+  render(<Example />);
+  await userEvent.tab();
+  expect(screen.getByRole('button', {name: person.label})).toHaveFocus();
+
+  return {input: screen.getByRole('combobox', {name: 'Assignee'}), onChange};
+}
+
+async function pressRemovalKey(key: string): Promise<void> {
+  await userEvent.keyboard('{' + key + '}');
+}
+
+describe('AutocompleteInput selected value keyboard shortcuts', () => {
+  it.each(['Backspace', 'Delete'])(
+    '%s clears and announces the selection and focuses the empty input',
+    async key => {
+      const {input, onChange} = await renderWithFocusedTag(true);
+
+      await pressRemovalKey(key);
+
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
+      expect(input).toHaveFocus();
+      expect(input).toHaveValue('');
+      expect(
+        screen.queryByRole('button', {name: person.label}),
+      ).not.toBeInTheDocument();
+      expect(
+        await screen.findByText(`Removed ${person.label}`),
+      ).toHaveAttribute('aria-live', 'polite');
+    },
+  );
+
+  it.each(['Backspace', 'Delete'])(
+    '%s starts editing when clearing is unavailable',
+    async key => {
+      const {input, onChange} = await renderWithFocusedTag(false);
+
+      await pressRemovalKey(key);
+
+      await waitFor(() => expect(input).toHaveFocus());
+      expect(input).toHaveValue(person.label);
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
+});
+
+it('ignores modified deletion and a rejected controlled clear', async () => {
+  const onChange = vi.fn();
+  render(
+    <AutocompleteInput
+      label="Assignee"
+      onChange={onChange}
+      searchSource={searchSource}
+      value={person}
+    />,
+  );
+  await userEvent.tab();
+  await userEvent.keyboard('{Control>}{Delete}{/Control}');
+  expect(onChange).not.toHaveBeenCalled();
+  await userEvent.keyboard('{Delete}');
+  expect(onChange).toHaveBeenCalledWith(null);
+  expect(screen.getByRole('button', {name: person.label})).toHaveFocus();
+  expect(screen.queryByText('Removed ' + person.label)).not.toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  // The search result count already has a status region.
+  expect(screen.getAllByRole('status')).toHaveLength(1);
+});
+it('resets the search results and query when Clear is accepted', async () => {
+  const onQueryChange = vi.fn();
+  function Example(): React.JSX.Element {
+    const [value, setValue] = useState<SearchableItem | null>(person);
+    return (
+      <AutocompleteInput
+        label="Assignee"
+        onChange={setValue}
+        onQueryChange={onQueryChange}
+        searchSource={searchSource}
+        value={value}
+      />
+    );
+  }
+  render(<Example />);
+  await userEvent.click(screen.getByRole('button', {name: person.label}));
+  await screen.findByRole('option', {hidden: true});
+  await userEvent.click(screen.getByRole('button', {name: 'Clear Assignee'}));
+  expect(onQueryChange).toHaveBeenLastCalledWith('');
+  expect(screen.getByRole('combobox')).toHaveFocus();
+  expect(screen.getByRole('combobox')).toHaveValue('');
+  expect(screen.queryByRole('option', {hidden: true})).not.toBeInTheDocument();
+});
+it.each(['isDisabled', 'isReadOnly'])('does not delete a %s tag', prop => {
+  const onChange = vi.fn();
+  render(
+    <AutocompleteInput
+      {...{[prop]: true}}
+      label="Assignee"
+      onChange={onChange}
+      searchSource={searchSource}
+      value={person}
+    />,
+  );
+  fireEvent.keyDown(screen.getByRole('button', {name: person.label}), {
+    key: 'Delete',
+  });
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+it('waits for a delayed controlled clear before focusing and announcing', async () => {
+  const props = {label: 'Assignee', searchSource, onChange: vi.fn()};
+  const {rerender} = render(<AutocompleteInput {...props} value={person} />);
+  await userEvent.tab();
+  await userEvent.keyboard('{Backspace}');
+  expect(screen.getByRole('button', {name: person.label})).toHaveFocus();
+  expect(screen.queryByText('Removed ' + person.label)).not.toBeInTheDocument();
+  rerender(<AutocompleteInput {...props} value={null} />);
+  expect(screen.getByRole('combobox')).toHaveFocus();
+  expect(screen.getByText('Removed ' + person.label)).toHaveAttribute(
+    'aria-live',
+    'polite',
+  );
 });

@@ -32,7 +32,7 @@ import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {useInputGroup} from 'components/InputGroup';
 import {Tag} from 'components/Tag';
-import useAnnounce from 'hooks/useAnnounce';
+import {VisuallyHidden} from 'components/VisuallyHidden';
 import useMergeRefs from 'hooks/useMergeRefs';
 import {useResolvedSize} from 'internal/SizeContext';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
@@ -40,6 +40,7 @@ import {
   blurReadOnlyInteraction,
   preventReadOnlyInteraction,
 } from 'internal/readOnlyInteraction';
+import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
 
@@ -264,7 +265,8 @@ export function AutocompleteInput<T extends SearchableItem>({
   const inputRef = useRef<HTMLInputElement>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [queryValue, setQueryValue] = useState('');
-  const {announce, announcer} = useAnnounce();
+  const resetRef = useRef<() => void>(null);
+  const [removal, setRemoval] = useState<T | null>(null);
   const showTag = value != null && !isEditing;
   const fieldStatus = useMemo(
     () =>
@@ -288,26 +290,36 @@ export function AutocompleteInput<T extends SearchableItem>({
       if (isDisabled || isReadOnly) {
         return;
       }
+      setRemoval(null);
       setIsEditing(true);
       setQueryValue(seedQuery);
-      requestAnimationFrame(() => {
-        const input = inputRef.current;
-        if (input != null) {
-          input.focus();
-          input.setSelectionRange(seedQuery.length, seedQuery.length);
-        }
-      });
     },
     [isDisabled, isReadOnly],
   );
 
-  const clearSelection = (selectedLabel: string): void => {
-    setIsEditing(false);
-    setQueryValue('');
+  useIsomorphicLayoutEffect(() => {
+    if (isEditing) {
+      const input = inputRef.current;
+      input?.focus();
+      input?.setSelectionRange(input.value.length, input.value.length);
+    }
+  }, [isEditing]);
+
+  const clearSelection = (): void => {
+    setRemoval(value);
     onChange(null);
-    inputRef.current?.focus();
-    announce(`Removed ${selectedLabel}`);
   };
+
+  // The controlled parent can accept the clear later. Do not move focus
+  // or announce removal while the selected value still exists.
+  if (removal != null && value != null && removal.id !== value.id) {
+    setRemoval(null);
+  }
+  useIsomorphicLayoutEffect(() => {
+    if (removal != null && value == null) {
+      resetRef.current?.();
+    }
+  }, [removal, value]);
 
   useEffect(() => {
     if (!isReadOnly) {
@@ -356,31 +368,30 @@ export function AutocompleteInput<T extends SearchableItem>({
         </span>
       ) : null}
       {showTag ? (
-        // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- Keyboard events bubble from the tag button.
-        <span
-          className={styles.tagSlot}
-          onKeyDown={event => {
-            if (
-              isDisabled ||
-              isReadOnly ||
-              event.defaultPrevented ||
-              (event.key !== 'Backspace' && event.key !== 'Delete')
-            ) {
-              return;
-            }
-            event.preventDefault();
-            event.stopPropagation();
-            if (hasClear) {
-              clearSelection(value.label);
-            } else {
-              startEditing(value.label);
-            }
-          }}>
+        <span className={styles.tagSlot}>
           <Tag
             className={styles.tag}
             isDisabled={isDisabled}
             label={value.label}
             onClick={() => startEditing(value.label)}
+            onKeyDown={event => {
+              if (
+                event.altKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.metaKey ||
+                (event.key !== 'Backspace' && event.key !== 'Delete')
+              ) {
+                return;
+              }
+              event.preventDefault();
+              event.stopPropagation();
+              if (hasClear) {
+                clearSelection();
+              } else {
+                startEditing(value.label);
+              }
+            }}
             size={size}
           />
         </span>
@@ -400,12 +411,18 @@ export function AutocompleteInput<T extends SearchableItem>({
         isRequired={isRequired}
         maxMenuItems={maxMenuItems}
         onChange={item => {
+          setRemoval(null);
           setIsEditing(false);
           setQueryValue('');
           onChange(item);
         }}
         onOpenChange={onOpenChange}
         onQueryChange={nextQuery => {
+          if (nextQuery !== '') {
+            setRemoval(null);
+          } else if (value == null) {
+            setIsEditing(false);
+          }
           setQueryValue(nextQuery);
           onQueryChange?.(nextQuery);
         }}
@@ -413,8 +430,10 @@ export function AutocompleteInput<T extends SearchableItem>({
         query={queryValue}
         ref={inputRef}
         renderItem={renderSearchItem}
+        resetRef={resetRef}
         searchSource={searchSource}
         size={size}
+        tabIndex={showTag ? -1 : undefined}
         value={value}
       />
       {hasClear && value != null && !isDisabled && !isReadOnly ? (
@@ -425,13 +444,17 @@ export function AutocompleteInput<T extends SearchableItem>({
           label={`Clear ${label}`}
           onClick={event => {
             event.stopPropagation();
-            clearSelection(value.label);
+            clearSelection();
           }}
           size="sm"
           variant="ghost"
         />
       ) : null}
-      {announcer}
+      {hasClear ? (
+        <VisuallyHidden aria-atomic="true" aria-live="polite">
+          {value == null && removal != null ? 'Removed ' + removal.label : null}
+        </VisuallyHidden>
+      ) : null}
     </div>
   );
 

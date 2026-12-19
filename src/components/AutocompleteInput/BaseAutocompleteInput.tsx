@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useImperativeHandle,
   useRef,
   useState,
   type CSSProperties,
@@ -149,6 +150,10 @@ export interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   renderItem?: (item: T) => ReactNode;
   /**
+   * Reset the search after a controlled clear was accepted.
+   */
+  resetRef?: Ref<() => void>;
+  /**
    * Provides results for the menu: `createStaticSearchSource` for a fixed
    * list, `createRemoteSearchSource` for server search (with its debounce and
    * minimum query length), `createPreloadedSearchSource` for server search
@@ -165,6 +170,7 @@ export interface BaseAutocompleteInputProps<T extends SearchableItem> {
    * Inline styles applied to the input.
    */
   style?: CSSProperties;
+  tabIndex?: number;
   /**
    * Adjusts each delivery of results before they are capped at
    * `maxMenuItems`, such as TagsInput leaving out selected tags and adding
@@ -201,6 +207,8 @@ const styles = {
  */
 export function BaseAutocompleteInput<T extends SearchableItem>({
   anchorRef,
+  resetRef,
+  tabIndex,
   ariaDescribedBy,
   ariaLabel,
   className,
@@ -322,6 +330,24 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
       startQuery(nextQuery);
     },
     [clear, hasEntriesOnFocus, isReadOnly, onQueryChange, setOpen, startQuery],
+  );
+
+  useImperativeHandle(
+    resetRef,
+    () => () => {
+      clear();
+      onQueryChange('');
+      setOpen(false);
+      // The focus handler would otherwise reopen the previous results before
+      // the empty controlled query has rendered.
+      selectingRef.current = true;
+      inputRef.current?.focus();
+      selectingRef.current = false;
+      if (hasEntriesOnFocus) {
+        startQuery('');
+      }
+    },
+    [clear, onQueryChange, setOpen, hasEntriesOnFocus, startQuery],
   );
 
   const selectItem = useCallback(
@@ -586,7 +612,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
         ref={mergedRef}
         role="combobox"
         style={style}
-        tabIndex={isReadOnly ? -1 : undefined}
+        tabIndex={isReadOnly ? -1 : tabIndex}
         type="text"
         value={query}
       />
