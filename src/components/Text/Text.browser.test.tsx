@@ -110,6 +110,21 @@ describe('Text multiline truncation', () => {
       .poll(() => screen.queryByRole('tooltip', {hidden: true})?.textContent)
       .toBe('FirstSecondThird');
   });
+  it('detects a partially clipped final line', async () => {
+    render(
+      <Text maxLines={3} style={{maxHeight: 54, fontSize: 20, lineHeight: 1}}>
+        First
+        <br />
+        Second
+        <br />
+        Third
+      </Text>,
+    );
+    await flushMeasurements();
+    await expect
+      .poll(() => screen.queryByRole('tooltip', {hidden: true})?.textContent)
+      .toBe('FirstSecondThird');
+  });
   it('detects hidden lines when the element height is constrained', async () => {
     render(
       <Text
@@ -137,6 +152,33 @@ describe('Text multiline truncation', () => {
 describe.each(['Text', 'Heading'] as const)(
   '%s truncation with stable refs',
   kind => {
+    it('does not reattach refs when toggling the tooltip', async () => {
+      const cleanup = vi.fn();
+      const ref = vi.fn<RefCallback<HTMLElement>>(() => cleanup);
+      const example = (off: boolean) =>
+        kind === 'Text' ? (
+          <Text
+            maxLines={2}
+            ref={ref}
+            truncateTooltip={off ? false : undefined}>
+            Label
+          </Text>
+        ) : (
+          <Heading
+            level={2}
+            maxLines={2}
+            ref={ref}
+            truncateTooltip={off ? false : undefined}>
+            Label
+          </Heading>
+        );
+      const {rerender} = render(example(false));
+      rerender(example(true));
+      rerender(example(false));
+      await flushMeasurements();
+      expect(ref).toHaveBeenCalledOnce();
+      expect(cleanup).not.toHaveBeenCalled();
+    });
     it('updates tooltip content and overflow without reattaching the consumer ref', async () => {
       const cleanup = vi.fn();
       const ref = vi.fn<RefCallback<HTMLElement>>(() => cleanup);

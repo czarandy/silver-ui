@@ -59,7 +59,15 @@ function hasOverflow(element: HTMLElement, maxLines: number): boolean {
   for (let node = walker.nextNode(); node != null; node = walker.nextNode()) {
     range.selectNodeContents(node);
     for (const rect of range.getClientRects()) {
-      if (rect.height > 0 && rect.top + rect.height / 2 >= bottom) {
+      // Cap glyph height at the line height so font overhang does not
+      // count as clipping. Allow subpixel rounding at the container edge.
+      const lineHeight = parseFloat(style.lineHeight) || rect.height;
+      const lineBottom =
+        rect.top + (rect.height + Math.min(lineHeight, rect.height)) / 2;
+      if (
+        rect.height > 0 &&
+        (rect.top + rect.height / 2 >= bottom || lineBottom > bottom + 1)
+      ) {
         return true;
       }
     }
@@ -165,29 +173,31 @@ export function useTruncation({
     [disconnectObserver, scheduleUpdate],
   );
 
+  // Toggling measurement must not detach the consumer's ref.
   const ref = useCallback<RefCallback<HTMLElement>>(
-    (nextElement: HTMLElement | null) => {
+    nextElement => {
+      disconnectObserver();
       elementRef.current = nextElement;
-      observeElement(nextElement, maxLines);
-      scheduleUpdate(nextElement, maxLines);
     },
-    [maxLines, observeElement, scheduleUpdate],
+    [disconnectObserver],
   );
 
-  useIsomorphicLayoutEffect(() => {
-    const element = elementRef.current;
-    observeElement(element, maxLines);
-
-    return () => {
+  useIsomorphicLayoutEffect(
+    () => () => {
       cancelPendingFrame();
       disconnectObserver();
-    };
-  }, [cancelPendingFrame, disconnectObserver, maxLines, observeElement]);
+    },
+    [cancelPendingFrame, disconnectObserver, maxLines],
+  );
 
-  // Text changes can alter overflow without resizing the element. Measure
-  // after each render rather than relying on the ref being detached/attached.
+  // Text can change without a resize. Reuse the observer until the node
+  // or line limit changes, and remeasure after each render.
   useIsomorphicLayoutEffect(() => {
-    scheduleUpdate(elementRef.current, maxLines);
+    const element = elementRef.current;
+    if (observerRef.current == null) {
+      observeElement(element, maxLines);
+    }
+    scheduleUpdate(element, maxLines);
   });
 
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
