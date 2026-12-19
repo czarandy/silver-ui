@@ -107,7 +107,7 @@ export const itemRecipe = sva({
           '& :focus-visible:has(> [data-item-action-content])': {
             outline: 'none',
           },
-          '&:focus-visible, &:has(:focus-visible > :where([data-item-action-content]))':
+          '&:focus-visible, &:has(:focus-visible > :where([data-item-action-content])):not(:where(:has([data-item-root] :focus-visible)))':
             {
               outlineWidth: 'focus',
               outlineStyle: 'solid',

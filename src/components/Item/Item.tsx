@@ -356,6 +356,7 @@ export function Item({
           : undefined
       }
       className={cx(classes.root, className)}
+      data-item-root=""
       data-testid={dataTestId}
       onClick={
         hasParentRole

@@ -143,3 +143,23 @@ it('leaves the focus indicator on controls inside composite rows', async () => {
   expect(getComputedStyle(edit).outlineStyle).toBe('solid');
   expect(getComputedStyle(screen.getByRole('row')).outlineStyle).toBe('none');
 });
+
+it('only outlines the closest Item when a slot contains a nested action', async () => {
+  render(
+    <Item
+      data-testid="outer"
+      endContent={<Item data-testid="inner" href="/inner" label="Inner" />}
+      label="Outer"
+      onClick={() => {}}
+    />,
+  );
+  await userEvent.tab();
+  await userEvent.tab();
+  expect(screen.getByRole('link')).toHaveFocus();
+  expect(getComputedStyle(screen.getByTestId('inner')).outlineStyle).toBe(
+    'solid',
+  );
+  expect(getComputedStyle(screen.getByTestId('outer')).outlineStyle).toBe(
+    'none',
+  );
+});
