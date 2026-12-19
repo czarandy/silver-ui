@@ -41,34 +41,30 @@ function hasOverflow(element: HTMLElement, maxLines: number): boolean {
     return element.scrollWidth > element.offsetWidth;
   }
 
-  // Inline padding and tall glyphs can extend past the line boxes.
-  // Measure the natural height of the lines, even when a fixed height
-  // or max-height also constrains the clamped element.
-  const clampedHeight = element.offsetHeight;
-  const {style} = element;
-  const measurementStyles = [
-    ['-webkit-line-clamp', 'none'],
-    ['height', 'max-content'],
-    ['max-height', 'none'],
-  ] as const;
-  const originalStyles = measurementStyles.map(
-    ([property]) =>
-      [
-        property,
-        style.getPropertyValue(property),
-        style.getPropertyPriority(property),
-      ] as const,
+  // Text rects exclude padding on nested elements. A glyph can extend
+  // past its line box, but the center of a hidden line lies below the clip.
+  const range = element.ownerDocument.createRange();
+  if (typeof range.getClientRects !== 'function') {
+    return element.scrollHeight > element.clientHeight;
+  }
+  const style = getComputedStyle(element);
+  const bottom =
+    element.getBoundingClientRect().bottom -
+    parseFloat(style.borderBottomWidth) -
+    parseFloat(style.paddingBottom);
+  const walker = element.ownerDocument.createTreeWalker(
+    element,
+    NodeFilter.SHOW_TEXT,
   );
-  try {
-    for (const [property, value] of measurementStyles) {
-      style.setProperty(property, value, 'important');
-    }
-    return element.offsetHeight > clampedHeight;
-  } finally {
-    for (const [property, value, priority] of originalStyles) {
-      style.setProperty(property, value, priority);
+  for (let node = walker.nextNode(); node != null; node = walker.nextNode()) {
+    range.selectNodeContents(node);
+    for (const rect of range.getClientRects()) {
+      if (rect.height > 0 && rect.top + rect.height / 2 >= bottom) {
+        return true;
+      }
     }
   }
+  return false;
 }
 
 function getTruncationState(

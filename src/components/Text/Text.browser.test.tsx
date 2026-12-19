@@ -66,6 +66,50 @@ describe('Text multiline truncation', () => {
       .toBe('First lineSecond lineThird line');
   });
 
+  it('detects a max-height on a heading without changing its styles', async () => {
+    render(
+      <Heading
+        level={2}
+        maxLines={3}
+        style={{maxHeight: 40, fontSize: 20, lineHeight: 1}}>
+        First
+        <br />
+        Second
+        <br />
+        Third
+      </Heading>,
+    );
+    const heading = screen.getByRole('heading');
+    const changed = vi.fn();
+    const observer = new MutationObserver(changed);
+    observer.observe(heading, {attributes: true, attributeFilter: ['style']});
+    try {
+      await flushMeasurements();
+      await expect
+        .poll(() => screen.queryByRole('tooltip', {hidden: true})?.textContent)
+        .toBe('FirstSecondThird');
+      expect(changed).not.toHaveBeenCalled();
+    } finally {
+      observer.disconnect();
+    }
+  });
+  it('detects overflow in a fixed flex allocation', async () => {
+    render(
+      <div style={{display: 'flex', flexDirection: 'column', height: 40}}>
+        <Text maxLines={5} style={{flex: 1, fontSize: 20, lineHeight: 1}}>
+          First
+          <br />
+          Second
+          <br />
+          Third
+        </Text>
+      </div>,
+    );
+    await flushMeasurements();
+    await expect
+      .poll(() => screen.queryByRole('tooltip', {hidden: true})?.textContent)
+      .toBe('FirstSecondThird');
+  });
   it('detects hidden lines when the element height is constrained', async () => {
     render(
       <Text

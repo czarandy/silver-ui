@@ -177,7 +177,9 @@ function TruncatedHeading({
   ...props
 }: HeadingProps): JSX.Element {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const truncation = useTruncation({maxLines});
+  const truncation = useTruncation({
+    maxLines: truncateTooltip === false ? 0 : maxLines,
+  });
   const resolvedWordBreak = wordBreak ?? 'break-word';
   const isTooltipEnabled = truncateTooltip !== false && truncation.isTruncated;
 
