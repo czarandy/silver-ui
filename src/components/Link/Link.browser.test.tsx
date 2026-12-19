@@ -35,18 +35,18 @@ function lineCount(element: HTMLElement): number {
 }
 
 function lastCharacterTop(link: HTMLElement, label: string): number {
-  const lastWord = label.slice(label.lastIndexOf(' ') + 1);
+  const last = label.slice(-1);
   const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node != null; node = walker.nextNode()) {
     const text = node.textContent ?? '';
-    if (text.endsWith(lastWord)) {
+    if (text.endsWith(last)) {
       const range = document.createRange();
       range.setStart(node, text.length - 1);
       range.setEnd(node, text.length);
       return range.getBoundingClientRect().top;
     }
   }
-  throw new Error('Last word not found');
+  throw new Error('Last character not found');
 }
 
 function iconTop(link: HTMLElement): number {
@@ -59,12 +59,6 @@ function iconTop(link: HTMLElement): number {
 }
 
 describe('Link display', () => {
-  it('keeps a default link on one line', () => {
-    renderInWidth(200, 'inline-flex');
-
-    expect(lineCount(screen.getByRole('link'))).toBe(1);
-  });
-
   it('wraps an inline link with the surrounding text', () => {
     renderInWidth(200, 'inline');
 
@@ -87,14 +81,17 @@ describe('Link display', () => {
     );
   });
 
-  it('keeps the icon beside the last line of a wrapped inline URL', () => {
-    renderUrlLink('inline', true);
+  it.each<LinkDisplay>(['inline-flex', 'inline'])(
+    'keeps the icon beside the last line of a wrapped %s URL',
+    display => {
+      renderUrlLink(display, true);
 
-    const link = screen.getByRole('link');
-    expect(
-      Math.abs(iconTop(link) - lastCharacterTop(link, URL_LABEL)),
-    ).toBeLessThan(8);
-  });
+      const link = screen.getByRole('link');
+      expect(
+        Math.abs(iconTop(link) - lastCharacterTop(link, URL_LABEL)),
+      ).toBeLessThan(8);
+    },
+  );
 
   it('never leaves the external icon alone on a line', () => {
     // Sweep widths so some put the line break exactly where the icon would

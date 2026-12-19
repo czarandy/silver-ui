@@ -17,7 +17,7 @@ import {cx} from 'utils/cx';
 /**
  * How a Link lays out. `inline-flex` (the default) lays out the link as one box
  * and wraps its text if it would overflow. `inline` lets the link wrap with
- * surrounding text and keeps the external-link icon with the last word of a
+ * surrounding text and keeps the external-link icon with the last character of a
  * plain-text label.
  */
 export type LinkDisplay = 'inline-flex' | 'inline';
@@ -262,7 +262,11 @@ export function Link({
         <InlineLinkText suffix={suffix} text={children} />
       ) : (
         <>
-          {children}
+          {display === 'inline-flex' && typeof children === 'string' ? (
+            <span className={styles.flexLabel}>{children}</span>
+          ) : (
+            children
+          )}
           {suffix}
         </>
       )}
@@ -279,8 +283,7 @@ export function Link({
 Link.displayName = 'Link';
 
 /**
- * Keeps the last word and icon in one inline box so the icon cannot wrap on
- * its own. An oversized word can still wrap inside that box.
+ * Keep just the last character with the icon so even long URLs can wrap.
  */
 function InlineLinkText({
   suffix,
@@ -289,12 +292,13 @@ function InlineLinkText({
   suffix: ReactNode;
   text: string;
 }): React.JSX.Element {
-  const lastWordStart = text.trimEnd().search(/\S+$/);
+  const label = text.trimEnd();
+  const last = label.match(/.$/u)?.[0] ?? '';
   return (
     <>
-      {text.slice(0, lastWordStart)}
-      <span className={styles.lastWord}>
-        {text.slice(lastWordStart).trimEnd()}
+      {label.slice(0, label.length - last.length)}
+      <span className={styles.suffix}>
+        {last}
         {suffix}
       </span>
     </>
@@ -302,5 +306,6 @@ function InlineLinkText({
 }
 
 const styles = {
-  lastWord: css({display: 'inline-flex', alignItems: 'end'}),
+  suffix: css({whiteSpace: 'nowrap'}),
+  flexLabel: css({minWidth: 0, overflowWrap: 'break-word'}),
 };

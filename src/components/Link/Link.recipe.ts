@@ -12,7 +12,7 @@ export const linkRecipe = cva({
     fontFamily: 'body',
     fontWeight: 'inherit',
     lineHeight: 'normal',
-    overflowWrap: 'anywhere',
+    maxWidth: '100%',
     textAlign: 'inherit',
     textDecoration: 'none',
     cursor: 'pointer',
@@ -38,7 +38,7 @@ export const linkRecipe = cva({
     // the surrounding sentence.
     display: {
       'inline-flex': {},
-      inline: {display: 'inline'},
+      inline: {display: 'inline', overflowWrap: 'break-word'},
     },
     size: {
       xs: {fontSize: 'xs'},
@@ -104,7 +104,7 @@ export const externalLinkIconRecipe = cva({
   },
   variants: {
     display: {
-      'inline-flex': {},
+      'inline-flex': {alignSelf: 'end'},
       // Flex `gap` does not apply to an inline link. A margin, unlike a space
       // character, keeps the link text free of stray whitespace.
       inline: {marginInlineStart: '1', verticalAlign: '-0.125em'},
