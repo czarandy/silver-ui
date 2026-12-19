@@ -1,6 +1,7 @@
 import {fireEvent, render, screen} from '@testing-library/react';
 import {Home, Inbox, Settings} from 'lucide-react';
 import {describe, expect, it} from 'vitest';
+import {userEvent} from 'vitest/browser';
 import {SideNav} from 'components/SideNav/SideNav';
 import {SideNavItem} from 'components/SideNav/SideNavItem';
 import {SideNavSection} from 'components/SideNav/SideNavSection';
@@ -133,5 +134,56 @@ describe('SideNav spacing', () => {
     // `py: 0` SideNavSection asks for when collapsed.
     expect(rect('bare-1').top - rect('bare-scrollable').top).toBe(0);
     expect(rect('bare-scrollable').bottom - rect('bare-3').bottom).toBe(0);
+  });
+});
+
+describe('SideNavSection header actions', () => {
+  function renderNav(isHeaderHidden = false): void {
+    render(
+      <SideNav collapseBreakpoint="none" isCollapsible>
+        <SideNavItem icon={Home} label="Home" onClick={() => {}} />
+        <SideNavSection
+          endContent={<button type="button">Add project</button>}
+          isHeaderHidden={isHeaderHidden}
+          title="Projects">
+          <SideNavItem icon={Inbox} label="Inbox" onClick={() => {}} />
+        </SideNavSection>
+      </SideNav>,
+    );
+  }
+
+  it('skips the hidden header action and keeps the group name', async () => {
+    renderNav(true);
+
+    screen.getByRole('button', {name: 'Home'}).focus();
+    await userEvent.tab();
+
+    expect(screen.getByRole('button', {name: 'Inbox'})).toHaveFocus();
+    expect(
+      screen.queryByRole('button', {name: 'Add project'}),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('group', {name: 'Projects'})).toBeInTheDocument();
+  });
+
+  it('skips the header action while collapsed and restores it on expand', async () => {
+    renderNav();
+
+    screen.getByRole('button', {name: 'Home'}).focus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', {name: 'Add project'})).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', {name: 'Collapse sidebar'}));
+    screen.getByRole('button', {name: 'Home'}).focus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', {name: 'Inbox'})).toHaveFocus();
+    expect(
+      screen.queryByRole('button', {name: 'Add project'}),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('group', {name: 'Projects'})).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', {name: 'Expand sidebar'}));
+    screen.getByRole('button', {name: 'Home'}).focus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', {name: 'Add project'})).toHaveFocus();
   });
 });
