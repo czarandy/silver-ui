@@ -3,11 +3,15 @@
 import {
   useCallback,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
 import {Divider} from 'components/Divider';
-import {DropdownMenuItem} from 'components/DropdownMenu/DropdownMenuItem';
+import {
+  DropdownMenuItem,
+  MENU_ITEM_SELECTOR,
+} from 'components/DropdownMenu/DropdownMenuItem';
 import type {
   DropdownMenuItemData,
   DropdownMenuOption,
@@ -15,7 +19,8 @@ import type {
 import {Text} from 'components/Text';
 import useListFocus from 'hooks/useListFocus';
 import useTypeahead from 'hooks/useTypeahead';
-import {MENU_ITEM_SELECTOR} from 'internal/focusable';
+
+import {FOCUSABLE_SELECTOR} from 'internal/focusable';
 import {isComposingEvent} from 'internal/isComposingEvent';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {css} from 'styled-system/css';
@@ -93,19 +98,52 @@ function renderMenuItem(item: DropdownMenuItemData): React.JSX.Element {
   );
 }
 
+function isDisabledItem(item: Element): boolean {
+  return item.closest('[aria-disabled="true"]') != null;
+}
+
+export function guardMenuClick(event: MouseEvent<HTMLElement>): void {
+  const item =
+    event.target instanceof Element
+      ? event.target.closest(MENU_ITEM_SELECTOR)
+      : null;
+  if (item != null && isDisabledItem(item)) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}
+
+function getAvailableItems(menu: HTMLElement | null): HTMLElement[] {
+  if (menu == null) {
+    return [];
+  }
+  return Array.from(
+    menu.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR),
+  ).filter(
+    item =>
+      item.matches(FOCUSABLE_SELECTOR) &&
+      item.closest('[hidden],[inert]') == null &&
+      (typeof item.checkVisibility !== 'function' ||
+        item.checkVisibility({visibilityProperty: true})),
+  );
+}
+
+export function getInitialMenuItem(
+  menu: HTMLElement | null,
+): HTMLElement | null {
+  const items = getAvailableItems(menu);
+  return items.find(item => !isDisabledItem(item)) ?? items.at(0) ?? null;
+}
+
 export function useMenuKeyboard(
   menuRef: RefObject<HTMLElement | null>,
   onClose: () => void,
   focusTargetRef?: RefObject<HTMLElement | null>,
 ): (event: KeyboardEvent<HTMLElement>) => void {
-  const getMenuItems = useCallback(() => {
-    if (menuRef.current == null) {
-      return [];
-    }
-    return Array.from(
-      menuRef.current.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR),
-    );
-  }, [menuRef]);
+  const getMenuItems = useCallback(
+    () => getAvailableItems(menuRef.current),
+    [menuRef],
+  );
 
   const listFocus = useListFocus({getItems: getMenuItems});
   const handleTypeahead = useTypeahead<HTMLElement>({
@@ -134,7 +172,7 @@ export function useMenuKeyboard(
           const activeItem = document.activeElement;
           if (activeItem instanceof HTMLElement) {
             event.preventDefault();
-            if (activeItem.getAttribute('aria-disabled') !== 'true') {
+            if (!isDisabledItem(activeItem)) {
               activeItem.click();
             }
           }

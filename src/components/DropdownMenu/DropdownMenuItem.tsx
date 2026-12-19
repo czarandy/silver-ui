@@ -21,6 +21,14 @@ const ROLES = {
   radio: 'menuitemradio',
 } as const satisfies Record<DropdownMenuItemSelectionMode, string>;
 
+// A single compound selector keeps mixed roles in DOM order in jsdom.
+export const MENU_ITEM_SELECTOR =
+  ':is(' +
+  ['menuitem', ...Object.values(ROLES)]
+    .map(role => '[role="' + role + '"]')
+    .join(', ') +
+  '):not(:disabled)';
+
 export interface DropdownMenuItemProps {
   /**
    * Keyboard shortcuts that activate the menu item.
@@ -195,11 +203,7 @@ export function DropdownMenuItem({
   );
 
   if (hasTooltip) {
-    return (
-      <Tooltip content={tooltip} focusTrigger="always">
-        {item}
-      </Tooltip>
-    );
+    return <Tooltip content={tooltip}>{item}</Tooltip>;
   }
 
   return item;

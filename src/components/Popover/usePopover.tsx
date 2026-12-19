@@ -12,8 +12,8 @@ import {
 import {Button} from 'components/Button';
 import {DialogContext} from 'components/Dialog/DialogContext';
 import {VisuallyHidden} from 'components/VisuallyHidden';
-import {getInitialMenuItem} from 'internal/focusable';
 import {useFocusTrap} from 'internal/useFocusTrap';
+import useLatest from 'internal/useLatest';
 import {useLayer, type ContextRenderProps} from 'internal/useLayer';
 import {css} from 'styled-system/css';
 
@@ -25,6 +25,10 @@ export interface UsePopoverOptions {
    * `true`. Defaults to `'Close popover'`.
    */
   closeButtonLabel?: string;
+  /**
+   * Preferred initial focus target. Falls back to the first focusable descendant.
+   */
+  getInitialFocus?: (container: HTMLElement) => HTMLElement | null;
   /**
    * When `true`, focus moves to the first focusable element inside the popover
    * when it opens. Defaults to `true`.
@@ -144,6 +148,7 @@ export function usePopover({
   onShow,
   onHide,
   isDismissable = true,
+  getInitialFocus,
   hasAutoFocus = true,
   hasSurface = true,
   hasCloseButton = true,
@@ -153,6 +158,7 @@ export function usePopover({
   role = 'dialog',
   layerId,
 }: UsePopoverOptions = {}): UsePopoverReturn {
+  const initialFocusRef = useLatest(getInitialFocus);
   const skipAutoFocusRef = useRef(false);
   const autoFocusFrameRef = useRef<number | null>(null);
   const restoreFocusTargetRef = useRef<HTMLElement | null>(null);
@@ -211,12 +217,11 @@ export function usePopover({
       autoFocusFrameRef.current = requestAnimationFrame(() => {
         autoFocusFrameRef.current = null;
         const activeElementBeforeFocus = document.activeElement;
-        const firstMenuItem =
-          role === 'menu' ? getInitialMenuItem(contentRef.current) : null;
-        if (firstMenuItem == null) {
+        const target =
+          contentRef.current && initialFocusRef.current?.(contentRef.current);
+        target?.focus();
+        if (target == null || document.activeElement !== target) {
           focusFirst();
-        } else {
-          firstMenuItem.focus();
         }
         const activeElementAfterFocus = document.activeElement;
 
@@ -236,7 +241,7 @@ export function usePopover({
         autoFocusFrameRef.current = null;
       }
     };
-  }, [contentRef, focusFirst, hasAutoFocus, layer.isOpen, role]);
+  }, [contentRef, focusFirst, initialFocusRef, hasAutoFocus, layer.isOpen]);
 
   const show = useCallback(
     (options?: {isAutoFocusSkipped?: boolean}) => {

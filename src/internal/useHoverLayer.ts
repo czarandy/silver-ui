@@ -12,6 +12,18 @@ import useMergeRefs from 'hooks/useMergeRefs';
 import useLatest from 'internal/useLatest';
 import {useLayer, type LayerReturn} from 'internal/useLayer';
 
+/**
+ * How focus opens a hover layer.
+ *
+ * - `'auto'`: opens when the trigger itself receives focus — including a
+ *   `tabindex="-1"` trigger reached through roving-tabindex navigation — or
+ *   when focus enters a descendant while the trigger is tabbable. A
+ *   non-tabbable wrapper therefore ignores focus on the controls inside it.
+ * - `'always'`: opens when focus lands on the trigger or anything inside it.
+ * - `'never'`: focus never opens the layer.
+ *
+ * Moving focus between elements inside the trigger keeps the layer open.
+ */
 export type HoverLayerFocusTrigger = 'auto' | 'always' | 'never';
 
 export interface UseHoverLayerOptions {
@@ -74,6 +86,20 @@ function isFocusable(element: HTMLElement): boolean {
   return element.isContentEditable;
 }
 
+function isTriggerFocus(event: FocusEvent): boolean {
+  const trigger = event.currentTarget as HTMLElement;
+  // A roving trigger can receive focus before its tab stop is updated.
+  // For focus bubbling from descendants, keep the existing focusable-trigger rule.
+  return event.target === trigger || isFocusable(trigger);
+}
+
+function isFocusMovingWithin(event: FocusEvent): boolean {
+  const trigger = event.currentTarget as HTMLElement;
+  return (
+    event.relatedTarget instanceof Node && trigger.contains(event.relatedTarget)
+  );
+}
+
 function isTouchDevice(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -108,6 +134,10 @@ export function useHoverLayer({
   const showTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
+  // Whether focus entered the trigger through an accepted `focusin`. The
+  // matching `focusout` is then always handled, even if the trigger's tab stop
+  // changed in between (roving tabindex), so focus never strands an open layer.
+  const hasTriggerFocusRef = useRef(false);
 
   const clearTimeouts = useCallback(() => {
     if (showTimeoutRef.current != null) {
@@ -168,6 +198,12 @@ export function useHoverLayer({
 
   const handleFocusIn = useCallback(
     (event: FocusEvent) => {
+      if (focusTrigger !== 'always' && !isTriggerFocus(event)) {
+        return;
+      }
+
+      hasTriggerFocusRef.current = true;
+
       if (!isEnabled || onFocusIn?.(event) === false) {
         return;
       }
@@ -175,18 +211,36 @@ export function useHoverLayer({
       clearTimeouts();
       layer.show();
     },
-    [clearTimeouts, isEnabled, layer, onFocusIn],
+    [clearTimeouts, focusTrigger, isEnabled, layer, onFocusIn],
   );
 
   const handleFocusOut = useCallback(
     (event: FocusEvent) => {
+      // Focus is moving between elements inside the trigger, so it has not
+      // left. The descendant's own `focusin` may not qualify (a non-tabbable
+      // container), so closing here could leave the layer hidden.
+      if (isFocusMovingWithin(event)) {
+        return;
+      }
+
+      const hadTriggerFocus = hasTriggerFocusRef.current;
+      hasTriggerFocusRef.current = false;
+
+      if (
+        !hadTriggerFocus &&
+        focusTrigger !== 'always' &&
+        !isTriggerFocus(event)
+      ) {
+        return;
+      }
+
       if (onFocusOut?.(event) === false) {
         return;
       }
 
       scheduleHide();
     },
-    [onFocusOut, scheduleHide],
+    [focusTrigger, onFocusOut, scheduleHide],
   );
 
   const handleKeyDown = useCallback(
@@ -240,15 +294,13 @@ export function useHoverLayer({
         triggerRef.current.removeEventListener('click', stablePress);
       }
 
+      hasTriggerFocusRef.current = false;
+
       if (element != null) {
         element.addEventListener('mouseenter', stableMouseEnter);
         element.addEventListener('mouseleave', stableMouseLeave);
 
-        const shouldAttachFocus =
-          focusTrigger === 'always' ||
-          (focusTrigger === 'auto' && isFocusable(element));
-
-        if (shouldAttachFocus) {
+        if (focusTrigger !== 'never') {
           element.addEventListener('focusin', stableFocusIn);
           element.addEventListener('focusout', stableFocusOut);
         }

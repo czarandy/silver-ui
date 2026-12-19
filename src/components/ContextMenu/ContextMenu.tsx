@@ -27,11 +27,13 @@ import {
 import {menuListRecipe} from 'components/DropdownMenu/menuList.recipe';
 import {
   formatMenuWidth,
+  getInitialMenuItem,
+  guardMenuClick,
   renderMenuItems,
   useMenuKeyboard,
 } from 'components/DropdownMenu/menuUtils';
 import useMergeRefs from 'hooks/useMergeRefs';
-import {getInitialMenuItem} from 'internal/focusable';
+
 import {useLayer, type LayerReturn} from 'internal/useLayer';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
@@ -360,6 +362,7 @@ export function ContextMenu({
         <div
           aria-label="Context menu"
           className={cx(styles.menu, className)}
+          onClickCapture={guardMenuClick}
           onKeyDown={handleMenuKeyDown}
           ref={menuRef}
           role="menu"

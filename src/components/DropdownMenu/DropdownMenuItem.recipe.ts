@@ -25,11 +25,8 @@ export const dropdownMenuItemRecipe = sva({
         outlineOffset: 'focusOffsetTight',
       },
       _disabled: {
-        opacity: 0.5,
-        cursor: 'not-allowed',
-      },
-      '&[aria-disabled="true"]': {
-        opacity: 0.5,
+        // Only dim the content. The keyboard outline needs full contrast.
+        '& > *': {opacity: 0.5},
         cursor: 'not-allowed',
       },
     },

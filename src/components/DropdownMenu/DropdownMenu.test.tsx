@@ -179,6 +179,7 @@ describe('DropdownMenu', () => {
     expect(second).toHaveFocus();
     fireEvent.keyDown(second, {key: 'Enter'});
     fireEvent.keyDown(second, {key: ' '});
+    fireEvent.click(second);
     expect(onClick).not.toHaveBeenCalled();
 
     fireEvent.keyDown(second, {key: 'ArrowDown'});
@@ -1098,4 +1099,25 @@ describe('DropdownMenu empty values', () => {
       await renderSectionMarkup(undefined),
     );
   });
+});
+
+it('respects inherited aria-disabled on custom items for clicks and keyboard activation', () => {
+  const click = vi.fn();
+  render(
+    <DropdownMenu button={{label: 'Menu'}} isMenuOpen>
+      <div aria-disabled="true" role="group">
+        <button onClick={click} role="menuitem" type="button">
+          Remove
+        </button>
+      </div>
+    </DropdownMenu>,
+  );
+  const item = screen.getByRole('menuitem', {hidden: true});
+  item.focus();
+  const activate = vi.spyOn(item, 'click');
+  fireEvent.keyDown(item, {key: 'Enter'});
+  fireEvent.keyDown(item, {key: ' '});
+  expect(activate).not.toHaveBeenCalled();
+  fireEvent.click(item);
+  expect(click).not.toHaveBeenCalled();
 });

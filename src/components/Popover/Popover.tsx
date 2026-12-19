@@ -53,6 +53,10 @@ export interface PopoverProps {
    */
   'data-testid'?: string;
   /**
+   * Preferred initial focus target. Falls back to the first focusable descendant.
+   */
+  getInitialFocus?: (container: HTMLElement) => HTMLElement | null;
+  /**
    * Whether to focus the first focusable item after opening.
    * @default true
    */
@@ -179,6 +183,7 @@ export function Popover({
   closeButtonLabel,
   padding,
   ref,
+  getInitialFocus,
   hasAutoFocus,
   className,
   style,
@@ -200,6 +205,7 @@ export function Popover({
   } = usePopover({
     closeButtonLabel,
     hasAutoFocus,
+    getInitialFocus,
     hasCloseButton,
     isDismissable,
     isLazy,
