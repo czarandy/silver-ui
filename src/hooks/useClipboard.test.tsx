@@ -120,6 +120,43 @@ describe('useClipboard', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Could not copy');
   });
 
+  it.each([
+    {outcome: 'succeeds', hasCopied: true},
+    {outcome: 'fails', hasCopied: false},
+  ])(
+    'only runs callbacks when a copy $outcome after unmount',
+    async ({hasCopied}) => {
+      vi.useFakeTimers({toFake: ['clearTimeout', 'setTimeout']});
+      installClipboard(
+        hasCopied
+          ? undefined
+          : vi.fn().mockRejectedValue(new Error('Permission denied')),
+      );
+      const onCopy = vi.fn();
+      const onCopyError = vi.fn();
+      const onResult = vi.fn();
+      const {unmount} = render(
+        <ClipboardHarness
+          onResult={onResult}
+          options={{onCopy, onCopyError}}
+        />,
+      );
+
+      // Not `clickCopy`, which would let the copy settle before unmounting.
+      fireEvent.click(screen.getByRole('button', {name: 'Copy'}));
+      unmount();
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(onResult).toHaveBeenCalledWith(hasCopied);
+      expect(onCopy).toHaveBeenCalledTimes(hasCopied ? 1 : 0);
+      expect(onCopyError).toHaveBeenCalledTimes(hasCopied ? 0 : 1);
+      expect(pendingFrames).toHaveLength(0);
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
+
   it('resets copied state after the configured duration', async () => {
     vi.useFakeTimers({toFake: ['clearTimeout', 'setTimeout']});
     installClipboard();
