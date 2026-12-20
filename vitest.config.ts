@@ -77,6 +77,7 @@ export default defineConfig({
                 include: [
                   'src/components/CheckboxInput/CheckboxInput.browser.test.tsx',
                   'src/components/Switch/Switch.browser.test.tsx',
+                  'src/components/Select/Select.browser.test.tsx',
                   'src/components/RadioGroup/RadioGroup.browser.test.tsx',
                 ],
               },

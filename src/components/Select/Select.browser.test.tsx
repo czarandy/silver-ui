@@ -172,13 +172,11 @@ describe('trigger focus', () => {
         options: ['Apple', 'Banana'],
       };
       render(
-        <div tabIndex={-1}>
-          {component === 'Select' ? (
-            <Select {...props} value={null} />
-          ) : (
-            <MultiSelect {...props} value={[]} />
-          )}
-        </div>,
+        component === 'Select' ? (
+          <Select {...props} value={null} />
+        ) : (
+          <MultiSelect {...props} value={[]} />
+        ),
       );
 
       const trigger = screen.getByRole('combobox', {name: 'Fruit'});
@@ -262,10 +260,20 @@ describe('focus on dismiss', () => {
     options: ['Apple', 'Banana'],
     onChange: vi.fn(),
   };
+  async function click(...args: Parameters<typeof browserUser.click>) {
+    await act(async () => {
+      await browserUser.click(...args);
+    });
+  }
+  async function press(keys: string) {
+    await act(async () => {
+      await browserUser.keyboard(keys);
+    });
+  }
   async function clickChevron(label = 'Fruit') {
     const trigger = screen.getByRole('combobox', {name: label});
     // eslint-disable-next-line testing-library/no-node-access -- the chevron is a decorative sibling
-    await browserUser.click(trigger.nextElementSibling!);
+    await click(trigger.nextElementSibling!);
     await waitFor(() =>
       expect(screen.getByLabelText('Search ' + label)).toHaveFocus(),
     );
@@ -285,32 +293,101 @@ describe('focus on dismiss', () => {
             {role === 'textbox' ? (
               <input aria-label="Next" />
             ) : (
-              <button type="button">Next</button>
+              // WebKit does not focus native buttons on mouse press by default.
+              <button
+                onMouseDown={event => {
+                  event.preventDefault();
+                  event.currentTarget.focus();
+                }}
+                type="button">
+                Next
+              </button>
             )}
           </div>,
         );
         const trigger = await clickChevron();
         const other = screen.getByRole(role, {name: 'Next'});
-        await browserUser.click(other);
+        await click(other);
         await waitFor(() =>
           expect(trigger).toHaveAttribute('aria-expanded', 'false'),
         );
         expect(other).toHaveFocus();
       },
     );
-    it('returns focus to the trigger on clear', async () => {
-      render(
-        kind === 'Select' ? (
-          <Select {...common} hasClear value="Apple" />
-        ) : (
-          <MultiSelect {...common} hasClear value={['Apple']} />
-        ),
-      );
-      await browserUser.click(
-        screen.getByRole('button', {name: 'Clear Fruit'}),
-      );
-      expect(screen.getByRole('combobox')).toHaveFocus();
-    });
+    it.each([true, false])(
+      'opens again on Tab after light dismiss with search=%s',
+      async hasSearch => {
+        const props = {...common, hasEntriesOnFocus: true, hasSearch};
+        render(
+          <div style={{display: 'flex', gap: 40}}>
+            <input aria-label="Before" />
+            {kind === 'Select' ? (
+              <Select {...props} value={null} />
+            ) : (
+              <MultiSelect {...props} value={[]} />
+            )}
+          </div>,
+        );
+        const trigger = screen.getByRole('combobox');
+        await click(trigger);
+        await waitFor(() =>
+          expect(trigger).toHaveAttribute('aria-expanded', 'true'),
+        );
+        const keyboardTarget = () =>
+          hasSearch ? screen.getByLabelText('Search Fruit') : trigger;
+        await waitFor(() => expect(keyboardTarget()).toHaveFocus());
+        // A prior Escape disarms focus opening until focus leaves the field.
+        await press('{Escape}');
+        await waitFor(() => expect(trigger).toHaveFocus());
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        await click(trigger);
+        await waitFor(() =>
+          expect(trigger).toHaveAttribute('aria-expanded', 'true'),
+        );
+        await waitFor(() => expect(keyboardTarget()).toHaveFocus());
+        const before = screen.getByRole('textbox', {name: 'Before'});
+        await click(before, {delay: 100});
+        await waitFor(() =>
+          expect(trigger).toHaveAttribute('aria-expanded', 'false'),
+        );
+        expect(before).toHaveFocus();
+        // Let the native dismissal guard expire before the next gesture.
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        await press('{Tab}');
+        await waitFor(() =>
+          expect(trigger).toHaveAttribute('aria-expanded', 'true'),
+        );
+      },
+    );
+    it.each(['mouse', 'keyboard'])(
+      'returns focus without opening on %s clear',
+      async method => {
+        render(
+          kind === 'Select' ? (
+            <Select {...common} hasClear hasEntriesOnFocus value="Apple" />
+          ) : (
+            <MultiSelect
+              {...common}
+              hasClear
+              hasEntriesOnFocus
+              value={['Apple']}
+            />
+          ),
+        );
+        const clear = screen.getByRole('button', {name: 'Clear Fruit'});
+        if (method === 'mouse') {
+          await click(clear, {delay: 100});
+        } else {
+          act(() => clear.focus());
+          await press('{Enter}');
+        }
+        expect(screen.getByRole('combobox')).toHaveAttribute(
+          'aria-expanded',
+          'false',
+        );
+        expect(screen.getByRole('combobox')).toHaveFocus();
+      },
+    );
   });
   it('keeps focus in a second Select and restores it on Escape', async () => {
     render(
@@ -322,23 +399,35 @@ describe('focus on dismiss', () => {
     const first = await clickChevron();
     const second = await clickChevron('Other');
     expect(first).toHaveAttribute('aria-expanded', 'false');
-    await browserUser.keyboard('{Escape}');
+    await press('{Escape}');
     await waitFor(() => expect(second).toHaveFocus());
   });
   it('opens once when the label forwards a click', async () => {
     render(<Select {...common} hasEntriesOnFocus value={null} />);
-    await browserUser.click(screen.getByText('Fruit'));
+    await click(screen.getByText('Fruit'));
     expect(screen.getByRole('combobox')).toHaveAttribute(
       'aria-expanded',
       'true',
     );
   });
+  it('keeps arrow navigation on the MultiSelect trigger after Select all', async () => {
+    render(<MultiSelect {...common} hasSelectAll value={[]} />);
+    const trigger = screen.getByRole('combobox');
+    await click(trigger);
+    await click(screen.getByRole('option', {name: 'Select all'}));
+    expect(trigger).toHaveFocus();
+    await press('{ArrowDown}');
+    expect(trigger).toHaveAttribute(
+      'aria-activedescendant',
+      screen.getByRole('option', {name: 'Apple'}).id,
+    );
+  });
   it('keeps the MultiSelect keyboard target after clicking an option', async () => {
     render(<MultiSelect {...common} value={[]} />);
     const input = screen.getByRole('combobox');
-    await browserUser.click(input);
-    await browserUser.click(screen.getByRole('option', {name: 'Apple'}));
-    await browserUser.keyboard('{ArrowDown}');
+    await click(input);
+    await click(screen.getByRole('option', {name: 'Apple'}));
+    await press('{ArrowDown}');
     expect(input).toHaveFocus();
     expect(input).toHaveAttribute(
       'aria-activedescendant',

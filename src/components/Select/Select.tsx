@@ -357,6 +357,7 @@ export function Select<TAuxiliaryData = unknown>({
     handleOptionClick,
     handleOptionMouseEnter,
     handleTriggerBlur,
+    focusButton,
     handleTriggerClick,
     handleTriggerFocus,
     handleTriggerMouseDown,
@@ -613,7 +614,7 @@ export function Select<TAuxiliaryData = unknown>({
           onClick={event => {
             event.stopPropagation();
             onChange(null, null);
-            buttonRef.current?.focus({preventScroll: true});
+            focusButton();
           }}
           size="sm"
           variant="ghost"

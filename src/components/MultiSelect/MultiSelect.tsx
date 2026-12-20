@@ -419,6 +419,7 @@ export function MultiSelect({
     handleOptionClick,
     handleOptionMouseEnter,
     handleTriggerBlur,
+    focusButton,
     handleTriggerClick,
     handleTriggerFocus,
     handleTriggerMouseDown,
@@ -683,6 +684,7 @@ export function MultiSelect({
             aria-selected={allSelected}
             className={selectAllClasses.option}
             onClick={toggleAll}
+            onMouseDown={event => event.preventDefault()}
             role="option"
             tabIndex={-1}>
             {indicatorPosition === 'start' ? selectAllCheckbox : null}
@@ -766,7 +768,7 @@ export function MultiSelect({
           onClick={event => {
             event.stopPropagation();
             onChange([]);
-            buttonRef.current?.focus({preventScroll: true});
+            focusButton();
           }}
           size="sm"
           variant="ghost"

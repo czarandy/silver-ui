@@ -110,6 +110,7 @@ export type UseSelectListboxResult<TOption extends SelectListboxOptionData> = {
   handleOptionClick: (event: MouseEvent<HTMLElement>) => void;
   handleOptionMouseEnter: (event: MouseEvent<HTMLElement>) => void;
   handleTriggerBlur: () => void;
+  focusButton: () => void;
   handleTriggerClick: () => void;
   handleTriggerFocus: () => void;
   handleTriggerMouseDown: () => void;
@@ -185,19 +186,22 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
     },
     [onClose, onOpen],
   );
+  const triggerRef = useRef<HTMLDivElement>(null);
   const previousIsOpenRef = useRef(isOpen);
 
   useEffect(() => {
     if (previousIsOpenRef.current && !isOpen) {
-      // Native light dismiss closes the popover without calling
-      // requestOpenChange.
-      // Preserve the same focus-to-open suppression as explicit close paths.
-      isFocusOpenAllowedRef.current = false;
+      // Light dismiss can finish after focus has already left the field.
+      const {activeElement, body} = document;
+      isFocusOpenAllowedRef.current =
+        activeElement != null &&
+        activeElement !== body &&
+        triggerRef.current?.contains(activeElement) !== true &&
+        activeElement.closest('[popover]') == null;
     }
     previousIsOpenRef.current = isOpen;
   }, [isOpen]);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const triggerRef = useRef<HTMLDivElement>(null);
   const listboxId = `${inputId}-listbox`;
   const selectableOptions = useMemo(
     () => getSelectListboxOptions(options),
@@ -354,6 +358,13 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
     });
   }, []);
 
+  const focusButton = useCallback(() => {
+    const wasPressed = isPointerPressRef.current;
+    isPointerPressRef.current = true;
+    buttonRef.current?.focus({preventScroll: true, focusVisible: false});
+    isPointerPressRef.current = wasPressed;
+  }, []);
+
   const handleTriggerClick = useCallback((): void => {
     if (isInteractionDisabled || isReadOnly) {
       return;
@@ -365,12 +376,15 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
     if (openedOnFocusRef.current) {
       return;
     }
-    const wasPressed = isPointerPressRef.current;
-    isPointerPressRef.current = true;
-    buttonRef.current?.focus({preventScroll: true});
-    isPointerPressRef.current = wasPressed;
+    focusButton();
     requestOpenChange(!isOpen);
-  }, [isInteractionDisabled, isOpen, isReadOnly, requestOpenChange]);
+  }, [
+    focusButton,
+    isInteractionDisabled,
+    isOpen,
+    isReadOnly,
+    requestOpenChange,
+  ]);
 
   const handleTriggerFocus = useCallback((): void => {
     if (
@@ -424,6 +438,7 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
     handleOptionClick,
     handleOptionMouseEnter,
     handleTriggerBlur,
+    focusButton,
     handleTriggerClick,
     handleTriggerFocus,
     handleTriggerMouseDown,
