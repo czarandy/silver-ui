@@ -1066,6 +1066,49 @@ describe('usePopover dismissal protection', () => {
   );
 });
 
+it('does not repeat initial focus on rerender with a fresh callback', async () => {
+  function Example() {
+    return (
+      <Popover
+        content={
+          <>
+            <button type="button">First</button>
+            <button type="button">Second</button>
+          </>
+        }
+        getInitialFocus={() => screen.getByText('First')}
+        isOpen
+      />
+    );
+  }
+  const {rerender} = render(<Example />);
+  await waitFor(() => expect(screen.getByText('First')).toHaveFocus());
+  screen.getByText('Second').focus();
+  rerender(<Example />);
+  await act(async () => {
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  });
+  expect(screen.getByText('Second')).toHaveFocus();
+});
+
+it('falls back to the first focusable element when the initial focus target cannot take focus', async () => {
+  render(
+    <Popover
+      content={
+        <>
+          <button type="button">First</button>
+          <button disabled type="button">
+            Unfocusable
+          </button>
+        </>
+      }
+      getInitialFocus={() => screen.getByText('Unfocusable')}
+      isOpen
+    />,
+  );
+  await waitFor(() => expect(screen.getByText('First')).toHaveFocus());
+});
+
 describe('Popover accessible name', () => {
   it.each([undefined, '  '])(
     'uses the LayoutHeader title for label %s',

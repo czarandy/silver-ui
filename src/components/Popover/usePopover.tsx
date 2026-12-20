@@ -13,6 +13,7 @@ import {Button} from 'components/Button';
 import {DialogContext} from 'components/Dialog/DialogContext';
 import {VisuallyHidden} from 'components/VisuallyHidden';
 import {useFocusTrap} from 'internal/useFocusTrap';
+import useLatest from 'internal/useLatest';
 import {useLayer, type ContextRenderProps} from 'internal/useLayer';
 import {css} from 'styled-system/css';
 
@@ -25,6 +26,10 @@ export interface UsePopoverOptions {
    */
   closeButtonLabel?: string;
   /**
+   * Preferred initial focus target. Falls back to the first focusable descendant.
+   */
+  getInitialFocus?: (container: HTMLElement) => HTMLElement | null;
+  /**
    * When `true`, focus moves to the first focusable element inside the popover
    * when it opens. Defaults to `true`.
    */
@@ -32,7 +37,8 @@ export interface UsePopoverOptions {
   /**
    * When `true`, renders a visually hidden close button inside the popover so
    * assistive technology users can dismiss it. Also enables the dialog
-   * header close action and title autofocus. Defaults to `true`.
+   * header close action and marks its title as a dialog focus target.
+   * Defaults to `true`.
    */
   hasCloseButton?: boolean;
   /**
@@ -145,6 +151,7 @@ export function usePopover({
   onShow,
   onHide,
   isDismissable = true,
+  getInitialFocus,
   hasAutoFocus = true,
   hasSurface = true,
   hasCloseButton = true,
@@ -154,6 +161,7 @@ export function usePopover({
   role = 'dialog',
   layerId,
 }: UsePopoverOptions = {}): UsePopoverReturn {
+  const initialFocusRef = useLatest(getInitialFocus);
   const skipAutoFocusRef = useRef(false);
   const autoFocusFrameRef = useRef<number | null>(null);
   const restoreFocusTargetRef = useRef<HTMLElement | null>(null);
@@ -212,7 +220,12 @@ export function usePopover({
       autoFocusFrameRef.current = requestAnimationFrame(() => {
         autoFocusFrameRef.current = null;
         const activeElementBeforeFocus = document.activeElement;
-        focusFirst();
+        const target =
+          contentRef.current && initialFocusRef.current?.(contentRef.current);
+        target?.focus();
+        if (target == null || document.activeElement !== target) {
+          focusFirst();
+        }
         const activeElementAfterFocus = document.activeElement;
 
         if (
@@ -231,7 +244,7 @@ export function usePopover({
         autoFocusFrameRef.current = null;
       }
     };
-  }, [contentRef, focusFirst, hasAutoFocus, layer.isOpen]);
+  }, [contentRef, focusFirst, initialFocusRef, hasAutoFocus, layer.isOpen]);
 
   const show = useCallback(
     (options?: {isAutoFocusSkipped?: boolean}) => {

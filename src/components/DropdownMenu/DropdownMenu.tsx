@@ -15,6 +15,8 @@ import {DropdownMenuContext} from 'components/DropdownMenu/DropdownMenuContext';
 import {menuListRecipe} from 'components/DropdownMenu/menuList.recipe';
 import {
   formatMenuWidth,
+  getInitialMenuItem,
+  guardMenuClick,
   renderMenuItems,
   useMenuKeyboard,
 } from 'components/DropdownMenu/menuUtils';
@@ -204,6 +206,7 @@ export function DropdownMenu({
           {/* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- keyboard handler captures events for the parent role="menu" element */}
           <div
             className={cx(styles.menu, className)}
+            onClickCapture={guardMenuClick}
             onKeyDown={handleMenuKeyDown}
             ref={menuRef}
             tabIndex={-1}>
@@ -211,6 +214,7 @@ export function DropdownMenu({
           </div>
         </DropdownMenuContext>
       }
+      getInitialFocus={getInitialMenuItem}
       hasAutoFocus={hasAutoFocus}
       hasCloseButton={false}
       isOpen={isOpen}
@@ -233,6 +237,13 @@ export function DropdownMenu({
           hasChevron ? <Icon icon={ChevronDown} size="sm" /> : undefined
         }
         onClick={onClick}
+        onKeyDown={event => {
+          button.onKeyDown?.(event);
+          if (!event.defaultPrevented && isOpen && event.key === 'ArrowDown') {
+            event.preventDefault();
+            getInitialMenuItem(menuRef.current)?.focus();
+          }
+        }}
         ref={mergedRef}
       />
     </Popover>
