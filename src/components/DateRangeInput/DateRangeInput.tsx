@@ -338,6 +338,7 @@ export function DateRangeInput({
                   onClick: event => {
                     event.stopPropagation();
                     onChange(null);
+                    buttonRef.current?.focus();
                   },
                 }
               : undefined

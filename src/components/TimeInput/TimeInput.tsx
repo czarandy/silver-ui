@@ -354,7 +354,14 @@ export function TimeInput({
         <InputEndContent
           clear={
             hasClear === true && !isDisabled && !isReadOnly
-              ? {label, isVisible: value != null, onClick: () => onChange(null)}
+              ? {
+                  label,
+                  isVisible: value != null,
+                  onClick: () => {
+                    onChange(null);
+                    inputRef.current?.focus();
+                  },
+                }
               : undefined
           }
           isLoading={isLoading}

@@ -362,6 +362,24 @@ describe('NumberInput', () => {
     expect(onChange).toHaveBeenCalledWith(2);
   });
 
+  it('preserves focus on end content when units change', async () => {
+    const user = userEvent.setup();
+    const props = {
+      label: 'Weight',
+      value: 4,
+      onChange: vi.fn(),
+      endContent: <button type="button">Convert</button>,
+    };
+    const {rerender} = render(<NumberInput {...props} />);
+    const convert = screen.getByRole('button', {name: 'Convert'});
+    await user.click(convert);
+    expect(convert).toHaveFocus();
+    rerender(<NumberInput {...props} units="kg" />);
+    expect(convert).toHaveFocus();
+    rerender(<NumberInput {...props} />);
+    expect(convert).toHaveFocus();
+  });
+
   it('supports clearing nullable values', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

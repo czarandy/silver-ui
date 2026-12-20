@@ -79,6 +79,7 @@ export default defineConfig({
                   'src/components/CheckboxInput/CheckboxInput.browser.test.tsx',
                   'src/components/Switch/Switch.browser.test.tsx',
                   'src/components/RadioGroup/RadioGroup.browser.test.tsx',
+                  'src/components/Field/InputEndContent.browser.test.tsx',
                   'src/components/TextInput/TextInput.browser.test.tsx',
                   'src/components/NumberInput/NumberInput.browser.test.tsx',
                   'src/components/Stepper/Stepper.browser.test.tsx',
