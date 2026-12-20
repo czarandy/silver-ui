@@ -258,7 +258,10 @@ export function TreeView({
       clearTreeFocus();
       return;
     }
-    if (row.isConnected && row.getAttribute('aria-disabled') !== 'true') {
+    if (
+      activeElement !== body &&
+      row.getAttribute('aria-disabled') !== 'true'
+    ) {
       return;
     }
     if (focusableItems.length === 0) {

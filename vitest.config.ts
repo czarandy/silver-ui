@@ -45,6 +45,7 @@ export default defineConfig({
         // Layout-dependent behavior that jsdom cannot compute runs in real
         // Chromium. Control hit areas and Stepper containment are also
         // covered in WebKit, where intrinsic sizing has differed.
+        // TreeView focus tests run in Chromium, Firefox and WebKit.
         extends: true,
         // Pre-bundle up front: dependencies discovered mid-run make Vite
         // reload the page, which can load a second copy of React.
