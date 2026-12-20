@@ -39,7 +39,7 @@ export const linkRecipe = cva({
     display: {
       'inline-flex': {
         // Allow a rich label to shrink just like a plain-text label.
-        '& > :where(strong, em, span:not([aria-hidden="true"]), b, i)': {
+        '& > :not([aria-hidden="true"])': {
           minWidth: 0,
           overflowWrap: 'break-word',
         },
@@ -114,7 +114,7 @@ export const externalLinkIconRecipe = cva({
   },
   variants: {
     display: {
-      'inline-flex': {alignSelf: 'end'},
+      'inline-flex': {},
       // Flex `gap` does not apply to an inline link. A margin, unlike a space
       // character, keeps the link text free of stray whitespace.
       inline: {marginInlineStart: '1', verticalAlign: '-0.125em'},

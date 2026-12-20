@@ -22,11 +22,11 @@ function renderInWidth(width: number, display: LinkDisplay): void {
 
 function renderUrlLink(display: LinkDisplay, isExternalLink: boolean): void {
   render(
-    <p style={{fontSize: 16, width: 200}}>
+    <div data-testid="container" style={{fontSize: 16, width: 200}}>
       <Link display={display} href={URL_LABEL} isExternalLink={isExternalLink}>
         {URL_LABEL}
       </Link>
-    </p>,
+    </div>,
   );
 }
 
@@ -49,30 +49,47 @@ function lastCharacterTop(link: HTMLElement, label: string): number {
   throw new Error('Last character not found');
 }
 
-function iconTop(link: HTMLElement): number {
+function iconRect(link: HTMLElement): DOMRect {
   // eslint-disable-next-line testing-library/no-node-access -- no testing-library query for an aria-hidden icon
   const icon = link.querySelector('[aria-hidden="true"]');
   if (icon == null) {
     throw new Error('External link icon not found');
   }
-  return icon.getBoundingClientRect().top;
+  return icon.getBoundingClientRect();
 }
 
 describe('Link display', () => {
-  it('allows a rich label to shrink inside a flex link', () => {
+  it.each([
+    {name: 'strong', label: <strong>{URL_LABEL}</strong>},
+    {name: 'code', label: <code>{URL_LABEL}</code>},
+    {name: 'text array', label: ['Open ', URL_LABEL]},
+    {
+      name: 'mixed',
+      label: [<strong key="prefix">Open</strong>, ' ', URL_LABEL],
+    },
+    {
+      name: 'fragment',
+      label: (
+        <>
+          <strong>Open</strong> {URL_LABEL}
+        </>
+      ),
+    },
+  ])('allows a $name label to shrink inside a flex link', ({label}) => {
     render(
-      <p style={{width: 180}}>
+      <div data-testid="container" style={{width: 180}}>
         <Link href={URL_LABEL} isExternalLink>
-          <strong>{URL_LABEL}</strong>
+          {label}
         </Link>
-      </p>,
+      </div>,
     );
-    const paragraph = screen.getByRole('paragraph');
-    expect(paragraph.scrollWidth).toBe(paragraph.clientWidth);
+    const container = screen.getByTestId('container');
+    expect(container.scrollWidth).toBe(container.clientWidth);
     expect(
-      screen.getByText(URL_LABEL).getBoundingClientRect().height,
+      screen.getByRole('link').getBoundingClientRect().height,
     ).toBeGreaterThan(32);
   });
+
   it('keeps copied text on the same line after an inline external link', () => {
     renderInWidth(600, 'inline');
     const selection = window.getSelection();
@@ -102,9 +119,9 @@ describe('Link display', () => {
       isExternalLink => {
         renderUrlLink(display, isExternalLink);
 
-        const paragraph = screen.getByRole('paragraph');
+        const container = screen.getByTestId('container');
         const link = screen.getByRole('link');
-        expect(paragraph.scrollWidth).toBe(paragraph.clientWidth);
+        expect(container.scrollWidth).toBe(container.clientWidth);
         const range = document.createRange();
         range.selectNodeContents(link);
         expect(range.getBoundingClientRect().height).toBeGreaterThan(32);
@@ -112,17 +129,31 @@ describe('Link display', () => {
     );
   });
 
-  it.each<LinkDisplay>(['inline-flex', 'inline'])(
-    'keeps the icon beside the last line of a wrapped %s URL',
-    display => {
-      renderUrlLink(display, true);
-
-      const link = screen.getByRole('link');
+  it.each([TEXT, URL_LABEL])(
+    'centers the default external icon on the label block for %s',
+    label => {
+      render(
+        <div style={{width: label === TEXT ? 400 : 200, fontSize: 16}}>
+          <Link href={URL_LABEL} isExternalLink>
+            {label}
+          </Link>
+        </div>,
+      );
+      const icon = iconRect(screen.getByRole('link'));
+      const text = screen.getByText(label).getBoundingClientRect();
       expect(
-        Math.abs(iconTop(link) - lastCharacterTop(link, URL_LABEL)),
-      ).toBeLessThan(8);
+        Math.abs(icon.top + icon.height / 2 - (text.top + text.height / 2)),
+      ).toBeLessThanOrEqual(1);
     },
   );
+
+  it('keeps the icon beside the last line of a wrapped inline URL', () => {
+    renderUrlLink('inline', true);
+    const link = screen.getByRole('link');
+    expect(
+      Math.abs(iconRect(link).top - lastCharacterTop(link, URL_LABEL)),
+    ).toBeLessThan(8);
+  });
 
   it('never leaves the external icon alone on a line', () => {
     // Sweep widths so some put the line break exactly where the icon would
@@ -134,7 +165,7 @@ describe('Link display', () => {
       paragraph.style.width = `${width}px`;
 
       expect(
-        Math.abs(iconTop(link) - lastCharacterTop(link, TEXT)),
+        Math.abs(iconRect(link).top - lastCharacterTop(link, TEXT)),
         `at ${width}px`,
       ).toBeLessThan(8);
     }

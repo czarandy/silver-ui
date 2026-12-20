@@ -1,6 +1,7 @@
 'use client';
 
 import {ExternalLink} from 'lucide-react';
+import {Fragment, isValidElement} from 'react';
 import type {CSSProperties, MouseEventHandler, ReactNode, Ref} from 'react';
 import {Icon} from 'components/Icon';
 import {
@@ -203,6 +204,10 @@ export function Link({
   const hasHiddenSuffix = opensInNewTab && !isNonEmptyReactNode(label);
   const isInlineExternalLink = display === 'inline' && isExternalLink;
 
+  const wrapLabel =
+    display === 'inline-flex' &&
+    (!isValidElement(children) || children.type === Fragment);
+
   const suffix = (
     <>
       {hasHiddenSuffix ? ' ' : null}
@@ -265,11 +270,7 @@ export function Link({
         <InlineLinkText suffix={suffix} text={children} />
       ) : (
         <>
-          {display === 'inline-flex' && typeof children === 'string' ? (
-            <span>{children}</span>
-          ) : (
-            children
-          )}
+          {wrapLabel ? <span>{children}</span> : children}
           {suffix}
         </>
       )}
