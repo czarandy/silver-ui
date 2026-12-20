@@ -248,7 +248,7 @@ export function Tag({
           className={classes.body}
           isDisabled={isDisabled}
           onClick={onClick}
-          onKeyDown={isDisabled ? undefined : onKeyDown}>
+          onKeyDown={onKeyDown}>
           <TagBody {...bodyProps} />
         </ActionElement>
         <RemoveButton
@@ -265,7 +265,7 @@ export function Tag({
         {...sharedProps}
         isDisabled={isDisabled}
         onClick={onClick}
-        onKeyDown={isDisabled ? undefined : onKeyDown}
+        onKeyDown={onKeyDown}
         ref={ref}>
         <TagBody {...bodyProps} />
       </ActionElement>

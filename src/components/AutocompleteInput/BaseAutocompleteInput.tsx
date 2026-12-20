@@ -170,6 +170,9 @@ export interface BaseAutocompleteInputProps<T extends SearchableItem> {
    * Inline styles applied to the input.
    */
   style?: CSSProperties;
+  /**
+   * Tab order of the input. Use -1 when a selected tag takes its place.
+   */
   tabIndex?: number;
   /**
    * Adjusts each delivery of results before they are capped at
@@ -340,6 +343,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
       setOpen(false);
       // The focus handler would otherwise reopen the previous results before
       // the empty controlled query has rendered.
+      preload();
       selectingRef.current = true;
       inputRef.current?.focus();
       selectingRef.current = false;
@@ -347,7 +351,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
         startQuery('');
       }
     },
-    [clear, onQueryChange, setOpen, hasEntriesOnFocus, startQuery],
+    [clear, onQueryChange, setOpen, hasEntriesOnFocus, startQuery, preload],
   );
 
   const selectItem = useCallback(

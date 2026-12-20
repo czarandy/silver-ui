@@ -266,7 +266,9 @@ export function AutocompleteInput<T extends SearchableItem>({
   const [isEditing, setIsEditing] = useState(false);
   const [queryValue, setQueryValue] = useState('');
   const resetRef = useRef<() => void>(null);
-  const [removal, setRemoval] = useState<T | null>(null);
+  const [removal, setRemoval] = useState<{item: T; isAccepted: boolean} | null>(
+    null,
+  );
   const showTag = value != null && !isEditing;
   const fieldStatus = useMemo(
     () =>
@@ -306,20 +308,28 @@ export function AutocompleteInput<T extends SearchableItem>({
   }, [isEditing]);
 
   const clearSelection = (): void => {
-    setRemoval(value);
+    setIsEditing(false);
+    setRemoval(value == null ? null : {item: value, isAccepted: false});
     onChange(null);
   };
 
-  // The controlled parent can accept the clear later. Do not move focus
-  // or announce removal while the selected value still exists.
-  if (removal != null && value != null && removal.id !== value.id) {
-    setRemoval(null);
+  // Accept a delayed clear only while the user is still in this field.
+  // Restoring the same item (Undo) also ends the previous removal.
+  if (removal != null) {
+    if (value == null && !removal.isAccepted) {
+      setRemoval({...removal, isAccepted: true});
+    } else if (
+      value != null &&
+      (removal.isAccepted || value.id !== removal.item.id)
+    ) {
+      setRemoval(null);
+    }
   }
   useIsomorphicLayoutEffect(() => {
-    if (removal != null && value == null) {
+    if (removal?.isAccepted) {
       resetRef.current?.();
     }
-  }, [removal, value]);
+  }, [removal]);
 
   useEffect(() => {
     if (!isReadOnly) {
@@ -348,6 +358,14 @@ export function AutocompleteInput<T extends SearchableItem>({
         inputGroup != null ? className : undefined,
       )}
       data-testid={dataTestId}
+      onBlurCapture={event => {
+        if (
+          removal != null &&
+          !event.currentTarget.contains(event.relatedTarget)
+        ) {
+          setRemoval(null);
+        }
+      }}
       onClick={() => {
         if (showTag) {
           startEditing(value.label);
@@ -411,7 +429,6 @@ export function AutocompleteInput<T extends SearchableItem>({
         isRequired={isRequired}
         maxMenuItems={maxMenuItems}
         onChange={item => {
-          setRemoval(null);
           setIsEditing(false);
           setQueryValue('');
           onChange(item);
@@ -420,8 +437,6 @@ export function AutocompleteInput<T extends SearchableItem>({
         onQueryChange={nextQuery => {
           if (nextQuery !== '') {
             setRemoval(null);
-          } else if (value == null) {
-            setIsEditing(false);
           }
           setQueryValue(nextQuery);
           onQueryChange?.(nextQuery);
@@ -452,7 +467,7 @@ export function AutocompleteInput<T extends SearchableItem>({
       ) : null}
       {hasClear ? (
         <VisuallyHidden aria-atomic="true" aria-live="polite">
-          {value == null && removal != null ? 'Removed ' + removal.label : null}
+          {removal?.isAccepted ? 'Removed ' + removal.item.label : null}
         </VisuallyHidden>
       ) : null}
     </div>

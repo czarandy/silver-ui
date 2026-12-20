@@ -1,4 +1,4 @@
-import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {useState} from 'react';
 import {beforeAll, describe, expect, it, vi} from 'vitest';
@@ -164,11 +164,9 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       expect(
         await screen.findByRole('option', {name: 'Grace Hopper', hidden: true}),
       ).toBeInTheDocument();
-      await waitFor(() =>
-        expect(
-          screen.queryByRole('status', {name: 'Loading'}),
-        ).not.toBeInTheDocument(),
-      );
+      expect(
+        screen.queryByRole('status', {name: 'Loading'}),
+      ).not.toBeInTheDocument();
     });
 
     it('shows preloaded suggestions without waiting for the debounce', async () => {
@@ -278,12 +276,6 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       render(<Example source={unruly.source} />);
       await user.click(screen.getByRole('combobox'));
 
-      // TagsInput finishes delegating the click to its input on the next frame.
-      await act(async () => {
-        await new Promise<void>(resolve =>
-          requestAnimationFrame(() => resolve()),
-        );
-      });
       vi.useFakeTimers();
       fireEvent.blur(screen.getByRole('combobox'));
       // The native focus check runs on the next animation frame.
