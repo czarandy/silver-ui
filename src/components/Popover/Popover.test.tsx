@@ -1089,3 +1089,21 @@ it('does not repeat initial focus on rerender with a fresh callback', async () =
   });
   expect(screen.getByText('Second')).toHaveFocus();
 });
+
+it('falls back to the first focusable element when the initial focus target cannot take focus', async () => {
+  render(
+    <Popover
+      content={
+        <>
+          <button type="button">First</button>
+          <button disabled type="button">
+            Unfocusable
+          </button>
+        </>
+      }
+      getInitialFocus={() => screen.getByText('Unfocusable')}
+      isOpen
+    />,
+  );
+  await waitFor(() => expect(screen.getByText('First')).toHaveFocus());
+});
