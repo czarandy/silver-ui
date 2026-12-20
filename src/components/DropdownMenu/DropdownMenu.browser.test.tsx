@@ -1,16 +1,123 @@
-import {render, screen} from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import {act, render, screen, waitFor} from '@testing-library/react';
 import {Settings} from 'lucide-react';
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
+import {userEvent as browserUser} from 'vitest/browser';
 import {Avatar} from 'components/Avatar';
 import type {ButtonSize} from 'components/Button';
+
 import {Divider} from 'components/Divider';
 import {DropdownMenu} from 'components/DropdownMenu/DropdownMenu';
 import {DropdownMenuItem} from 'components/DropdownMenu/DropdownMenuItem';
+import type {DropdownMenuOption} from 'components/DropdownMenu/types';
 
-// Real-layout tests for the checkable-item gutter. jsdom evaluates neither
-// `:has()` nor layout, so it cannot show whether labels line up.
+async function press(keys: string): Promise<void> {
+  await act(async () => {
+    await browserUser.keyboard(keys);
+  });
+}
 
+async function openWithKeyboard(
+  items: ReadonlyArray<DropdownMenuOption>,
+): Promise<void> {
+  render(<DropdownMenu button={{label: 'Actions'}} items={items} />);
+  screen.getByRole('button', {name: 'Actions'}).focus();
+  await press('{Enter}');
+  await screen.findByRole('menu');
+}
+it('opens on the first enabled item and lets navigation reach disabled items', async () => {
+  await openWithKeyboard([
+    {
+      isDisabled: true,
+      label: 'Archive',
+      tooltip: 'Only owners can archive',
+    },
+    {label: 'Copy'},
+    {isDisabled: true, label: 'Pin', selectionMode: 'checkbox'},
+    {isDisabled: true, label: 'Sort', selectionMode: 'radio'},
+  ]);
+  const copy = screen.getByRole('menuitem', {name: 'Copy'});
+  const pin = screen.getByRole('menuitemcheckbox', {name: 'Pin'});
+  const sort = screen.getByRole('menuitemradio', {name: 'Sort'});
+  const archive = screen.getByRole('menuitem', {name: 'Archive'});
+
+  await waitFor(() => expect(copy).toHaveFocus());
+  await press('{ArrowDown}');
+  expect(pin).toHaveFocus();
+  await press('{End}');
+  expect(sort).toHaveFocus();
+  await press('{Home}');
+  expect(archive).toHaveFocus();
+  await press('{ArrowUp}');
+  expect(sort).toHaveFocus();
+});
+
+it('lets typeahead reach a disabled item and reveal its tooltip', async () => {
+  await openWithKeyboard([
+    {label: 'Copy'},
+    {
+      isDisabled: true,
+      label: 'Archive',
+      tooltip: 'Only owners can archive',
+    },
+  ]);
+  const copy = screen.getByRole('menuitem', {name: 'Copy'});
+  const archive = screen.getByRole('menuitem', {name: 'Archive'});
+
+  await waitFor(() => expect(copy).toHaveFocus());
+  await press('a');
+  expect(archive).toHaveFocus();
+  expect(archive).toHaveAttribute('aria-disabled', 'true');
+  expect(archive).toHaveAccessibleDescription('Only owners can archive');
+  await screen.findByRole('tooltip');
+});
+
+it('focuses the first item when the menu has no enabled items', async () => {
+  await openWithKeyboard([
+    {isDisabled: true, label: 'Archive'},
+    {isDisabled: true, label: 'Remove'},
+  ]);
+
+  const archive = screen.getByRole('menuitem', {name: 'Archive'});
+  await waitFor(() => expect(archive).toHaveFocus());
+});
+
+it('ignores Enter, Space and pointer activation on a focused disabled item', async () => {
+  const onClick = vi.fn();
+  await openWithKeyboard([
+    {label: 'Copy'},
+    {isDisabled: true, label: 'Remove', onClick},
+  ]);
+  const copy = screen.getByRole('menuitem', {name: 'Copy'});
+  const remove = screen.getByRole('menuitem', {name: 'Remove'});
+
+  await waitFor(() => expect(copy).toHaveFocus());
+  await press('{ArrowDown}');
+  expect(remove).toHaveFocus();
+  await press('{Enter} ');
+  await browserUser.click(remove, {force: true});
+  expect(onClick).not.toHaveBeenCalled();
+  expect(screen.getByRole('menu')).toBeVisible();
+});
+
+it('lets ArrowDown enter an all-disabled menu without autofocus', async () => {
+  render(
+    <DropdownMenu
+      button={{label: 'Actions'}}
+      hasAutoFocus={false}
+      items={[{label: 'Archive', isDisabled: true, tooltip: 'Owners only'}]}
+    />,
+  );
+  const trigger = screen.getByRole('button', {name: 'Actions'});
+  trigger.focus();
+  await press('{Enter}');
+  await screen.findByRole('menu');
+  expect(trigger).toHaveFocus();
+  await press('{ArrowDown}');
+  const item = screen.getByRole('menuitem');
+  expect(item).toHaveFocus();
+  expect(getComputedStyle(item).opacity).toBe('1');
+  await screen.findByRole('tooltip');
+});
 function labelLeft(text: string): number {
   return screen.getByText(text).getBoundingClientRect().left;
 }
@@ -30,7 +137,7 @@ async function openMenu(size: ButtonSize): Promise<void> {
       <DropdownMenuItem icon={Settings} label="Icon action" />
     </DropdownMenu>,
   );
-  await userEvent.setup().click(screen.getByRole('button', {name: 'Options'}));
+  await browserUser.click(screen.getByRole('button', {name: 'Options'}));
   await screen.findByRole('menuitem', {name: 'Plain action'});
 }
 
@@ -70,9 +177,7 @@ describe('DropdownMenu checkable items', () => {
         <DropdownMenuItem icon={Settings} label="Settings" />
       </DropdownMenu>,
     );
-    await userEvent
-      .setup()
-      .click(screen.getByRole('button', {name: 'Actions'}));
+    await browserUser.click(screen.getByRole('button', {name: 'Actions'}));
     const edit = await screen.findByRole('menuitem', {name: 'Edit'});
 
     expect(labelLeft('Edit') - edit.getBoundingClientRect().left).toBeCloseTo(
@@ -103,9 +208,7 @@ describe('DropdownMenu start content', () => {
           />
         </DropdownMenu>,
       );
-      await userEvent
-        .setup()
-        .click(screen.getByRole('button', {name: 'Assign to'}));
+      await browserUser.click(screen.getByRole('button', {name: 'Assign to'}));
       const avatarItem = await screen.findByRole('menuitem', {
         name: 'Ada Lovelace',
       });
@@ -128,4 +231,32 @@ describe('DropdownMenu start content', () => {
       );
     },
   );
+});
+
+it('skips hidden items when opening, navigating and searching', async () => {
+  render(
+    <DropdownMenu button={{label: 'Show'}}>
+      <button hidden role="menuitem" type="button">
+        Hidden
+      </button>
+      <DropdownMenuItem label="First" />
+      <button
+        aria-disabled="true"
+        role="menuitem"
+        style={{display: 'none'}}
+        type="button">
+        Second hidden
+      </button>
+      <DropdownMenuItem label="Second" />
+    </DropdownMenu>,
+  );
+  screen.getByRole('button', {name: 'Show'}).focus();
+  await press('{Enter}');
+  await waitFor(() =>
+    expect(screen.getByRole('menuitem', {name: 'First'})).toHaveFocus(),
+  );
+  await press('{ArrowDown}');
+  expect(screen.getByRole('menuitem', {name: 'Second'})).toHaveFocus();
+  await press('{Home}s');
+  expect(screen.getByRole('menuitem', {name: 'Second'})).toHaveFocus();
 });

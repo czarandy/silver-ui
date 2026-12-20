@@ -54,7 +54,7 @@ describe('DropdownMenu', () => {
     expect(onEdit).toHaveBeenCalled();
     expect(
       screen.getByRole('menuitem', {hidden: true, name: 'Delete'}),
-    ).toBeDisabled();
+    ).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('renders dividers', async () => {
@@ -143,16 +143,24 @@ describe('DropdownMenu', () => {
     expect(onArchive).toHaveBeenCalled();
   });
 
-  it('skips aria-disabled items during keyboard navigation', async () => {
+  it('focuses custom aria-disabled items without activating them', async () => {
     const user = userEvent.setup();
+    const onClick = vi.fn();
 
     render(
       <DropdownMenu button={{label: 'Actions'}}>
         <button role="menuitem" type="button">
           First
         </button>
-        <button aria-disabled="true" role="menuitem" type="button">
+        <button
+          aria-disabled="true"
+          onClick={onClick}
+          role="menuitem"
+          type="button">
           Second
+        </button>
+        <button disabled role="menuitem" type="button">
+          Native disabled
         </button>
         <button role="menuitem" type="button">
           Third
@@ -167,6 +175,14 @@ describe('DropdownMenu', () => {
 
     fireEvent.keyDown(first, {key: 'ArrowDown'});
 
+    const second = screen.getByRole('menuitem', {hidden: true, name: 'Second'});
+    expect(second).toHaveFocus();
+    fireEvent.keyDown(second, {key: 'Enter'});
+    fireEvent.keyDown(second, {key: ' '});
+    fireEvent.click(second);
+    expect(onClick).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(second, {key: 'ArrowDown'});
     expect(
       screen.getByRole('menuitem', {hidden: true, name: 'Third'}),
     ).toHaveFocus();
@@ -1083,4 +1099,25 @@ describe('DropdownMenu empty values', () => {
       await renderSectionMarkup(undefined),
     );
   });
+});
+
+it('respects inherited aria-disabled on custom items for clicks and keyboard activation', () => {
+  const click = vi.fn();
+  render(
+    <DropdownMenu button={{label: 'Menu'}} isMenuOpen>
+      <div aria-disabled="true" role="group">
+        <button onClick={click} role="menuitem" type="button">
+          Remove
+        </button>
+      </div>
+    </DropdownMenu>,
+  );
+  const item = screen.getByRole('menuitem', {hidden: true});
+  item.focus();
+  const activate = vi.spyOn(item, 'click');
+  fireEvent.keyDown(item, {key: 'Enter'});
+  fireEvent.keyDown(item, {key: ' '});
+  expect(activate).not.toHaveBeenCalled();
+  fireEvent.click(item);
+  expect(click).not.toHaveBeenCalled();
 });
