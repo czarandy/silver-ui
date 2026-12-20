@@ -102,12 +102,18 @@ export const itemRecipe = sva({
           transitionTimingFunction: 'default',
           _hover: {bg: 'bg.subtle'},
           _active: {bg: 'bg.hover'},
-          '&:has(:focus-visible)': {
-            outlineWidth: 'focus',
-            outlineStyle: 'solid',
-            outlineColor: 'primary',
-            outlineOffset: 'focusOffset',
+          // Identify the action by its content, even when a link adapter wraps
+          // the anchor or does not forward its className.
+          '& :focus-visible:has(> [data-item-action-content])': {
+            outline: 'none',
           },
+          '&:focus-visible, &:has(:focus-visible > :where([data-item-action-content])):not(:where(:has([data-item-root] :focus-visible)))':
+            {
+              outlineWidth: 'focus',
+              outlineStyle: 'solid',
+              outlineColor: 'primary',
+              outlineOffset: 'focusOffset',
+            },
         },
       },
       false: {},
