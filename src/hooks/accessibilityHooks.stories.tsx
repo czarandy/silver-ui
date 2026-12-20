@@ -167,7 +167,8 @@ function ClipboardDemo(): React.JSX.Element {
 /**
  * `useClipboard` gives custom copy affordances the same copied-state timing and
  * accessible announcements as `CopyButton`. `copy` resolves to `false` instead
- * of throwing when the Clipboard API is unavailable or rejects the write.
+ * of throwing when neither the Clipboard API nor the browser's legacy copy
+ * command can write the value.
  */
 export const Clipboard: Story = {
   render: () => <ClipboardDemo />,

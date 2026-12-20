@@ -312,7 +312,12 @@ export const WithDisabledItems: Story = {
   args: {
     items: [
       {icon: Edit, label: 'Edit'},
-      {icon: Archive, isDisabled: true, label: 'Archive'},
+      {
+        icon: Archive,
+        isDisabled: true,
+        label: 'Archive',
+        tooltip: 'Only owners can archive this item.',
+      },
       {type: 'divider'},
       {icon: Trash2, isDisabled: true, label: 'Delete'},
     ],
