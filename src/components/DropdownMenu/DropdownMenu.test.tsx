@@ -1116,6 +1116,7 @@ it('respects inherited aria-disabled on custom items for clicks and keyboard act
   item.focus();
   fireEvent.keyDown(item, {key: 'Enter'});
   fireEvent.keyDown(item, {key: ' '});
+  expect(click).not.toHaveBeenCalled();
   fireEvent.click(item);
   expect(click).not.toHaveBeenCalled();
 });

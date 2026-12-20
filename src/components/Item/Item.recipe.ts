@@ -107,8 +107,8 @@ export const itemRecipe = sva({
           '& :focus-visible:has(> [data-item-action-content])': {
             outline: 'none',
           },
-          // :where() keeps this at (0,2,0) so a consumer override on the root
-          // still wins, and :not() leaves the ring to a nested Item's own root.
+          // :where() keeps the old `&:has(:focus-visible)` specificity
+          // (0,2,0); :not() leaves the ring to a nested Item's own root.
           '&:has(:focus-visible > :where([data-item-action-content])):not(:where(:has([data-item-root] :focus-visible)))':
             {
               outlineWidth: 'focus',
