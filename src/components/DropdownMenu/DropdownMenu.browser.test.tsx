@@ -16,6 +16,15 @@ async function press(keys: string): Promise<void> {
   });
 }
 
+async function click(
+  element: Element,
+  options?: Parameters<typeof browserUser.click>[1],
+): Promise<void> {
+  await act(async () => {
+    await browserUser.click(element, options);
+  });
+}
+
 async function openWithKeyboard(
   items: ReadonlyArray<DropdownMenuOption>,
 ): Promise<void> {
@@ -94,7 +103,7 @@ it('ignores Enter, Space and pointer activation on a focused disabled item', asy
   await press('{ArrowDown}');
   expect(remove).toHaveFocus();
   await press('{Enter} ');
-  await browserUser.click(remove, {force: true});
+  await click(remove, {force: true});
   expect(onClick).not.toHaveBeenCalled();
   expect(screen.getByRole('menu')).toBeVisible();
 });
@@ -118,6 +127,10 @@ it('lets ArrowDown enter an all-disabled menu without autofocus', async () => {
   expect(getComputedStyle(item).opacity).toBe('1');
   await screen.findByRole('tooltip');
 });
+
+// Real-layout tests for the checkable-item gutter. jsdom evaluates neither
+// `:has()` nor layout, so it cannot show whether labels line up.
+
 function labelLeft(text: string): number {
   return screen.getByText(text).getBoundingClientRect().left;
 }
@@ -137,7 +150,7 @@ async function openMenu(size: ButtonSize): Promise<void> {
       <DropdownMenuItem icon={Settings} label="Icon action" />
     </DropdownMenu>,
   );
-  await browserUser.click(screen.getByRole('button', {name: 'Options'}));
+  await click(screen.getByRole('button', {name: 'Options'}));
   await screen.findByRole('menuitem', {name: 'Plain action'});
 }
 
@@ -177,7 +190,7 @@ describe('DropdownMenu checkable items', () => {
         <DropdownMenuItem icon={Settings} label="Settings" />
       </DropdownMenu>,
     );
-    await browserUser.click(screen.getByRole('button', {name: 'Actions'}));
+    await click(screen.getByRole('button', {name: 'Actions'}));
     const edit = await screen.findByRole('menuitem', {name: 'Edit'});
 
     expect(labelLeft('Edit') - edit.getBoundingClientRect().left).toBeCloseTo(
@@ -208,7 +221,7 @@ describe('DropdownMenu start content', () => {
           />
         </DropdownMenu>,
       );
-      await browserUser.click(screen.getByRole('button', {name: 'Assign to'}));
+      await click(screen.getByRole('button', {name: 'Assign to'}));
       const avatarItem = await screen.findByRole('menuitem', {
         name: 'Ada Lovelace',
       });

@@ -168,16 +168,13 @@ export function useMenuKeyboard(
           focusTargetRef?.current?.focus();
           return;
         case 'Enter':
-        case ' ': {
-          const activeItem = document.activeElement;
-          if (activeItem instanceof HTMLElement) {
+        case ' ':
+          // guardMenuClick on the menu stops this click for disabled items.
+          if (document.activeElement instanceof HTMLElement) {
             event.preventDefault();
-            if (!isDisabledItem(activeItem)) {
-              activeItem.click();
-            }
+            document.activeElement.click();
           }
           return;
-        }
         default:
           if (!listFocus.handleKeyDown(event)) {
             handleTypeahead(event);
