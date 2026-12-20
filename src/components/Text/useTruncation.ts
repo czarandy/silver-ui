@@ -59,15 +59,7 @@ function hasOverflow(element: HTMLElement, maxLines: number): boolean {
   for (let node = walker.nextNode(); node != null; node = walker.nextNode()) {
     range.selectNodeContents(node);
     for (const rect of range.getClientRects()) {
-      // Cap glyph height at the line height so font overhang does not
-      // count as clipping. Allow subpixel rounding at the container edge.
-      const lineHeight = parseFloat(style.lineHeight) || rect.height;
-      const lineBottom =
-        rect.top + (rect.height + Math.min(lineHeight, rect.height)) / 2;
-      if (
-        rect.height > 0 &&
-        (rect.top + rect.height / 2 >= bottom || lineBottom > bottom + 1)
-      ) {
+      if (rect.height > 0 && rect.top + rect.height / 2 >= bottom) {
         return true;
       }
     }

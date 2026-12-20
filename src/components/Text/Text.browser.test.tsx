@@ -19,6 +19,18 @@ async function flushMeasurements(): Promise<void> {
 }
 
 describe('Text multiline truncation', () => {
+  it('ignores a visible subscript extending below the heading line box', async () => {
+    render(
+      <Heading level={1} maxLines={2}>
+        H<sub>2</sub>O
+      </Heading>,
+    );
+    await flushMeasurements();
+    expect(
+      screen.queryByRole('tooltip', {hidden: true}),
+    ).not.toBeInTheDocument();
+  });
+
   it('does not add a tooltip for two fitting lines with a tight line height', async () => {
     render(
       <Text maxLines={2} style={{width: 300, fontSize: 20, lineHeight: 1}}>
@@ -112,7 +124,7 @@ describe('Text multiline truncation', () => {
   });
   it('detects a partially clipped final line', async () => {
     render(
-      <Text maxLines={3} style={{maxHeight: 54, fontSize: 20, lineHeight: 1}}>
+      <Text maxLines={3} style={{maxHeight: 48, fontSize: 20, lineHeight: 1}}>
         First
         <br />
         Second
@@ -152,6 +164,36 @@ describe('Text multiline truncation', () => {
 describe.each(['Text', 'Heading'] as const)(
   '%s truncation with stable refs',
   kind => {
+    it('skips range measurement when the tooltip is disabled', async () => {
+      const measure = vi.spyOn(Range.prototype, 'getClientRects');
+      try {
+        const lines = (
+          <>
+            One
+            <br />
+            Two
+            <br />
+            Three
+          </>
+        );
+        render(
+          kind === 'Text' ? (
+            <Text maxLines={2} truncateTooltip={false}>
+              {lines}
+            </Text>
+          ) : (
+            <Heading level={2} maxLines={2} truncateTooltip={false}>
+              {lines}
+            </Heading>
+          ),
+        );
+        await flushMeasurements();
+        expect(measure).not.toHaveBeenCalled();
+      } finally {
+        measure.mockRestore();
+      }
+    });
+
     it('does not reattach refs when toggling the tooltip', async () => {
       const cleanup = vi.fn();
       const ref = vi.fn<RefCallback<HTMLElement>>(() => cleanup);
