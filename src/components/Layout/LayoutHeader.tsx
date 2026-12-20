@@ -2,7 +2,6 @@
 
 import {X} from 'lucide-react';
 import type {CSSProperties, ReactNode, Ref} from 'react';
-import {use} from 'react';
 import {Button} from 'components/Button';
 import {useDialogContext} from 'components/Dialog/DialogContext';
 import {
@@ -11,7 +10,6 @@ import {
 } from 'components/Layout/Layout.recipe';
 import {useLayoutRegions} from 'components/Layout/LayoutContext';
 import {Heading, Text, type HeadingLevel} from 'components/Text';
-import {PopoverHeaderContext} from 'internal/PopoverHeaderContext';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import type {SpacingToken} from 'internal/spacingTokens';
 import {toPixelSize, type SizeValue} from 'internal/toPixelSize';
@@ -120,10 +118,7 @@ export function LayoutHeader({
   title,
 }: LayoutHeaderProps): React.JSX.Element {
   const regions = useLayoutRegions();
-  const popover = use(PopoverHeaderContext);
-  const dialog = useDialogContext();
-  const dialogContext =
-    popover === undefined || popover?.hasCloseButton ? dialog : null;
+  const dialogContext = useDialogContext();
   const hasDivider = regions?.hasDividers ?? false;
   const rootStyle: CSSProperties = {height: toPixelSize(height), ...style};
   const classes = layoutHeaderRecipe({align, hasDivider});
@@ -156,7 +151,7 @@ export function LayoutHeader({
           <Heading
             accessibilityLevel={accessibilityLevel}
             data-dialog-autofocus={dialogContext != null ? 'true' : undefined}
-            id={popover?.titleId ?? dialogContext?.titleId}
+            id={dialogContext?.titleId}
             level={level}
             tabIndex={dialogContext != null ? -1 : undefined}>
             {title}

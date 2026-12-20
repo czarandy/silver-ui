@@ -12,7 +12,6 @@ import {
 import {Button} from 'components/Button';
 import {DialogContext} from 'components/Dialog/DialogContext';
 import {VisuallyHidden} from 'components/VisuallyHidden';
-import {PopoverHeaderContext} from 'internal/PopoverHeaderContext';
 import {useFocusTrap} from 'internal/useFocusTrap';
 import {useLayer, type ContextRenderProps} from 'internal/useLayer';
 import {css} from 'styled-system/css';
@@ -58,6 +57,7 @@ export interface UsePopoverOptions {
   isLazy?: boolean;
   /**
    * Accessible label applied to the popover content via `aria-label`.
+   * Required for dialogs without a close button or LayoutHeader title.
    */
   label?: string;
   /**
@@ -259,14 +259,6 @@ export function usePopover({
     [layer, show],
   );
 
-  const header = useMemo(
-    () =>
-      role === 'dialog'
-        ? {titleId: dialogContextValue.titleId, hasCloseButton}
-        : null,
-    [role, dialogContextValue.titleId, hasCloseButton],
-  );
-
   const toggle = useCallback(() => {
     if (layer.isOpen) {
       layer.hide();
@@ -278,14 +270,18 @@ export function usePopover({
 
   const render = useCallback(
     (children: ReactNode, props?: ContextRenderProps): ReactNode => {
+      const isTitled = hasCloseButton && role === 'dialog';
+      const hasLabel = Boolean(label?.trim());
       const surface = (
         <div
-          aria-label={label?.trim() ? label : undefined}
-          aria-labelledby={label?.trim() ? undefined : header?.titleId}
+          aria-label={hasLabel ? label : undefined}
+          aria-labelledby={
+            isTitled && !hasLabel ? dialogContextValue.titleId : undefined
+          }
           className={hasSurface ? styles.surface : undefined}
           ref={contentRef}
           role={role}>
-          <PopoverHeaderContext value={header}>{children}</PopoverHeaderContext>
+          {children}
           {hasCloseButton ? (
             <VisuallyHidden>
               <Button
@@ -302,7 +298,7 @@ export function usePopover({
       );
 
       return layer.render(
-        hasCloseButton && role === 'dialog' ? (
+        isTitled ? (
           <DialogContext value={dialogContextValue}>{surface}</DialogContext>
         ) : (
           surface
@@ -319,7 +315,6 @@ export function usePopover({
       dialogContextValue,
       hasCloseButton,
       hasSurface,
-      header,
       label,
       layer,
       role,

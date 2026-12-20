@@ -12,7 +12,6 @@ import {dialogRecipe} from 'components/Dialog/Dialog.recipe';
 import {DialogContext} from 'components/Dialog/DialogContext';
 import useMergeRefs from 'hooks/useMergeRefs';
 import {LayerContext} from 'internal/LayerContext';
-import {PopoverHeaderBoundary} from 'internal/PopoverHeaderContext';
 import {SizeContext} from 'internal/SizeContext';
 import {
   resolveDismissBehavior,
@@ -223,9 +222,7 @@ export function Dialog({
       <LayerContext value={layerContextValue}>
         <SizeContext value={null}>
           <DialogContext value={dialogContextValue}>
-            <PopoverHeaderBoundary isDialog>
-              <div className={classes.inner}>{children}</div>
-            </PopoverHeaderBoundary>
+            <div className={classes.inner}>{children}</div>
           </DialogContext>
         </SizeContext>
       </LayerContext>

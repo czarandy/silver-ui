@@ -1067,65 +1067,41 @@ describe('usePopover dismissal protection', () => {
 });
 
 describe('Popover accessible name', () => {
-  it.each([true, false])(
-    'uses only the surface title with hasCloseButton=%s',
-    hasCloseButton => {
-      const {rerender} = render(
+  it.each([undefined, '  '])(
+    'uses the LayoutHeader title for label %s',
+    label => {
+      render(
         <Popover
-          content={
-            <Layout
-              content={<Layout header={<LayoutHeader title="Nested" />} />}
-              header={<LayoutHeader title="Details" />}
-            />
-          }
-          hasCloseButton={hasCloseButton}
+          content={<Layout header={<LayoutHeader title="Details" />} />}
           isOpen
-          label="  "
+          label={label}
         />,
       );
       const dialog = screen.getByRole('dialog', {hidden: true});
-      const title = screen.getByRole('heading', {
-        hidden: true,
-        name: 'Details',
-      });
       expect(dialog).not.toHaveAttribute('aria-label');
-      expect(dialog).toHaveAccessibleName('Details');
-      expect(dialog).toHaveAttribute('aria-labelledby', title.id);
-      expect(
-        screen.getByRole('heading', {hidden: true, name: 'Nested'}).id,
-      ).not.toBe(title.id);
-      expect(
-        screen.queryAllByRole('button', {hidden: true, name: 'Close'}),
-      ).toHaveLength(Number(hasCloseButton));
-      const attributes = ['tabindex', 'data-dialog-autofocus'].map(name =>
-        title.getAttribute(name),
-      );
-      expect(attributes).toEqual(
-        hasCloseButton ? ['-1', 'true'] : [null, null],
-      );
-      rerender(
-        <Popover
-          content={<Layout header={<LayoutHeader title="Details" />} />}
-          hasCloseButton={hasCloseButton}
-          isOpen
-        />,
-      );
       expect(dialog).toHaveAccessibleName('Details');
     },
   );
-  it('does not take a name from card headings', () => {
+
+  it('keeps the title and close action inside a Card', () => {
     render(
       <Popover
         content={
           <Card>
-            <LayoutHeader title="Card title" />
+            <Layout header={<LayoutHeader title="Card surface" />} />
           </Card>
         }
         isOpen
       />,
     );
-    expect(screen.getByRole('dialog', {hidden: true})).toHaveAccessibleName('');
+    expect(screen.getByRole('dialog', {hidden: true})).toHaveAccessibleName(
+      'Card surface',
+    );
+    expect(
+      screen.getByRole('button', {hidden: true, name: 'Close'}),
+    ).toBeInTheDocument();
   });
+
   it('respects explicit labels and does not label menus from headings', () => {
     const {rerender} = render(
       <Popover
@@ -1155,5 +1131,8 @@ describe('Popover accessible name', () => {
       </DialogContext>,
     );
     expect(screen.getByText('outer')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', {hidden: true})).not.toHaveAttribute(
+      'aria-labelledby',
+    );
   });
 });

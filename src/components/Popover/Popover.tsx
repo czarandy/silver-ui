@@ -60,7 +60,7 @@ export interface PopoverProps {
   /**
    * Whether to include a keyboard-accessible close button. In a dialog,
    * this also enables the LayoutHeader close action and makes its title
-   * an autofocus target. The title can name the dialog either way.
+   * an autofocus target.
    * @default true
    */
   hasCloseButton?: boolean;
@@ -95,7 +95,8 @@ export interface PopoverProps {
   isOpen?: boolean;
   /**
    * Accessible label for the popover dialog. When omitted or blank, the
-   * dialog uses its LayoutHeader title if present.
+   * dialog uses its LayoutHeader title if present. Provide a label when
+   * hasCloseButton is false or there is no header.
    */
   label?: string;
   /**

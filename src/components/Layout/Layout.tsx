@@ -9,7 +9,6 @@ import {
   type LayoutArea,
 } from 'components/Layout/LayoutContext';
 import type {LayoutHeight} from 'components/Layout/types';
-import {PopoverHeaderBoundary} from 'internal/PopoverHeaderContext';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import type {SpacingToken} from 'internal/spacingTokens';
 import {cx} from 'utils/cx';
@@ -83,15 +82,7 @@ function AreaProvider({
     return null;
   }
 
-  return (
-    <LayoutAreaContext value={area}>
-      {area === 'header' ? (
-        children
-      ) : (
-        <PopoverHeaderBoundary>{children}</PopoverHeaderBoundary>
-      )}
-    </LayoutAreaContext>
-  );
+  return <LayoutAreaContext value={area}>{children}</LayoutAreaContext>;
 }
 
 export function Layout({

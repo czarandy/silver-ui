@@ -62,9 +62,8 @@ export interface UseSchedulePreloadedEventPopoverPluginOptions<
   TAuxiliaryData = unknown,
 > extends PreloadedContentOptions {
   /**
-   * When enabled, adds a visually hidden close button and lets the popover's
-   * LayoutHeader render its own close button. The header can name the
-   * popover with or without this option.
+   * When enabled, adds a visually hidden close button and lets a
+   * LayoutHeader in the content render its close button.
    *
    * @default false
    */
