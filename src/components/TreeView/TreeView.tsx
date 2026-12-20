@@ -278,7 +278,8 @@ export function TreeView({
     }
     if (target == null) {
       const index = previous.findIndex(item => item.id === id);
-      const next = visibleItems.slice(index).find(item => !item.isDisabled);
+      // Removing a whole branch can shift the next sibling before the old index.
+      const next = previous.slice(index + 1).find(item => enabled.has(item.id));
       target = next?.id ?? focusableItems[focusableItems.length - 1].id;
     }
     focusItem(target, {preventScroll: true});

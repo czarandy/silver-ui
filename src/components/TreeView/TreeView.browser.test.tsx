@@ -224,6 +224,16 @@ it('focuses the next sibling after removing the middle row', async () => {
   expect(screen.getByRole('treeitem', {name: 'Last'})).toHaveFocus();
 });
 
+it('does not skip the next sibling when the whole focused branch disappears', async () => {
+  const next = {id: 'next', label: 'Next'};
+  const last = {id: 'last', label: 'Last'};
+  const {rerender} = render(<TreeView items={[first, branch, next, last]} />);
+  await pressKeys('{Tab}{ArrowDown}{ArrowDown}');
+  expect(screen.getByRole('treeitem', {name: 'Leaf'})).toHaveFocus();
+  rerender(<TreeView items={[first, next, last]} />);
+  expect(screen.getByRole('treeitem', {name: 'Next'})).toHaveFocus();
+});
+
 it('recovers from collapse through the branch toggle without moving focus first', async () => {
   render(<TreeView items={[first, {...branch, onClick: () => {}}]} />);
   await pressKeys('{Tab}{End}');
