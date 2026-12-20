@@ -382,6 +382,9 @@ export function DateRangeInput({
             />
           ) : null
         }
+        getInitialFocus={container =>
+          container.querySelector<HTMLElement>('[data-date][tabindex="0"]')
+        }
         hasAutoFocus
         id={popoverId}
         isEnabled={false}

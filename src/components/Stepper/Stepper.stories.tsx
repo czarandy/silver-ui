@@ -268,3 +268,51 @@ export const ManySteps: Story = {
     ],
   },
 };
+
+const longReference =
+  'https://example.com/claims/2026/region-west/reference-48213-7781-a1f9';
+
+/**
+ * Steps shrink to fit a narrow container: labels wrap, and a long unbroken
+ * word breaks only when nothing else fits, so the Stepper never makes the page
+ * scroll sideways.
+ */
+export const NarrowContainer: Story = {
+  render: () => (
+    <VStack gap={8} style={{width: 360}}>
+      <Stepper
+        activeStep="payment"
+        steps={[
+          {id: 'cart', label: 'Cart'},
+          {id: 'shipping', label: 'Shipping'},
+          {id: 'payment', label: 'Payment'},
+          {id: 'done', label: 'Done'},
+        ]}
+      />
+      <Stepper
+        activeStep="qa"
+        steps={[
+          {id: 'requirements', label: 'Requirements gathering'},
+          {id: 'design', label: 'Design specifications'},
+          {id: 'implementation', label: 'Implementation details'},
+          {id: 'qa', label: 'Quality assurance testing'},
+          {id: 'staging', label: 'Staging deployment'},
+          {id: 'production', label: 'Production release'},
+        ]}
+      />
+      <Stepper
+        activeStep="reference"
+        orientation="vertical"
+        steps={[
+          {
+            id: 'reference',
+            label: 'Confirm claim reference',
+            description: longReference,
+            content: <Text as="p">{`Reference: ${longReference}`}</Text>,
+          },
+          {id: 'submit', label: 'Submit'},
+        ]}
+      />
+    </VStack>
+  ),
+};

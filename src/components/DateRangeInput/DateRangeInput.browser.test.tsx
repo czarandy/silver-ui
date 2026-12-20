@@ -58,5 +58,14 @@ describe('DateRangeInput native popover', () => {
 
     await pressKey('ArrowDown');
     await waitFor(() => expect(getDay(10)).toHaveFocus());
+
+    // Committing unmounts the calendar. Focus must still return to the trigger.
+    await pressKey('Enter');
+    await pressKey('ArrowRight');
+    await pressKey('Enter');
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await pressKey('ArrowDown');
+    await waitFor(() => expect(getDay(10)).toHaveFocus());
   });
 });

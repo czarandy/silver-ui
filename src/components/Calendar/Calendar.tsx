@@ -995,7 +995,6 @@ const DayCell = memo(function DayCell({
           isSelected || isInRange || isPendingRangeStart || undefined
         }
         className={styles.day}
-        data-autofocus={isTabbable ? 'true' : undefined}
         data-date={day.date.toString()}
         data-range-span-disabled={
           (isPendingRangeStart && isDisabledFromProps) || undefined

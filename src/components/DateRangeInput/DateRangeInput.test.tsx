@@ -531,12 +531,12 @@ describe('DateRangeInput', () => {
       ).toBeEnabled();
     });
   });
-});
 
-describe('range focus', () => {
-  it.each([true, false])(
-    'prefers today across both grids, with a disabled start: %s',
-    async disabled => {
+  describe('range focus', () => {
+    it.each([
+      {name: 'a disabled start', value: defaultRange},
+      {name: 'no value', value: null},
+    ])('prefers today across both grids with $name', async ({value}) => {
       const clock = vi
         .spyOn(Temporal.Now, 'plainDateISO')
         .mockReturnValue(plainDateCreate(2026, 6, 30));
@@ -547,7 +547,7 @@ describe('range focus', () => {
             label="Window"
             numberOfMonths={2}
             onChange={vi.fn()}
-            value={disabled ? defaultRange : null}
+            value={value}
           />,
         );
         fireEvent.click(screen.getByRole('combobox'));
@@ -561,58 +561,60 @@ describe('range focus', () => {
       } finally {
         clock.mockRestore();
       }
-    },
-  );
-  it('falls back to navigation if all visible days are disabled', async () => {
-    render(
-      <DateRangeInput
-        getIsDateDisabled={() => true}
-        label="Window"
-        onChange={vi.fn()}
-        value={defaultRange}
-      />,
-    );
-    fireEvent.click(screen.getByRole('combobox'));
-    await waitFor(() =>
-      expect(
-        screen.getByRole('button', {name: 'Previous month', hidden: true}),
-      ).toHaveFocus(),
-    );
-  });
-  it('forgets the last committed range when cleared', async () => {
-    const user = userEvent.setup();
-    const {rerender} = render(
-      <DateRangeInput
-        hasClear
-        label="Window"
-        onChange={vi.fn()}
-        value={defaultRange}
-      />,
-    );
-    const trigger = screen.getByRole('combobox');
-    await user.click(trigger);
-    await user.click(screen.getByRole('gridcell', {name: /May 17, 2026/}));
-    await user.click(screen.getByRole('gridcell', {name: /May 19, 2026/}));
-    await waitFor(() =>
-      expect(trigger).toHaveAttribute('aria-expanded', 'false'),
-    );
-    await user.click(screen.getByRole('button', {name: 'Clear Window'}));
-    rerender(
-      <DateRangeInput
-        hasClear
-        label="Window"
-        onChange={vi.fn()}
-        value={null}
-      />,
-    );
-    await user.click(trigger);
-    await waitFor(() =>
-      expect(
-        screen
-          .getAllByRole('gridcell', {current: 'date'})
-          .find(cell => cell.tabIndex === 0),
-      ).toHaveFocus(),
-    );
-    expect(screen.queryAllByRole('gridcell', {selected: true})).toHaveLength(0);
+    });
+    it('falls back to navigation if all visible days are disabled', async () => {
+      render(
+        <DateRangeInput
+          getIsDateDisabled={() => true}
+          label="Window"
+          onChange={vi.fn()}
+          value={defaultRange}
+        />,
+      );
+      fireEvent.click(screen.getByRole('combobox'));
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', {name: 'Previous month', hidden: true}),
+        ).toHaveFocus(),
+      );
+    });
+    it('forgets the last committed range when cleared', async () => {
+      const user = userEvent.setup();
+      const {rerender} = render(
+        <DateRangeInput
+          hasClear
+          label="Window"
+          onChange={vi.fn()}
+          value={defaultRange}
+        />,
+      );
+      const trigger = screen.getByRole('combobox');
+      await user.click(trigger);
+      await user.click(screen.getByRole('gridcell', {name: /May 17, 2026/}));
+      await user.click(screen.getByRole('gridcell', {name: /May 19, 2026/}));
+      await waitFor(() =>
+        expect(trigger).toHaveAttribute('aria-expanded', 'false'),
+      );
+      await user.click(screen.getByRole('button', {name: 'Clear Window'}));
+      rerender(
+        <DateRangeInput
+          hasClear
+          label="Window"
+          onChange={vi.fn()}
+          value={null}
+        />,
+      );
+      await user.click(trigger);
+      await waitFor(() =>
+        expect(
+          screen
+            .getAllByRole('gridcell', {current: 'date'})
+            .find(cell => cell.tabIndex === 0),
+        ).toHaveFocus(),
+      );
+      expect(screen.queryAllByRole('gridcell', {selected: true})).toHaveLength(
+        0,
+      );
+    });
   });
 });
