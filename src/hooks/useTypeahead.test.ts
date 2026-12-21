@@ -167,6 +167,30 @@ describe('useTypeahead', () => {
     expect(onMatch).toHaveBeenCalledWith('Cherry', 3);
   });
 
+  it('matches a printable character typed with AltGr', () => {
+    const {onMatch, type} = setup({getItems: () => ['Łódź', 'Apple']});
+
+    const {event, isHandled} = type('ł', {altKey: true, ctrlKey: true});
+
+    expect(isHandled).toBe(true);
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(onMatch).toHaveBeenCalledWith('Łódź', 0);
+  });
+
+  it('ignores AltGr characters combined with the meta modifier', () => {
+    const {onMatch, type} = setup({getItems: () => ['Łódź', 'Apple']});
+
+    const {event, isHandled} = type('ł', {
+      altKey: true,
+      ctrlKey: true,
+      metaKey: true,
+    });
+
+    expect(isHandled).toBe(false);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(onMatch).not.toHaveBeenCalled();
+  });
+
   it.each(['altKey', 'ctrlKey', 'metaKey'] as const)(
     'ignores characters typed with %s held',
     modifier => {

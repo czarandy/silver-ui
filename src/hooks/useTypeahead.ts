@@ -63,8 +63,11 @@ export type TypeaheadKeyDownHandler = (
 ) => boolean;
 
 function isTypeaheadKey(event: TypeaheadKeyboardEvent): boolean {
+  const isAltGr = event.altKey && event.ctrlKey;
   return (
-    event.key.length === 1 && !event.altKey && !event.ctrlKey && !event.metaKey
+    event.key.length === 1 &&
+    !event.metaKey &&
+    (!(event.altKey || event.ctrlKey) || isAltGr)
   );
 }
 
