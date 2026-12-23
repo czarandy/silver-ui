@@ -129,3 +129,28 @@ export const Controlled: Story = {
     );
   },
 };
+
+function getStoryPageFromUrl(): number {
+  const page = Number(new URLSearchParams(window.location.search).get('page'));
+  return Number.isInteger(page) && page > 0 ? page : 1;
+}
+
+export const PageLinks: Story = {
+  render: function PageLinks() {
+    // The links navigate, so the current page comes from the URL.
+    const page = getStoryPageFromUrl();
+    return (
+      <Pagination
+        getPageHref={targetPage => {
+          // Keep Storybook's own query parameters so the story reloads.
+          const params = new URLSearchParams(window.location.search);
+          params.set('page', String(targetPage));
+          return `?${params.toString()}`;
+        }}
+        onChange={() => {}}
+        page={page}
+        totalPages={10}
+      />
+    );
+  },
+};

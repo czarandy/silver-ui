@@ -129,6 +129,13 @@ interface ButtonBaseProps {
    */
   isDisabled?: boolean;
   /**
+   * Whether the button stays focusable while disabled, using `aria-disabled`
+   * instead of the `disabled` attribute. Use when the button can become
+   * disabled while it has focus.
+   * @default false
+   */
+  isFocusableWhenDisabled?: boolean;
+  /**
    * Whether the button is in a loading state. Shows a spinner overlay,
    * disables interaction, and announces "Loading" to assistive technologies.
    */
@@ -283,6 +290,7 @@ export function Button({
   type = 'button',
   ref,
   isDisabled = false,
+  isFocusableWhenDisabled = false,
   isLoading = false,
   icon,
   isIconOnly = false,
@@ -307,11 +315,12 @@ export function Button({
   // Icon-only buttons have no visible text, so default their tooltip to the
   // accessible `label` unless an explicit tooltip is provided.
   const tooltip = tooltipFromProps ?? (isIconOnly ? label : undefined);
-  // Only an explicit tooltip swaps native `disabled` for `aria-disabled` (to
-  // keep the tooltip hoverable while disabled); the icon-only default must not
-  // change disabled semantics.
+  // Besides an explicit opt-in, only an explicit tooltip swaps native `disabled`
+  // for `aria-disabled` (to keep the tooltip hoverable while disabled); the
+  // icon-only default must not change disabled semantics.
   const useAriaDisabled =
-    isNonEmptyReactNode(tooltipFromProps) && buttonDisabled;
+    buttonDisabled &&
+    (isFocusableWhenDisabled || isNonEmptyReactNode(tooltipFromProps));
   const renderAsLink = href != null && !buttonDisabled;
   const opensInNewTab = renderAsLink && target === '_blank';
   const ariaLabel =

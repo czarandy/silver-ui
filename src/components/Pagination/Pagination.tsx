@@ -1,9 +1,9 @@
 'use client';
 
-import type {CSSProperties, Ref} from 'react';
-import {useMemo} from 'react';
+import type {CSSProperties, MouseEvent, Ref} from 'react';
+import {useCallback, useMemo, useRef} from 'react';
 import {Button} from 'components/Button';
-import type {ButtonSize} from 'components/Button';
+import type {ButtonProps, ButtonSize} from 'components/Button';
 import {Text} from 'components/Text';
 import {LogicalChevronEnd, LogicalChevronStart} from 'internal/LogicalChevron';
 import {useResolvedSize} from 'internal/SizeContext';
@@ -22,6 +22,13 @@ interface PaginationBaseProps {
    */
   'data-testid'?: string;
   /**
+   * Returns the URL of a page. When set, the page, previous, and next controls
+   * render as links through the component provided by `LinkProvider`, or a
+   * plain `<a>` tag. `pageSize` is `undefined` when the `pageSize` prop is not
+   * set.
+   */
+  getPageHref?: (page: number, pageSize: number | undefined) => string;
+  /**
    * Whether another page exists when the total page count is unknown.
    */
   hasMore?: boolean;
@@ -36,7 +43,10 @@ interface PaginationBaseProps {
    */
   label?: string;
   /**
-   * Called when the page changes.
+   * Called when the page changes. With `getPageHref`, the link performs the
+   * navigation, so use this only for state or analytics and do not navigate
+   * here. It is not called for modified clicks, such as Cmd/Ctrl-click, which
+   * leave the current page in place.
    */
   onChange: (page: number) => void;
   /**
@@ -162,18 +172,72 @@ function generatePageRange(
 }
 
 /**
+ * Whether the browser handles the click by opening the link elsewhere (a new
+ * tab, a new window, or a download) instead of navigating the current page.
+ */
+function isModifiedClick(event: MouseEvent): boolean {
+  return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+}
+
+/**
+ * Returns a ref that moves focus to the new element when a focused element is
+ * replaced, as when a link becomes a disabled button.
+ */
+function useKeepFocusRef(): (element: HTMLElement | null) => void {
+  const elementRef = useRef<HTMLElement | null>(null);
+  const hadFocusRef = useRef(false);
+
+  return useCallback((element: HTMLElement | null) => {
+    if (element == null) {
+      // React detaches refs before removing the element, so it still has focus.
+      hadFocusRef.current = elementRef.current?.matches(':focus') ?? false;
+    } else if (hadFocusRef.current) {
+      hadFocusRef.current = false;
+      element.focus({preventScroll: true});
+    }
+    elementRef.current = element;
+  }, []);
+}
+
+/**
+ * A pagination control in link mode. Disabled controls render as focusable
+ * `aria-disabled` buttons rather than links without an `href`, which router
+ * link components do not reliably support.
+ */
+function PaginationLink({
+  onClick,
+  ...props
+}: ButtonProps & {href: string | undefined}): React.JSX.Element {
+  const ref = useKeepFocusRef();
+
+  return (
+    <Button
+      {...props}
+      isFocusableWhenDisabled
+      onClick={event => {
+        if (!isModifiedClick(event)) {
+          onClick?.(event);
+        }
+      }}
+      ref={ref}
+    />
+  );
+}
+
+/**
  * Page navigation controls with multiple display variants
  * (numbered pages, count summary, compact label, or none).
  */
 export function Pagination({
   className,
   'data-testid': dataTestId,
+  getPageHref,
   hasMore,
   isDisabled = false,
   label = 'Pagination',
   onChange,
   page: pageFromProps,
-  pageSize: pageSizeFromProps = 10,
+  pageSize: pageSizeFromProps,
   ref,
   siblingCount: siblingCountFromProps = 1,
   size: sizeProp,
@@ -184,7 +248,7 @@ export function Pagination({
 }: PaginationProps): React.JSX.Element | null {
   const size = useResolvedSize(sizeProp);
   const siblingCount = Math.max(0, siblingCountFromProps);
-  const pageSize = Math.max(1, pageSizeFromProps);
+  const pageSize = Math.max(1, pageSizeFromProps ?? 10);
   const computedTotalPages =
     totalPagesProp ??
     (totalItems != null ? Math.ceil(totalItems / pageSize) : undefined);
@@ -222,6 +286,17 @@ export function Pagination({
     onChange(newPage);
   };
 
+  const Control = getPageHref == null ? Button : PaginationLink;
+  const getHref = (targetPage: number, isControlDisabled: boolean) =>
+    isControlDisabled
+      ? undefined
+      : getPageHref?.(
+          targetPage,
+          pageSizeFromProps == null ? undefined : pageSize,
+        );
+  const isPreviousDisabled = isDisabled || !hasPrevious;
+  const isNextDisabled = isDisabled || !hasNext;
+
   const rangeStart = (page - 1) * pageSize + 1;
   const rangeEnd =
     totalItems == null
@@ -249,12 +324,13 @@ export function Pagination({
 
           const isActive = item === page;
           return (
-            <Button
+            <Control
               aria-current={isActive ? 'page' : undefined}
               aria-label={
                 isActive ? `Page ${item}, current page` : `Go to page ${item}`
               }
               className={isActive ? styles.activePage : undefined}
+              href={getHref(item, isDisabled)}
               isDisabled={isDisabled}
               key={item}
               label={String(item)}
@@ -298,9 +374,10 @@ export function Pagination({
       ref={ref}
       style={style}>
       <div className={styles.controls}>
-        <Button
+        <Control
+          href={getHref(page - 1, isPreviousDisabled)}
           icon={LogicalChevronStart}
-          isDisabled={isDisabled || !hasPrevious}
+          isDisabled={isPreviousDisabled}
           isIconOnly
           label="Go to previous page"
           onClick={() => handlePageChange(page - 1)}
@@ -308,9 +385,10 @@ export function Pagination({
           variant="ghost"
         />
         {renderIndicator()}
-        <Button
+        <Control
+          href={getHref(page + 1, isNextDisabled)}
           icon={LogicalChevronEnd}
-          isDisabled={isDisabled || !hasNext}
+          isDisabled={isNextDisabled}
           isIconOnly
           label="Go to next page"
           onClick={() => handlePageChange(page + 1)}
