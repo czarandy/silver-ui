@@ -1,9 +1,14 @@
 'use client';
 
 import {ExternalLink} from 'lucide-react';
+import {Fragment, isValidElement} from 'react';
 import type {CSSProperties, MouseEventHandler, ReactNode, Ref} from 'react';
 import {Icon} from 'components/Icon';
-import {externalLinkIconRecipe, linkRecipe} from 'components/Link/Link.recipe';
+import {
+  externalLinkIconRecipe,
+  inlineLinkSuffixRecipe,
+  linkRecipe,
+} from 'components/Link/Link.recipe';
 import type {LinkComponent} from 'components/Link/types';
 import type {TextColor, TextSize, TextWeight} from 'components/Text';
 import {Tooltip} from 'components/Tooltip';
@@ -11,14 +16,13 @@ import {VisuallyHidden} from 'components/VisuallyHidden';
 import {ActionElement} from 'internal/ActionElement';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {getAriaLabel, useRel} from 'internal/linkAccessibility';
-import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
 
 /**
- * How a Link lays out. `inline-flex` (the default) keeps the link on one line,
- * which suits standalone links. `inline` lets a link inside running text wrap
- * across lines; when the link text is a plain string, the external-link icon
- * stays attached to its last word.
+ * How a Link lays out. `inline-flex` (the default) lays out the link as one box
+ * and wraps its text if it would overflow. `inline` lets the link wrap with
+ * surrounding text and keeps the external-link icon with the last character of a
+ * plain-text label.
  */
 export type LinkDisplay = 'inline-flex' | 'inline';
 
@@ -98,8 +102,8 @@ export interface LinkProps {
    */
   'data-testid'?: string;
   /**
-   * Layout of the link. Default is `inline-flex`, which never breaks the link
-   * across lines. Use `inline` for links inside sentences so they wrap with the
+   * Layout of the link. Default is `inline-flex`, which lays out the link as
+   * one box. Use `inline` for links inside sentences so they wrap with the
    * surrounding text.
    */
   display?: LinkDisplay;
@@ -200,6 +204,10 @@ export function Link({
   const hasHiddenSuffix = opensInNewTab && !isNonEmptyReactNode(label);
   const isInlineExternalLink = display === 'inline' && isExternalLink;
 
+  const wrapLabel =
+    display === 'inline-flex' &&
+    (!isValidElement(children) || children.type === Fragment);
+
   const suffix = (
     <>
       {hasHiddenSuffix ? ' ' : null}
@@ -262,7 +270,7 @@ export function Link({
         <InlineLinkText suffix={suffix} text={children} />
       ) : (
         <>
-          {children}
+          {wrapLabel ? <span>{children}</span> : children}
           {suffix}
         </>
       )}
@@ -279,9 +287,7 @@ export function Link({
 Link.displayName = 'Link';
 
 /**
- * Keeps the last word of an inline link on the same line as its icon. Browsers
- * may break before an inline-flex box even after a non-breaking space, so only
- * `white-space: nowrap` around both holds them together.
+ * Keep just the last character with the icon so even long URLs can wrap.
  */
 function InlineLinkText({
   suffix,
@@ -290,18 +296,17 @@ function InlineLinkText({
   suffix: ReactNode;
   text: string;
 }): React.JSX.Element {
-  const lastWordStart = text.trimEnd().search(/\S+$/);
+  const label = text.trimEnd();
+  const last = label.match(/.$/u)?.[0] ?? '';
   return (
     <>
-      {text.slice(0, lastWordStart)}
-      <span className={styles.lastWord}>
-        {text.slice(lastWordStart).trimEnd()}
+      {label.slice(0, label.length - last.length)}
+      <span className={inlineLinkSuffix}>
+        {last}
         {suffix}
       </span>
     </>
   );
 }
 
-const styles = {
-  lastWord: css({whiteSpace: 'nowrap'}),
-};
+const inlineLinkSuffix = inlineLinkSuffixRecipe();
