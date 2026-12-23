@@ -206,6 +206,7 @@ export function Link({
 
   const wrapLabel =
     display === 'inline-flex' &&
+    isNonEmptyReactNode(children) &&
     (!isValidElement(children) || children.type === Fragment);
 
   const suffix = (

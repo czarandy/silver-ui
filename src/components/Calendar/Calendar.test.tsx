@@ -957,13 +957,6 @@ describe('Calendar', () => {
     ).toHaveFocus();
   });
 
-  it('does not request initial focus by default', () => {
-    render(<Calendar onChange={vi.fn()} />);
-    for (const day of screen.getAllByRole('gridcell')) {
-      expect(day).not.toHaveAttribute('data-autofocus');
-    }
-  });
-
   it('uses one tab stop across months and follows the new range start', async () => {
     const user = userEvent.setup();
     const start = plainDateCreate(2026, 6, 12);

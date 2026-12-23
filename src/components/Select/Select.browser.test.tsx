@@ -353,7 +353,8 @@ describe('focus on dismiss', () => {
         expect(before).toHaveFocus();
         // Let the native dismissal guard expire before the next gesture.
         await new Promise(resolve => requestAnimationFrame(resolve));
-        await press('{Tab}');
+        // Focus directly: WebKit on macOS skips buttons when tabbing.
+        act(() => trigger.focus());
         await waitFor(() =>
           expect(trigger).toHaveAttribute('aria-expanded', 'true'),
         );

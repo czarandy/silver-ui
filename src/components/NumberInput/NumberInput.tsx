@@ -518,6 +518,9 @@ export function NumberInput({
   const necessity = getNecessity(isOptional, isRequired);
 
   const mergedRef = useMergeRefs(ref, inputRef);
+  const unitsNode = isNonEmptyReactNode(units) ? (
+    <span className={styles.units}>{units}</span>
+  ) : null;
   const inputWrapper = (
     <div
       className={cx(
@@ -633,11 +636,9 @@ export function NumberInput({
             : undefined
         }
         endContent={
-          isNonEmptyReactNode(units) || isNonEmptyReactNode(endContent) ? (
+          unitsNode != null || isNonEmptyReactNode(endContent) ? (
             <>
-              {isNonEmptyReactNode(units) ? (
-                <span className={styles.units}>{units}</span>
-              ) : null}
+              {unitsNode}
               {endContent}
             </>
           ) : null
