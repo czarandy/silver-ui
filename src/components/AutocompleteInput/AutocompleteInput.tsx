@@ -1,6 +1,5 @@
 'use client';
 
-import {X} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -18,7 +17,6 @@ import type {
   SearchableItem,
   SearchSource,
 } from 'components/AutocompleteInput/types';
-import {Button} from 'components/Button';
 import {
   Field,
   getNecessity,
@@ -28,6 +26,7 @@ import {
 } from 'components/Field';
 import {inputRecipe, inputStyles} from 'components/Field/inputStyles';
 import {getDescribedBy, getStatusMessageID} from 'components/Field/inputUtils';
+import {InputEndContent} from 'components/Field/internal/InputEndContent';
 import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {useInputGroup} from 'components/InputGroup';
@@ -394,22 +393,24 @@ export function AutocompleteInput<T extends SearchableItem>({
         size={size}
         value={value}
       />
-      {hasClear && value != null && !isDisabled && !isReadOnly ? (
-        <Button
-          className={inputStyles.clearButton}
-          icon={X}
-          isIconOnly
-          label={`Clear ${label}`}
-          onClick={event => {
-            event.stopPropagation();
-            setIsEditing(false);
-            onChange(null);
-            inputRef.current?.focus();
-          }}
-          size="sm"
-          variant="ghost"
-        />
-      ) : null}
+      <InputEndContent
+        clear={
+          hasClear && !isDisabled && !isReadOnly
+            ? {
+                label,
+                isVisible: value != null,
+                onClick: event => {
+                  event.stopPropagation();
+                  setIsEditing(false);
+                  onChange(null);
+                  inputRef.current?.focus();
+                },
+              }
+            : undefined
+        }
+        isLoading={false}
+        status={status}
+      />
     </div>
   );
 

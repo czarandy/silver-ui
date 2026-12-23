@@ -1,6 +1,5 @@
 'use client';
 
-import {X} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -17,7 +16,6 @@ import {
 import type {SearchableItem, SearchSource} from 'components/AutocompleteInput';
 import {BaseAutocompleteInput} from 'components/AutocompleteInput/BaseAutocompleteInput';
 import type {SearchResultsContext} from 'components/AutocompleteInput/useSearchSourceResults';
-import {Button} from 'components/Button';
 import {
   Field,
   getNecessity,
@@ -27,6 +25,7 @@ import {
 } from 'components/Field';
 import {inputRecipe, inputStyles} from 'components/Field/inputStyles';
 import {getDescribedBy, getStatusMessageID} from 'components/Field/inputUtils';
+import {InputEndContent} from 'components/Field/internal/InputEndContent';
 import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {useInputGroup} from 'components/InputGroup';
@@ -742,27 +741,29 @@ export function TagsInput<T extends SearchableItem>({
         transformResults={transformResults}
         value={null}
       />
-      {isNonEmptyReactNode(endContent) ? (
-        <span className={classes.endContent}>{endContent}</span>
-      ) : null}
-      {hasClear && value.length > 0 && !isDisabled && !isReadOnly ? (
-        <Button
-          className={inputStyles.clearButton}
-          icon={X}
-          isIconOnly
-          label={`Clear ${label}`}
-          onClick={event => {
-            event.stopPropagation();
-            onChangeRef.current([], {
-              items: valueRef.current,
-              type: 'remove-all',
-            });
-            announce('Cleared all tags');
-          }}
-          size="sm"
-          variant="ghost"
+      <span className={classes.endContent}>
+        <InputEndContent
+          clear={
+            hasClear && !isDisabled && !isReadOnly
+              ? {
+                  label,
+                  isVisible: value.length > 0,
+                  onClick: event => {
+                    event.stopPropagation();
+                    onChangeRef.current([], {
+                      items: valueRef.current,
+                      type: 'remove-all',
+                    });
+                    announce('Cleared all tags');
+                  },
+                }
+              : undefined
+          }
+          endContent={endContent}
+          isLoading={false}
+          status={status}
         />
-      ) : null}
+      </span>
       {announcer}
     </div>
   );
@@ -816,6 +817,9 @@ export function TagsInput<T extends SearchableItem>({
             </OverflowList>
           </>
         ) : null}
+        <span className={classes.endContent}>
+          <InputEndContent isLoading={false} status={status} />
+        </span>
       </div>
       {layer.render(
         <div

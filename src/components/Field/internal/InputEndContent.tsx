@@ -16,9 +16,12 @@ interface Props {
     onClick: MouseEventHandler<HTMLElement>;
   };
   endContent?: ReactNode;
-  hasStepper?: boolean;
   isLoading: boolean;
   status?: InputStatus;
+  /**
+   * Control pinned to the field's end edge, after Clear (stepper, chevron).
+   */
+  trailingContent?: ReactNode;
 }
 
 export function InputEndContent({
@@ -26,7 +29,7 @@ export function InputEndContent({
   endContent,
   isLoading,
   status,
-  hasStepper,
+  trailingContent,
 }: Props): React.JSX.Element {
   // Reserve Clear's width only when another adornment could move into it.
   const reserve =
@@ -42,7 +45,11 @@ export function InputEndContent({
       ) : null}
       {clear != null && (clear.isVisible || reserve) ? (
         <Button
-          className={hasStepper ? undefined : inputStyles.clearButton}
+          className={
+            isNonEmptyReactNode(trailingContent)
+              ? undefined
+              : inputStyles.clearButton
+          }
           icon={X}
           isDisabled={!clear.isVisible}
           isIconOnly
@@ -53,6 +60,7 @@ export function InputEndContent({
           variant="ghost"
         />
       ) : null}
+      {trailingContent}
     </>
   );
 }

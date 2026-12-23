@@ -1,6 +1,6 @@
 'use client';
 
-import {Check, ChevronDown, Search, X} from 'lucide-react';
+import {Check, ChevronDown, Search} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -9,7 +9,6 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import {Button} from 'components/Button';
 import {
   Field,
   getNecessity,
@@ -19,6 +18,7 @@ import {
 } from 'components/Field';
 import {inputRecipe} from 'components/Field/inputStyles';
 import {getDescribedBy} from 'components/Field/inputUtils';
+import {InputEndContent} from 'components/Field/internal/InputEndContent';
 import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {useInputGroup} from 'components/InputGroup';
@@ -27,7 +27,6 @@ import {
   selectMenuRecipe,
   selectTriggerRecipe,
 } from 'components/Select/Select.recipe';
-import {Spinner} from 'components/Spinner';
 import {Text} from 'components/Text';
 import {TextInput} from 'components/TextInput';
 import {Tooltip} from 'components/Tooltip';
@@ -611,24 +610,28 @@ export function Select<TAuxiliaryData = unknown>({
           {selectedOption?.label ?? placeholder}
         </span>
       </button>
-      {isLoading ? <Spinner size="sm" /> : null}
-      {hasClear && selectedOption != null && !isDisabled && !isReadOnly ? (
-        <Button
-          icon={X}
-          isIconOnly
-          label={`Clear ${label}`}
-          onClick={event => {
-            event.stopPropagation();
-            onChange(null, null);
-            focusButton();
-          }}
-          size="sm"
-          variant="ghost"
-        />
-      ) : null}
-      <span className={menuClasses.iconSlot}>
-        <Icon icon={ChevronDown} size="sm" />
-      </span>
+      <InputEndContent
+        clear={
+          hasClear && !isDisabled && !isReadOnly
+            ? {
+                label,
+                isVisible: selectedOption != null,
+                onClick: event => {
+                  event.stopPropagation();
+                  onChange(null, null);
+                  focusButton();
+                },
+              }
+            : undefined
+        }
+        isLoading={isLoading}
+        status={status}
+        trailingContent={
+          <span className={menuClasses.iconSlot}>
+            <Icon icon={ChevronDown} size="sm" />
+          </span>
+        }
+      />
     </div>
   );
 
