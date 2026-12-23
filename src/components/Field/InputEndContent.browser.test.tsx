@@ -2,9 +2,21 @@ import {act, render, screen} from '@testing-library/react';
 import {useState} from 'react';
 import {describe, expect, it} from 'vitest';
 import {userEvent} from 'vitest/browser';
+import {
+  AutocompleteInput,
+  createStaticSearchSource,
+} from 'components/AutocompleteInput';
 import {DateInput} from 'components/DateInput/DateInput';
 import {DateRangeInput} from 'components/DateRangeInput/DateRangeInput';
+import {InputGroup} from 'components/InputGroup';
+import {MultiSelect} from 'components/MultiSelect';
 import {NumberInput} from 'components/NumberInput/NumberInput';
+import {
+  SearchFilterInput,
+  createSearchFilterInputConfig,
+} from 'components/SearchFilterInput';
+import {Select} from 'components/Select';
+import {TagsInput} from 'components/TagsInput';
 import {TimeInput} from 'components/TimeInput/TimeInput';
 import {plainDateCreate} from 'internal/plainDate';
 import {Temporal} from 'internal/temporal';
@@ -77,6 +89,98 @@ describe('InputEndContent', () => {
       });
       expect(clear).not.toBeVisible();
       expect(screen.getByLabelText('Value')).toHaveFocus();
+    },
+  );
+});
+
+describe('status icon', () => {
+  const options = ['Ada', 'Grace'];
+  const items = options.map(label => ({id: label, label}));
+  const source = createStaticSearchSource(items);
+  const {config: filterConfig} = createSearchFilterInputConfig([
+    {key: 'name', label: 'Name', type: 'string'},
+  ] as const);
+  const shared = {...props, status: error} as const;
+  const fields: Record<string, React.ReactElement> = {
+    AutocompleteInput: (
+      <AutocompleteInput {...shared} searchSource={source} value={items[0]} />
+    ),
+    MultiSelect: <MultiSelect {...shared} options={options} value={['Ada']} />,
+    SearchFilterInput: (
+      <SearchFilterInput
+        {...shared}
+        config={filterConfig}
+        filters={[
+          {
+            field: 'name',
+            operator: 'contains',
+            value: {type: 'string', value: 'Ada'},
+          },
+        ]}
+      />
+    ),
+    Select: <Select {...shared} options={options} value="Ada" />,
+    TagsInput: <TagsInput {...shared} searchSource={source} value={items} />,
+    'truncated TagsInput': (
+      <TagsInput
+        {...shared}
+        searchSource={source}
+        tagOverflowBehavior="unfocusedInline"
+        value={items}
+      />
+    ),
+  };
+
+  // `unfocusedLayer` also keeps a copy inside its closed layer, so only rendered
+  // icons count.
+  function getStatusIconRect(root: HTMLElement): DOMRect {
+    // eslint-disable-next-line testing-library/no-node-access -- the status icon is aria-hidden, so it has no queryable role
+    const rects = Array.from(root.querySelectorAll('.lucide-circle-x'))
+      .map(icon => icon.getBoundingClientRect())
+      .filter(rect => rect.width > 0);
+    expect(rects).toHaveLength(1);
+    return rects[0];
+  }
+
+  // An InputGroup shows no message for its children, so there the icon is the
+  // only cue besides color.
+  it.each(Object.keys(fields))(
+    'sits directly before Clear in %s inside an InputGroup',
+    name => {
+      const {container} = render(
+        <InputGroup label="Group">{fields[name]}</InputGroup>,
+      );
+      const icon = getStatusIconRect(container);
+      const clear = screen
+        .getByRole('button', {name: 'Clear Value'})
+        .getBoundingClientRect();
+      expect(clear.left - icon.right).toBeCloseTo(8);
+      expect(clear.top + clear.height / 2).toBeCloseTo(
+        icon.top + icon.height / 2,
+        0,
+      );
+    },
+  );
+
+  it.each(['unfocusedInline', 'unfocusedLayer'] as const)(
+    'stays at the end edge of a TagsInput collapsed with %s',
+    tagOverflowBehavior => {
+      render(
+        <div data-testid="frame" style={{width: 400}}>
+          <TagsInput
+            {...shared}
+            hasClear={false}
+            searchSource={source}
+            tagOverflowBehavior={tagOverflowBehavior}
+            value={items}
+          />
+        </div>,
+      );
+      const frame = screen.getByTestId('frame');
+      // 12px padding and 1px border.
+      expect(
+        frame.getBoundingClientRect().right - getStatusIconRect(frame).right,
+      ).toBeCloseTo(13, 0);
     },
   );
 });

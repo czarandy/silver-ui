@@ -1,7 +1,19 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
 import {Mail} from 'lucide-react';
+import {
+  AutocompleteInput,
+  createStaticSearchSource,
+} from 'components/AutocompleteInput';
 import {Field, type FieldProps} from 'components/Field/Field';
 import {Link} from 'components/Link';
+import {MultiSelect} from 'components/MultiSelect';
+import {
+  SearchFilterInput,
+  createSearchFilterInputConfig,
+} from 'components/SearchFilterInput';
+import {Select} from 'components/Select';
+import {TagsInput} from 'components/TagsInput';
+import {TextInput} from 'components/TextInput';
 
 const meta = {
   title: 'Components/Field',
@@ -168,6 +180,76 @@ export const StatusDetached: Story = {
       <input id="field-story" />
     </Field>
   ),
+};
+
+const people = [
+  {id: 'ada', label: 'Ada Lovelace'},
+  {id: 'grace', label: 'Grace Hopper'},
+];
+const peopleSource = createStaticSearchSource(people);
+const {config: filterConfig} = createSearchFilterInputConfig([
+  {key: 'name', label: 'Name', type: 'string'},
+] as const);
+const names = people.map(person => person.label);
+
+// Every input shows its status icon in the same place.
+export const StatusAcrossInputs: Story = {
+  render: () => {
+    const shared = {
+      hasClear: true,
+      onChange: () => {},
+      status: {type: 'error', message: 'Check this value.'},
+    } as const;
+    return (
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 16,
+          maxWidth: 400,
+        }}>
+        <TextInput {...shared} label="TextInput" value={names[0]} />
+        <AutocompleteInput
+          {...shared}
+          label="AutocompleteInput"
+          searchSource={peopleSource}
+          value={people[0]}
+        />
+        <TagsInput
+          {...shared}
+          label="TagsInput"
+          searchSource={peopleSource}
+          value={people}
+        />
+        <TagsInput
+          {...shared}
+          label="TagsInput, collapsed"
+          searchSource={peopleSource}
+          tagOverflowBehavior="unfocusedLayer"
+          value={people}
+        />
+        <SearchFilterInput
+          {...shared}
+          config={filterConfig}
+          filters={[
+            {
+              field: 'name',
+              operator: 'contains',
+              value: {type: 'string', value: 'Ada'},
+            },
+          ]}
+          label="SearchFilterInput"
+        />
+        <Select {...shared} label="Select" options={names} value={names[0]} />
+        <MultiSelect
+          {...shared}
+          label="MultiSelect"
+          options={names}
+          value={names}
+        />
+      </div>
+    );
+  },
 };
 
 export const KitchenSink: Story = {

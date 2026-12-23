@@ -551,10 +551,14 @@ export function SearchFilterInput({
           className={className}
           data-testid={dataTestId}
           endContent={
-            <>
-              {resultCountNode}
-              {endContent}
-            </>
+            resultCountNode == null ? (
+              endContent
+            ) : (
+              <>
+                {resultCountNode}
+                {endContent}
+              </>
+            )
           }
           handleRef={tagsInputRef}
           hasAutoFocus={hasAutoFocus}

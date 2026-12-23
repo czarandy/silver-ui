@@ -406,6 +406,17 @@ describe('SearchFilterInput', () => {
     expect(ref).toHaveBeenCalledWith(expect.any(HTMLDivElement));
   });
 
+  it('reserves no space for Clear when empty', () => {
+    render(
+      <SearchFilterInput config={config} filters={[]} onChange={() => {}} />,
+    );
+
+    // By role alone: a hidden button has no accessible name to match.
+    expect(
+      screen.queryByRole('button', {hidden: true}),
+    ).not.toBeInTheDocument();
+  });
+
   it('renders error status message', () => {
     render(
       <SearchFilterInput
