@@ -42,7 +42,7 @@ describe('AvatarGroup', () => {
     );
   });
 
-  it('renders overflow as a static indicator', () => {
+  it('renders static overflow as a labelled image', () => {
     render(
       <AvatarGroup>
         <Avatar name="Ada Lovelace" />
@@ -50,7 +50,7 @@ describe('AvatarGroup', () => {
       </AvatarGroup>,
     );
 
-    expect(screen.getByLabelText('3 more')).toHaveTextContent('+3');
+    expect(screen.getByRole('img', {name: '3 more'})).toHaveTextContent('+3');
   });
 
   it('renders overflow as a button when onClick is provided', async () => {
@@ -204,7 +204,7 @@ describe('AvatarGroup', () => {
       <AvatarGroupOverflow count={3} data-testid="overflow" role="button" />,
     );
 
-    expect(screen.getByTestId('overflow')).toHaveAttribute('role', 'status');
+    expect(screen.getByTestId('overflow')).toHaveAttribute('role', 'img');
   });
 
   it('applies group size to overflow indicator dimensions', () => {
