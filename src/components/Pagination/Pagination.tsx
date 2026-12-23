@@ -1,12 +1,13 @@
 'use client';
 
-import type {CSSProperties, MouseEvent, Ref} from 'react';
+import type {CSSProperties, Ref} from 'react';
 import {useCallback, useMemo, useRef} from 'react';
 import {Button} from 'components/Button';
 import type {ButtonProps, ButtonSize} from 'components/Button';
 import {Text} from 'components/Text';
 import {LogicalChevronEnd, LogicalChevronStart} from 'internal/LogicalChevron';
 import {useResolvedSize} from 'internal/SizeContext';
+import {isModifiedClick} from 'internal/navigationClick';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
 
@@ -169,14 +170,6 @@ function generatePageRange(
     '...',
     totalPages,
   ];
-}
-
-/**
- * Whether the browser handles the click by opening the link elsewhere (a new
- * tab, a new window, or a download) instead of navigating the current page.
- */
-function isModifiedClick(event: MouseEvent): boolean {
-  return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 }
 
 /**
