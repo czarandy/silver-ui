@@ -1,4 +1,4 @@
-import {act, render, screen} from '@testing-library/react';
+import {act, render, screen, waitFor} from '@testing-library/react';
 import {useState} from 'react';
 import {describe, expect, it} from 'vitest';
 import {userEvent} from 'vitest/browser';
@@ -91,6 +91,66 @@ describe('InputEndContent', () => {
       expect(screen.getByLabelText('Value')).toHaveFocus();
     },
   );
+});
+
+describe('Clear in a combobox field', () => {
+  const items = [{id: 'ada', label: 'Ada'}];
+  const source = createStaticSearchSource(items);
+
+  it.each([
+    'AutocompleteInput',
+    'MultiSelect',
+    'Select',
+    'TagsInput',
+    // Its input is disabled until the cleared value renders.
+    'TagsInput at maxEntries',
+  ])('returns focus to %s after pressing Enter', async name => {
+    function Example() {
+      const [empty, setEmpty] = useState(false);
+      const shared = {...props, onChange: () => setEmpty(true)};
+      if (name === 'AutocompleteInput') {
+        return (
+          <AutocompleteInput
+            {...shared}
+            searchSource={source}
+            value={empty ? null : items[0]}
+          />
+        );
+      }
+      if (name === 'MultiSelect') {
+        return (
+          <MultiSelect
+            {...shared}
+            options={['Ada']}
+            value={empty ? [] : ['Ada']}
+          />
+        );
+      }
+      if (name === 'Select') {
+        return (
+          <Select {...shared} options={['Ada']} value={empty ? null : 'Ada'} />
+        );
+      }
+      return (
+        <TagsInput
+          {...shared}
+          maxEntries={name === 'TagsInput' ? undefined : 1}
+          searchSource={source}
+          value={empty ? [] : items}
+        />
+      );
+    }
+    render(<Example />);
+    act(() => screen.getByRole('button', {name: 'Clear Value'}).focus());
+    // eslint-disable-next-line testing-library/no-unnecessary-act -- Native keyboard events update React state.
+    await act(async () => {
+      await userEvent.keyboard('{Enter}');
+    });
+    expect(
+      screen.queryByRole('button', {name: 'Clear Value'}),
+    ).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveFocus());
+  });
 });
 
 describe('status icon', () => {
