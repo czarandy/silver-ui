@@ -3,25 +3,21 @@ import type {
   FilterValue,
   OperatorValue,
 } from 'components/SearchFilterInput/types';
-import {countGraphemes, getGraphemes} from 'internal/graphemes';
+import {
+  countGraphemes,
+  exceedsGraphemes,
+  truncateGraphemes,
+} from 'internal/graphemes';
 
-function truncate(value: string, maxLength: number): string {
-  if (value.length <= maxLength) {
-    return value;
-  }
-  let count = 0;
-  // Reserve the last slot for the ellipsis only if another grapheme follows.
-  let end = 0;
-  for (const grapheme of getGraphemes(value)) {
-    count++;
-    if (count > maxLength) {
-      return value.slice(0, end) + '...';
-    }
-    if (count < maxLength) {
-      end += grapheme.length;
-    }
-  }
-  return value;
+export function getValueMaxLength(
+  maxLength: number,
+  fieldLabel: string,
+  operatorLabel: string,
+): number {
+  return Math.max(
+    maxLength - countGraphemes(fieldLabel) - countGraphemes(operatorLabel),
+    10,
+  );
 }
 
 function enumLabel(value: string, values: ReadonlyArray<EnumItem>): string {
@@ -43,12 +39,12 @@ export function formatFilterValue(
     case 'empty':
       return '';
     case 'string':
-      return truncate(filterValue.value, maxLength);
+      return truncateGraphemes(filterValue.value, maxLength);
     case 'string_list': {
       const joined = filterValue.value.join(', ');
-      return countGraphemes(joined) <= maxLength
-        ? joined
-        : `${filterValue.value.length} items`;
+      return exceedsGraphemes(joined, maxLength)
+        ? `${filterValue.value.length} items`
+        : joined;
     }
     case 'integer':
       return numberValue(
@@ -63,7 +59,7 @@ export function formatFilterValue(
     case 'time':
       return filterValue.value;
     case 'date_absolute':
-      return truncate(
+      return truncateGraphemes(
         new Intl.DateTimeFormat(undefined, {
           day: 'numeric',
           hour: 'numeric',
@@ -79,7 +75,7 @@ export function formatFilterValue(
     case 'date_range':
       return 'date range';
     case 'enum':
-      return truncate(
+      return truncateGraphemes(
         operatorValue.type === 'enum'
           ? enumLabel(filterValue.value, operatorValue.values)
           : filterValue.value,
@@ -93,18 +89,18 @@ export function formatFilterValue(
             )
           : filterValue.value;
       const joined = labels.join(', ');
-      return countGraphemes(joined) <= maxLength
-        ? joined
-        : `${labels.length} items`;
+      return exceedsGraphemes(joined, maxLength)
+        ? `${labels.length} items`
+        : joined;
     }
     case 'entity_list': {
       const joined = filterValue.value.map(entity => entity.label).join(', ');
-      return countGraphemes(joined) <= maxLength
-        ? joined
-        : `${filterValue.value.length} entities`;
+      return exceedsGraphemes(joined, maxLength)
+        ? `${filterValue.value.length} entities`
+        : joined;
     }
     case 'custom':
-      return truncate(
+      return truncateGraphemes(
         operatorValue.type === 'custom'
           ? operatorValue.getString(filterValue.value)
           : filterValue.value,

@@ -1,6 +1,7 @@
 import type {ComponentType, ReactNode} from 'react';
 import type {SearchableItem, SearchSource} from 'components/AutocompleteInput';
 import type {IconComponent} from 'components/Icon';
+import type {ComponentSize} from 'internal/SizeContext';
 
 export interface EmptyOperatorValue {
   readonly type: 'empty';
@@ -294,6 +295,8 @@ export interface SearchFilterInputTagProps {
   readonly onClick?: () => void;
   readonly onRemove?: () => void;
   readonly operator: SearchFilterInputOperator;
+  readonly size?: ComponentSize;
+  readonly timezoneID?: string;
 }
 
 export interface SearchFilterInputEditorProps {

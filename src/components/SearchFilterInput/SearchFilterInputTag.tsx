@@ -1,10 +1,13 @@
 /* eslint-disable silver-ui/require-component-props */
 'use client';
 
-import {formatFilterValue} from 'components/SearchFilterInput/formatFilterValue';
+import {useMemo} from 'react';
+import {
+  formatFilterValue,
+  getValueMaxLength,
+} from 'components/SearchFilterInput/formatFilterValue';
 import type {SearchFilterInputTagProps} from 'components/SearchFilterInput/types';
 import {Tag} from 'components/Tag';
-import {countGraphemes} from 'internal/graphemes';
 import {css} from 'styled-system/css';
 
 const styles = {
@@ -21,18 +24,20 @@ const styles = {
 } as const;
 
 /**
- * Returns the entity photo URL when the filter value is an entity_list
+ * Returns the entity photo when the filter value is an entity_list
  * with exactly one entity that has a photo.
  */
-function getSingleEntityPhoto(
-  value: SearchFilterInputTagProps['filter']['value'],
-): string | undefined {
-  if (value.type !== 'entity_list') {
+export function renderEntityPhoto(
+  value: SearchFilterInputTagProps['filter']['value'] | undefined,
+): React.JSX.Element | undefined {
+  if (value?.type !== 'entity_list') {
     return undefined;
   }
   const entities = value.value;
   if (entities.length === 1 && entities[0].photo != null) {
-    return entities[0].photo;
+    return (
+      <img alt="" className={styles.entityPhoto} src={entities[0].photo} />
+    );
   }
   return undefined;
 }
@@ -48,19 +53,20 @@ export function SearchFilterInputTag({
   onClick,
   onRemove,
   operator,
+  size,
+  timezoneID,
 }: SearchFilterInputTagProps): React.JSX.Element {
-  const tagLabel = `${field.label}${operator.label ? ` ${operator.label}` : ''}`;
-  const adjustedMaxLength = Math.max(
-    maxLength - countGraphemes(field.label) - countGraphemes(operator.label),
-    10,
+  const tagLabel = `${field.label} ${operator.label}`.trim();
+  const adjustedMaxLength = useMemo(
+    () => getValueMaxLength(maxLength, field.label, operator.label),
+    [maxLength, field.label, operator.label],
   );
   const value = formatFilterValue(
     operator.value,
     filter.value,
     adjustedMaxLength,
+    timezoneID,
   );
-
-  const entityPhoto = getSingleEntityPhoto(filter.value);
 
   return (
     <Tag
@@ -78,11 +84,8 @@ export function SearchFilterInputTag({
             }
       }
       onRemove={onRemove}
-      startContent={
-        entityPhoto != null ? (
-          <img alt="" className={styles.entityPhoto} src={entityPhoto} />
-        ) : undefined
-      }
+      size={size}
+      startContent={renderEntityPhoto(filter.value)}
     />
   );
 }
