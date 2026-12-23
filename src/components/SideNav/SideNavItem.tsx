@@ -12,6 +12,7 @@ import {sideNavItemRecipe} from 'components/SideNav/SideNavItem.recipe';
 import {Tooltip} from 'components/Tooltip';
 import {ActionElement} from 'internal/ActionElement';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+import {isPlainNavigationClick} from 'internal/navigationClick';
 import {cx} from 'utils/cx';
 
 export interface SideNavItemProps {
@@ -142,7 +143,7 @@ export function SideNavItem({
     onClick?.(event);
     // Dismiss the mobile drawer after navigating, but only when it is actually
     // open so non-mobile render modes don't fire a no-op close on every click.
-    if (isMobileNavOpen) {
+    if (isMobileNavOpen && isPlainNavigationClick(event)) {
       closeMobileNav();
     }
   };
