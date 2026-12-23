@@ -315,7 +315,7 @@ describe('focus on dismiss', () => {
       },
     );
     it.each([true, false])(
-      'opens again on Tab after light dismiss with search=%s',
+      'opens again on focus after light dismiss with search=%s',
       async hasSearch => {
         const props = {...common, hasEntriesOnFocus: true, hasSearch};
         render(
@@ -353,7 +353,8 @@ describe('focus on dismiss', () => {
         expect(before).toHaveFocus();
         // Let the native dismissal guard expire before the next gesture.
         await new Promise(resolve => requestAnimationFrame(resolve));
-        await press('{Tab}');
+        // Focus directly: WebKit on macOS skips buttons when tabbing.
+        act(() => trigger.focus());
         await waitFor(() =>
           expect(trigger).toHaveAttribute('aria-expanded', 'true'),
         );

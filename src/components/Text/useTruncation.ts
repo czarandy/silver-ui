@@ -48,10 +48,15 @@ function hasOverflow(element: HTMLElement, maxLines: number): boolean {
     return element.scrollHeight > element.clientHeight;
   }
   const style = getComputedStyle(element);
+  const box = element.getBoundingClientRect();
+  // Rects are in viewport pixels, so scale the CSS insets to match under a
+  // transform.
+  const scale =
+    element.offsetHeight > 0 ? box.height / element.offsetHeight : 1;
   const bottom =
-    element.getBoundingClientRect().bottom -
-    parseFloat(style.borderBottomWidth) -
-    parseFloat(style.paddingBottom);
+    box.bottom -
+    (parseFloat(style.borderBottomWidth) + parseFloat(style.paddingBottom)) *
+      scale;
   const walker = element.ownerDocument.createTreeWalker(
     element,
     NodeFilter.SHOW_TEXT,

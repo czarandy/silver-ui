@@ -733,6 +733,34 @@ describe('Popover', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('keeps focus on an outside control that light dismiss moved it to', async () => {
+    render(
+      <>
+        <Popover
+          content={<button type="button">Inside</button>}
+          label="Actions">
+          <Button label="Open" />
+        </Popover>
+        <Button label="Elsewhere" />
+      </>,
+    );
+
+    const trigger = screen.getByRole('button', {name: 'Open'});
+    trigger.focus();
+    fireEvent.click(trigger);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', {hidden: true, name: 'Inside'}),
+      ).toHaveFocus(),
+    );
+
+    const elsewhere = screen.getByRole('button', {name: 'Elsewhere'});
+    elsewhere.focus();
+    fireEvent(getPopoverElement(), closeToggleEvent());
+
+    expect(elsewhere).toHaveFocus();
+  });
+
   it('leaves focus alone when opening did not move focus', async () => {
     render(
       <>
@@ -1169,9 +1197,9 @@ describe('Popover accessible name', () => {
         label="Activity"
       />,
     );
-    expect(screen.getByRole('dialog', {hidden: true})).not.toHaveAttribute(
-      'aria-labelledby',
-    );
+    const dialog = screen.getByRole('dialog', {hidden: true});
+    expect(dialog).toHaveAccessibleName('Activity');
+    expect(dialog).not.toHaveAttribute('aria-labelledby');
     rerender(
       <Popover content={<LayoutHeader title="Details" />} isOpen role="menu" />,
     );
@@ -1179,6 +1207,7 @@ describe('Popover accessible name', () => {
       'aria-labelledby',
     );
   });
+
   it('preserves the surrounding public dialog context without a close action', () => {
     const outer = {titleId: 'outer', onOpenChange: vi.fn()};
     function Probe() {
