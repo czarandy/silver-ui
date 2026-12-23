@@ -628,6 +628,37 @@ describe('Button', () => {
     );
   });
 
+  it('stays focusable but inert with isFocusableWhenDisabled', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <Button
+        href="/docs"
+        isDisabled
+        isFocusableWhenDisabled
+        label="Docs"
+        onClick={onClick}
+      />,
+    );
+
+    const button = screen.getByRole('button', {name: 'Docs'});
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toBeEnabled();
+
+    await user.tab();
+    expect(button).toHaveFocus();
+    await user.click(button);
+    await user.keyboard('{Enter} ');
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('does not set aria-disabled on an enabled isFocusableWhenDisabled button', () => {
+    render(<Button isFocusableWhenDisabled label="Test" />);
+    expect(screen.getByRole('button', {name: 'Test'})).not.toHaveAttribute(
+      'aria-disabled',
+    );
+  });
+
   it('falls back to button when link button is disabled', () => {
     render(<Button href="/docs" isDisabled label="Docs" />);
 
@@ -773,37 +804,6 @@ describe('Button', () => {
 });
 
 describe('Button empty values', () => {
-  it('stays focusable but inert with isFocusableWhenDisabled', async () => {
-    const user = userEvent.setup();
-    const onClick = vi.fn();
-    render(
-      <Button
-        href="/docs"
-        isDisabled
-        isFocusableWhenDisabled
-        label="Docs"
-        onClick={onClick}
-      />,
-    );
-
-    const button = screen.getByRole('button', {name: 'Docs'});
-    expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(button).toBeEnabled();
-
-    await user.tab();
-    expect(button).toHaveFocus();
-    await user.click(button);
-    await user.keyboard('{Enter} ');
-    expect(onClick).not.toHaveBeenCalled();
-  });
-
-  it('does not set aria-disabled on an enabled isFocusableWhenDisabled button', () => {
-    render(<Button isFocusableWhenDisabled label="Test" />);
-    expect(screen.getByRole('button', {name: 'Test'})).not.toHaveAttribute(
-      'aria-disabled',
-    );
-  });
-
   it('keeps native disabled when the tooltip is empty', () => {
     render(<Button isDisabled label="Test" tooltip="" />);
 

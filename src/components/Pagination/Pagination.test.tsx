@@ -573,4 +573,21 @@ describe('Pagination with getPageHref', () => {
     rerender(renderPagination(1));
     expect(screen.getByRole('textbox', {name: 'Other'})).toHaveFocus();
   });
+
+  it('keeps the tooltip when a disabled control becomes a link', () => {
+    const renderPagination = (page: number) => (
+      <Pagination
+        getPageHref={getPageHref}
+        onChange={() => {}}
+        page={page}
+        totalPages={3}
+      />
+    );
+    const {rerender} = render(renderPagination(1));
+    rerender(renderPagination(2));
+
+    expect(
+      screen.getByRole('link', {name: 'Go to previous page'}),
+    ).toHaveAttribute('aria-describedby');
+  });
 });

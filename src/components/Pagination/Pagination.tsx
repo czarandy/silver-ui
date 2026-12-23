@@ -212,6 +212,9 @@ function PaginationLink({
 
   return (
     <Button
+      // `onChange` can re-render before the browser follows the clicked link, so
+      // replace the link rather than change the `href` it is about to follow.
+      key={props.href}
       {...props}
       isFocusableWhenDisabled
       onClick={event => {
@@ -290,10 +293,7 @@ export function Pagination({
   const getHref = (targetPage: number, isControlDisabled: boolean) =>
     isControlDisabled
       ? undefined
-      : getPageHref?.(
-          targetPage,
-          pageSizeFromProps == null ? undefined : pageSize,
-        );
+      : getPageHref?.(targetPage, pageSizeFromProps);
   const isPreviousDisabled = isDisabled || !hasPrevious;
   const isNextDisabled = isDisabled || !hasNext;
 
