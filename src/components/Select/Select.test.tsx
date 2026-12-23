@@ -93,6 +93,24 @@ describe('Select', () => {
     expect(observedAnchorNames[0]).toMatch(/^--silver-layer-/);
   });
 
+  it('forwards arbitrary data attributes to the data-testid element', () => {
+    render(
+      <Select
+        data-testid="fruit"
+        data-tracking-id="custom"
+        label="Fruit"
+        onChange={() => {}}
+        options={['Apple', 'Banana']}
+        value="Apple"
+      />,
+    );
+
+    expect(screen.getByTestId('fruit')).toHaveAttribute(
+      'data-tracking-id',
+      'custom',
+    );
+  });
+
   it('uses the default cursor when read-only', () => {
     render(
       <Select

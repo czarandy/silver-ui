@@ -96,6 +96,24 @@ describe('AutocompleteInput', () => {
     expect(onChange).toHaveBeenCalledWith(items[1]);
   });
 
+  it('forwards arbitrary data attributes to the data-testid element', () => {
+    render(
+      <AutocompleteInput
+        data-testid="assignee"
+        data-tracking-id="custom"
+        label="Assignee"
+        onChange={vi.fn()}
+        searchSource={createStaticSearchSource(items)}
+        value={null}
+      />,
+    );
+
+    expect(screen.getByTestId('assignee')).toHaveAttribute(
+      'data-tracking-id',
+      'custom',
+    );
+  });
+
   it('anchors the menu to the wrapper and keeps the anchor while open', async () => {
     const user = userEvent.setup();
 

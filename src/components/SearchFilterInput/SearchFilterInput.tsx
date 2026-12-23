@@ -49,6 +49,10 @@ export type SearchFilterInputSize = ComponentSize;
 
 export interface SearchFilterInputProps {
   /**
+   * Custom data attributes applied to the input wrapper.
+   */
+  [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
+  /**
    * Additional CSS class names applied to the input wrapper.
    */
   className?: string;
@@ -230,6 +234,7 @@ export function SearchFilterInput({
   style,
   tagOverflowBehavior,
   timezoneID,
+  ...dataAttributes
 }: SearchFilterInputProps): React.JSX.Element {
   const size = useResolvedSize(sizeProp);
   const config = useInternalSearchFilterInputConfig(configFromProps);
@@ -542,6 +547,7 @@ export function SearchFilterInput({
     <>
       <div className={styles.root} ref={rootRef}>
         <TagsInput
+          {...dataAttributes}
           className={className}
           data-testid={dataTestId}
           endContent={

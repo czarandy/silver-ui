@@ -45,6 +45,10 @@ import {cx} from 'utils/cx';
 export type AutocompleteInputProps<T extends SearchableItem = SearchableItem> =
   {
     /**
+     * Custom data attributes applied to the input wrapper.
+     */
+    [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
+    /**
      * Additional CSS class names applied to the input wrapper.
      */
     className?: string;
@@ -238,6 +242,7 @@ export function AutocompleteInput<T extends SearchableItem>({
   status,
   style,
   value,
+  ...dataAttributes
 }: AutocompleteInputProps<T>): React.JSX.Element {
   const inputGroup = useInputGroup();
   const fieldset = useFieldset();
@@ -315,6 +320,7 @@ export function AutocompleteInput<T extends SearchableItem>({
   const wrapper = (
     // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- wrapper delegates focus to the inner input; keyboard users interact with the input directly
     <div
+      {...dataAttributes}
       className={cx(
         inputRecipe({
           size,

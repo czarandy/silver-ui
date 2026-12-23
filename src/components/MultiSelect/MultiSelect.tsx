@@ -109,6 +109,10 @@ export type MultiSelectIndicatorPosition = 'end' | 'start';
 
 export type MultiSelectProps = {
   /**
+   * Custom data attributes applied to the combobox button.
+   */
+  [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
+  /**
    * Custom render function for selectable options.
    */
   children?: (option: MultiSelectOptionData) => ReactNode;
@@ -331,6 +335,7 @@ export function MultiSelect({
   triggerDisplay = 'count',
   value,
   variant = 'outline',
+  ...dataAttributes
 }: MultiSelectProps): React.JSX.Element {
   const inputGroup = useInputGroup();
   const fieldset = useFieldset();
@@ -731,6 +736,7 @@ export function MultiSelect({
         </span>
       ) : null}
       <button
+        {...dataAttributes}
         aria-activedescendant={activeDescendantId}
         aria-busy={isLoading || undefined}
         aria-controls={listboxId}

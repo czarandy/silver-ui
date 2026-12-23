@@ -145,6 +145,24 @@ describe('TagsInput', () => {
     });
   });
 
+  it('forwards arbitrary data attributes to the data-testid element', () => {
+    render(
+      <TagsInput
+        data-testid="team"
+        data-tracking-id="custom"
+        label="Team"
+        onChange={vi.fn()}
+        searchSource={createStaticSearchSource(items)}
+        value={[]}
+      />,
+    );
+
+    expect(screen.getByTestId('team')).toHaveAttribute(
+      'data-tracking-id',
+      'custom',
+    );
+  });
+
   it('anchors the menu to the wrapper and keeps the anchor while open', async () => {
     const user = userEvent.setup();
 
