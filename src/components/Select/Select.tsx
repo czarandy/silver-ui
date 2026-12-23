@@ -5,7 +5,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   type CSSProperties,
   type ReactNode,
   type Ref,
@@ -316,7 +315,6 @@ export function Select<TAuxiliaryData = unknown>({
     (isReadOnlyFromProps ||
       inputGroup?.isReadOnly === true ||
       fieldset?.isReadOnly === true);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const size = useResolvedSize(inputGroup?.size, sizeProp);
   const effectiveStatusType = status?.type ?? inputGroup?.statusType;
 
@@ -350,6 +348,7 @@ export function Select<TAuxiliaryData = unknown>({
 
   const {
     activeDescendantId,
+    buttonRef,
     describedBy,
     descriptionID,
     filteredValues,
@@ -358,9 +357,10 @@ export function Select<TAuxiliaryData = unknown>({
     handleOptionClick,
     handleOptionMouseEnter,
     handleTriggerBlur,
+    focusButton,
     handleTriggerClick,
     handleTriggerFocus,
-    handleTriggerPointerDown,
+    handleTriggerMouseDown,
     highlightedValue,
     inputId,
     isInteractionDisabled,
@@ -406,7 +406,7 @@ export function Select<TAuxiliaryData = unknown>({
       setQuery('');
       buttonRef.current?.blur();
     }
-  }, [isReadOnly, hidePopover, setQuery]);
+  }, [buttonRef, hidePopover, isReadOnly, setQuery]);
 
   const selectedOption = useMemo(
     () => selectableOptions.find(option => option.value === value),
@@ -565,7 +565,7 @@ export function Select<TAuxiliaryData = unknown>({
       onClickCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
       onFocusCapture={isReadOnly ? blurReadOnlyInteraction : undefined}
       onKeyDownCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
-      onPointerDown={handleTriggerPointerDown}
+      onMouseDown={handleTriggerMouseDown}
       onPointerDownCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
       ref={combinedTriggerRef}
       style={inputGroup != null ? style : undefined}>
@@ -614,6 +614,7 @@ export function Select<TAuxiliaryData = unknown>({
           onClick={event => {
             event.stopPropagation();
             onChange(null, null);
+            focusButton();
           }}
           size="sm"
           variant="ghost"

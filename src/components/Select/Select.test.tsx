@@ -1535,6 +1535,25 @@ describe('SelectOption', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('opens once when a tap delivers mouse events a frame after pointerdown', async () => {
+    render(
+      <Select
+        hasEntriesOnFocus
+        label="Fruit"
+        onChange={vi.fn()}
+        options={['Apple']}
+        value={null}
+      />,
+    );
+    const trigger = screen.getByRole('combobox');
+    fireEvent.pointerDown(trigger, {pointerType: 'touch'});
+    await nextAnimationFrame();
+    fireEvent.mouseDown(trigger);
+    act(() => trigger.focus());
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('toggles on pointer clicks with hasEntriesOnFocus', async () => {
     const user = userEvent.setup();
 

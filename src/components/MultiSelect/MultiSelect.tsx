@@ -343,7 +343,6 @@ export function MultiSelect({
     (isReadOnlyFromProps ||
       inputGroup?.isReadOnly === true ||
       fieldset?.isReadOnly === true);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const size = useResolvedSize(inputGroup?.size, sizeProp);
   const statusType = status?.type ?? inputGroup?.statusType;
 
@@ -411,6 +410,7 @@ export function MultiSelect({
 
   const {
     activeDescendantId,
+    buttonRef,
     describedBy,
     descriptionID,
     filteredValues,
@@ -419,9 +419,10 @@ export function MultiSelect({
     handleOptionClick,
     handleOptionMouseEnter,
     handleTriggerBlur,
+    focusButton,
     handleTriggerClick,
     handleTriggerFocus,
-    handleTriggerPointerDown,
+    handleTriggerMouseDown,
     highlightedValue,
     inputId,
     isInteractionDisabled,
@@ -481,7 +482,7 @@ export function MultiSelect({
       setQuery('');
       buttonRef.current?.blur();
     }
-  }, [hidePopover, isReadOnly, setQuery]);
+  }, [buttonRef, hidePopover, isReadOnly, setQuery]);
 
   const selectedOptions = useMemo(
     () => selectableOptions.filter(option => selectedValues.has(option.value)),
@@ -601,6 +602,7 @@ export function MultiSelect({
         id={getOptionId(option.value)}
         key={option.value}
         onClick={option.isDisabled ? undefined : handleOptionClick}
+        onMouseDown={event => event.preventDefault()}
         onMouseEnter={handleOptionMouseEnter}
         role="option"
         tabIndex={isHighlighted ? 0 : -1}>
@@ -682,6 +684,7 @@ export function MultiSelect({
             aria-selected={allSelected}
             className={selectAllClasses.option}
             onClick={toggleAll}
+            onMouseDown={event => event.preventDefault()}
             role="option"
             tabIndex={-1}>
             {indicatorPosition === 'start' ? selectAllCheckbox : null}
@@ -718,7 +721,7 @@ export function MultiSelect({
       onClickCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
       onFocusCapture={isReadOnly ? blurReadOnlyInteraction : undefined}
       onKeyDownCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
-      onPointerDown={handleTriggerPointerDown}
+      onMouseDown={handleTriggerMouseDown}
       onPointerDownCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
       ref={combinedTriggerRef}
       style={inputGroup != null ? style : undefined}>
@@ -765,6 +768,7 @@ export function MultiSelect({
           onClick={event => {
             event.stopPropagation();
             onChange([]);
+            focusButton();
           }}
           size="sm"
           variant="ghost"
