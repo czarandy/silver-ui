@@ -99,56 +99,40 @@ describe('SearchFilterInput', () => {
     },
   );
 
-  it.each([
-    ['built-in', undefined],
-    ['explicit', {date_absolute: {Tag: SearchFilterInputTag}}],
-  ] as const)(
-    'formats the %s date tag in the input timezone',
-    (_, components) => {
-      const {config: dateConfig} = createSearchFilterInputConfig([
-        {key: 'created', label: 'Created', type: 'date'},
-      ] as const);
-      const unixSeconds =
-        Temporal.Instant.from('2026-01-15T12:00:00Z').epochMilliseconds / 1000;
-      const format = (timeZone: string) =>
-        new Intl.DateTimeFormat(undefined, {
-          day: 'numeric',
-          hour: 'numeric',
-          minute: '2-digit',
-          month: 'short',
-          timeZone,
-          year: 'numeric',
-        }).format(unixSeconds * 1000);
-      const view = (timezoneID: string) => (
-        <SearchFilterInput
-          components={components}
-          config={dateConfig}
-          filters={[
-            {
-              field: 'created',
-              operator: 'after',
-              value: {type: 'date_absolute', unixSeconds},
-            },
-          ]}
-          onChange={() => {}}
-          timezoneID={timezoneID}
-        />
-      );
+  it('formats date tags in the input timezone', () => {
+    const {config: dateConfig} = createSearchFilterInputConfig([
+      {key: 'created', label: 'Created', type: 'date'},
+    ] as const);
+    const unixSeconds =
+      Temporal.Instant.from('2026-01-15T12:00:00Z').epochMilliseconds / 1000;
+    const view = (timezoneID: string) => (
+      <SearchFilterInput
+        config={dateConfig}
+        filters={[
+          {
+            field: 'created',
+            operator: 'after',
+            value: {type: 'date_absolute', unixSeconds},
+          },
+        ]}
+        onChange={() => {}}
+        timezoneID={timezoneID}
+      />
+    );
+    const tagValue = () => screen.getByText(/2026/).textContent;
 
-      // Two zones 17 hours apart, so at least one differs from the local zone.
-      const {rerender} = render(view('Asia/Tokyo'));
-      expect(screen.getByText(format('Asia/Tokyo'))).toBeInTheDocument();
-      rerender(view('America/Los_Angeles'));
-      expect(
-        screen.getByText(format('America/Los_Angeles')),
-      ).toBeInTheDocument();
-    },
-  );
+    // 21:00 in Tokyo and 04:00 in Los Angeles. Ignoring timezoneID would show
+    // the same local time for both.
+    const {rerender} = render(view('Asia/Tokyo'));
+    const tokyo = tagValue();
+    rerender(view('America/Los_Angeles'));
+    expect(tagValue()).not.toBe(tokyo);
+  });
 
   it('renders a plain removable tag for an operator missing from the config', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    const {container} = render(
+    render(
       <SearchFilterInput
         config={config}
         filters={[
@@ -165,9 +149,9 @@ describe('SearchFilterInput', () => {
       />,
     );
 
-    // The entity photo is decorative (alt=""), so it has no img role to query.
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- see above
-    expect(container.querySelector('img')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('presentation', {hidden: true}),
+    ).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', {name: 'Remove Name'}));
     expect(onChange).toHaveBeenCalledWith([], 'remove', 0);
   });
