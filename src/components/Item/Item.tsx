@@ -318,7 +318,11 @@ export function Item({
       {isNonEmptyReactNode(startContent) ? (
         <span className={classes.startContent}>{startContent}</span>
       ) : null}
-      <span className={classes.textContent}>{labelAndDescription}</span>
+      <span
+        className={classes.textContent}
+        data-item-action-content={ownsInteraction || undefined}>
+        {labelAndDescription}
+      </span>
       {hasHoistedEndContent ? null : endContentSlot}
     </>
   );
@@ -352,6 +356,7 @@ export function Item({
           : undefined
       }
       className={cx(classes.root, className)}
+      data-item-root=""
       data-testid={dataTestId}
       onClick={
         hasParentRole

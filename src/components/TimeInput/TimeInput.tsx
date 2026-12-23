@@ -1,6 +1,6 @@
 'use client';
 
-import {Clock, X} from 'lucide-react';
+import {Clock} from 'lucide-react';
 import {
   useId,
   useEffect,
@@ -11,7 +11,6 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import {Button} from 'components/Button';
 import {buttonRecipe} from 'components/Button/Button.recipe';
 import {
   Field,
@@ -21,15 +20,11 @@ import {
   type InputStatus,
 } from 'components/Field';
 import {inputRecipe, inputStyles} from 'components/Field/inputStyles';
-import {
-  getDescribedBy,
-  getStatusIcon,
-  getStatusMessageID,
-} from 'components/Field/inputUtils';
+import {getDescribedBy, getStatusMessageID} from 'components/Field/inputUtils';
+import {InputEndContent} from 'components/Field/internal/InputEndContent';
 import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {Popover} from 'components/Popover';
-import {Spinner} from 'components/Spinner';
 import {timeInputRecipe} from 'components/TimeInput/TimeInput.recipe';
 import useMergeRefs from 'hooks/useMergeRefs';
 import {TimePickerPanel} from 'internal/TimePickerPanel';
@@ -356,25 +351,22 @@ export function TimeInput({
           type="time"
           value={toInputString(value, hasSeconds)}
         />
-        {hasClear && value != null && !isDisabled && !isReadOnly ? (
-          <Button
-            className={
-              !isLoading && status == null ? inputStyles.clearButton : undefined
-            }
-            icon={X}
-            isIconOnly
-            label={`Clear ${label}`}
-            onClick={() => onChange(null)}
-            size="sm"
-            variant="ghost"
-          />
-        ) : null}
-        {isLoading ? <Spinner size="sm" /> : null}
-        {status != null ? (
-          <span className={inputStyles.iconSlot}>
-            {getStatusIcon(status.type)}
-          </span>
-        ) : null}
+        <InputEndContent
+          clear={
+            hasClear === true && !isDisabled && !isReadOnly
+              ? {
+                  label,
+                  isVisible: value != null,
+                  onClick: () => {
+                    onChange(null);
+                    inputRef.current?.focus();
+                  },
+                }
+              : undefined
+          }
+          isLoading={isLoading}
+          status={status}
+        />
       </div>
     </Field>
   );

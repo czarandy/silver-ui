@@ -187,3 +187,35 @@ describe('SideNavSection header actions', () => {
     expect(screen.getByRole('button', {name: 'Add project'})).toHaveFocus();
   });
 });
+
+describe('SideNav keyboard focus', () => {
+  it('draws only the split-action chevron outline when it receives focus', async () => {
+    render(
+      <SideNav collapseBreakpoint="none">
+        <SideNavItem
+          data-testid="inbox"
+          isCollapsible
+          label="Inbox"
+          onClick={() => {}}>
+          <SideNavItem label="Unread" />
+        </SideNavItem>
+      </SideNav>,
+    );
+
+    const row = screen.getByTestId('inbox');
+    const rowAction = screen.getByRole('button', {name: 'Inbox'});
+    const toggle = screen.getByRole('button', {
+      name: /^(Expand|Collapse) Inbox$/,
+    });
+
+    await userEvent.tab();
+    expect(rowAction).toHaveFocus();
+    expect(getComputedStyle(rowAction).outlineStyle).toBe('none');
+    expect(getComputedStyle(row).outlineStyle).toBe('solid');
+
+    await userEvent.tab();
+    expect(toggle).toHaveFocus();
+    expect(getComputedStyle(toggle).outlineStyle).toBe('solid');
+    expect(getComputedStyle(row).outlineStyle).toBe('none');
+  });
+});

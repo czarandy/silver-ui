@@ -82,7 +82,7 @@ describe('TextInput', () => {
     expect(input).toHaveAttribute('data-lpignore', 'true');
   });
 
-  it('does not offset a clear button when end content follows it', () => {
+  it('keeps the clear button offset when there is end content', () => {
     render(
       <TextInput
         endContent={<span>Suffix</span>}
@@ -93,7 +93,7 @@ describe('TextInput', () => {
       />,
     );
 
-    expect(screen.getByRole('button', {name: 'Clear Name'})).not.toHaveClass(
+    expect(screen.getByRole('button', {name: 'Clear Name'})).toHaveClass(
       inputStyles.clearButton,
     );
   });
@@ -544,4 +544,23 @@ describe('TextInput', () => {
       expect(wrapper).toContainElement(screen.getByRole('textbox'));
     });
   });
+});
+
+it('tabs through focusable end content before Clear', async () => {
+  const user = userEvent.setup();
+  render(
+    <TextInput
+      endContent={<button type="button">Units</button>}
+      hasClear
+      label="Amount"
+      onChange={vi.fn()}
+      value="5"
+    />,
+  );
+  await user.tab();
+  expect(screen.getByLabelText('Amount')).toHaveFocus();
+  await user.tab();
+  expect(screen.getByRole('button', {name: 'Units'})).toHaveFocus();
+  await user.tab();
+  expect(screen.getByRole('button', {name: 'Clear Amount'})).toHaveFocus();
 });

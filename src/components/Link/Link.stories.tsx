@@ -284,3 +284,29 @@ export const DisabledExternal: Story = {
     isDisabled: true,
   },
 };
+
+export const NarrowContainer: Story = {
+  render: () => (
+    <div style={{width: 180}}>
+      {(['inline-flex', 'inline'] as const).map(display => (
+        <div key={display}>
+          <h3>{display}</h3>
+          <p>
+            <Link display={display} href="/docs">
+              DocumentationForConfiguringNotifications
+            </Link>
+          </p>
+          <p>
+            <Link
+              display={display}
+              hasUnderline
+              href="https://example.com"
+              isExternalLink>
+              https://example.com/averylongunbrokenpathforanexternallink
+            </Link>
+          </p>
+        </div>
+      ))}
+    </div>
+  ),
+};

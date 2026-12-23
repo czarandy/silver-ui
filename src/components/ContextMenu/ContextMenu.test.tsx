@@ -274,6 +274,31 @@ describe('ContextMenu', () => {
     ).toBeInTheDocument();
   });
 
+  it('respects inherited aria-disabled on custom items for clicks and keyboard activation', () => {
+    const click = vi.fn();
+    render(
+      <ContextMenu
+        menuContent={
+          <div aria-disabled="true" role="group">
+            <button onClick={click} role="menuitem" type="button">
+              Remove
+            </button>
+          </div>
+        }>
+        <div>Right-click me</div>
+      </ContextMenu>,
+    );
+
+    fireEvent.contextMenu(screen.getByText('Right-click me'));
+    const item = screen.getByRole('menuitem', {hidden: true, name: 'Remove'});
+    item.focus();
+    fireEvent.keyDown(item, {key: 'Enter'});
+    fireEvent.keyDown(item, {key: ' '});
+    expect(click).not.toHaveBeenCalled();
+    fireEvent.click(item);
+    expect(click).not.toHaveBeenCalled();
+  });
+
   it('opens from the keyboard context menu shortcut', () => {
     render(
       <ContextMenu data-testid="context-trigger" items={[{label: 'Copy'}]}>

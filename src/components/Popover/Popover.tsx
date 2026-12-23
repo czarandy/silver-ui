@@ -53,12 +53,18 @@ export interface PopoverProps {
    */
   'data-testid'?: string;
   /**
+   * Preferred initial focus target. Falls back to the first focusable descendant.
+   */
+  getInitialFocus?: (container: HTMLElement) => HTMLElement | null;
+  /**
    * Whether to focus the first focusable item after opening.
    * @default true
    */
   hasAutoFocus?: boolean;
   /**
-   * Whether to include a keyboard-accessible close button.
+   * Whether to include a keyboard-accessible close button. In a dialog,
+   * this also enables the LayoutHeader close action and marks its title
+   * as a dialog focus target. Initial focus follows getInitialFocus.
    * @default true
    */
   hasCloseButton?: boolean;
@@ -92,7 +98,9 @@ export interface PopoverProps {
    */
   isOpen?: boolean;
   /**
-   * Accessible label for the popover dialog.
+   * Accessible label for the popover dialog. When omitted or blank, the
+   * dialog uses its LayoutHeader title if present. Provide a label when
+   * hasCloseButton is false or there is no header.
    */
   label?: string;
   /**
@@ -179,6 +187,7 @@ export function Popover({
   closeButtonLabel,
   padding,
   ref,
+  getInitialFocus,
   hasAutoFocus,
   className,
   style,
@@ -200,6 +209,7 @@ export function Popover({
   } = usePopover({
     closeButtonLabel,
     hasAutoFocus,
+    getInitialFocus,
     hasCloseButton,
     isDismissable,
     isLazy,
