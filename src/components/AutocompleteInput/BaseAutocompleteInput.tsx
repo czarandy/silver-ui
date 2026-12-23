@@ -42,7 +42,7 @@ import {scrollOptionIntoView} from 'internal/scrollOptionIntoView';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
 
-export interface BaseAutocompleteInputProps<T extends SearchableItem> {
+interface BaseAutocompleteInputProps<T extends SearchableItem> {
   /**
    * Ref to the element the result popover should align to.
    */
