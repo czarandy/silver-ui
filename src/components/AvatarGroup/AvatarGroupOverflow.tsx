@@ -28,6 +28,11 @@ export interface AvatarGroupOverflowProps extends Omit<
   'onClick'
 > {
   /**
+   * Accessible name for the overflow indicator.
+   * @default `${count} more`
+   */
+  'aria-label'?: string;
+  /**
    * Custom content rendered instead of the default "+N" text.
    */
   children?: ReactNode;
@@ -93,6 +98,7 @@ const styles = {
  * Overflow indicator showing the count of hidden avatars in an AvatarGroup.
  */
 export function AvatarGroupOverflow({
+  'aria-label': ariaLabel,
   children,
   className,
   count,
@@ -109,7 +115,7 @@ export function AvatarGroupOverflow({
   }
 
   const numericSize = group?.numericSize ?? DEFAULT_SIZE;
-  const label = `${count} more`;
+  const label = ariaLabel ?? `${count} more`;
   const content = children ?? `+${count}`;
   const rootStyle: CSSProperties = {
     width: numericSize,
