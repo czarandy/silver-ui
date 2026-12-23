@@ -80,6 +80,7 @@ export default defineConfig({
                   'src/components/Text/Text.browser.test.tsx',
                   'src/components/Select/Select.browser.test.tsx',
                   'src/components/Link/Link.browser.test.tsx',
+                  'src/components/Pagination/Pagination.browser.test.tsx',
                   'src/components/RadioGroup/RadioGroup.browser.test.tsx',
                   'src/components/Field/InputEndContent.browser.test.tsx',
                   'src/components/TextInput/TextInput.browser.test.tsx',
