@@ -2,7 +2,6 @@
 
 import {
   useCallback,
-  useEffect,
   useRef,
   type CSSProperties,
   type ReactNode,
@@ -10,6 +9,7 @@ import {
   type RefObject,
 } from 'react';
 import {usePopover} from 'components/Popover/usePopover';
+import useMergeRefs from 'hooks/useMergeRefs';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {layerPlacementGapRecipe} from 'internal/layerPlacementGap.recipe';
 import type {SpacingToken} from 'internal/spacingTokens';
@@ -207,6 +207,7 @@ export function Popover({
     triggerProps,
     triggerRef,
   } = usePopover({
+    anchorRef,
     closeButtonLabel,
     hasAutoFocus,
     getInitialFocus,
@@ -219,6 +220,8 @@ export function Popover({
     onShow: () => onOpenChange?.(true),
     role,
   });
+
+  const mergedWrapperRef = useMergeRefs(wrapperRef, triggerRef);
 
   const handleTriggerClick = useCallback(() => {
     if (!isEnabled) {
@@ -276,29 +279,6 @@ export function Popover({
     [handleTriggerClick, handleTriggerKeyDown, triggerProps],
   );
 
-  // Keep the CSS anchor association independent from the interaction props.
-  // Opening changes `aria-expanded` and refreshes the listener effect below,
-  // but the anchor must remain attached to the same live element throughout.
-  //
-  // This is a passive effect on purpose. React attaches a host element's ref
-  // only after its descendants' layout effects have run, so when `anchorRef`
-  // points at an ancestor of this Popover (AutocompleteInput and TagsInput
-  // anchor to their wrapper) the ref is still null during the layout phase of
-  // the mount commit. With the stable deps below that early return would be
-  // permanent and the layer would render unanchored at the viewport origin.
-  // By the passive phase every ref in the commit has been attached.
-  useEffect(() => {
-    const anchor = anchorRef?.current ?? wrapperRef.current;
-    if (anchor == null) {
-      return;
-    }
-
-    triggerRef(anchor);
-    return () => {
-      triggerRef(null);
-    };
-  }, [anchorRef, triggerRef]);
-
   useIsomorphicLayoutEffect(() => {
     const anchor = anchorRef?.current ?? wrapperRef.current;
     if (anchor == null) {
@@ -320,7 +300,8 @@ export function Popover({
 
     if (isOpen === true && !isPopoverOpen) {
       showPopover();
-    } else if (isOpen === false && isPopoverOpen) {
+    } else if (isOpen === false) {
+      // Also cancels a show that is still waiting for its anchor.
       hidePopover();
     }
   }, [hidePopover, isControlled, isOpen, isPopoverOpen, showPopover]);
@@ -356,7 +337,7 @@ export function Popover({
 
   return (
     <>
-      <div className={styles.anchor} ref={wrapperRef}>
+      <div className={styles.anchor} ref={mergedWrapperRef}>
         {children}
       </div>
       {popoverContent}

@@ -1,11 +1,20 @@
 /* eslint-disable @eslint-react/rules-of-hooks -- Storybook render functions support hooks */
 
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import {Button} from 'components/Button';
 import {Layout, LayoutContent, LayoutHeader} from 'components/Layout';
 import {Popover} from 'components/Popover/Popover';
+import {usePopover} from 'components/Popover/usePopover';
 import {HStack, VStack} from 'components/Stack';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from 'components/Table';
 import {Text} from 'components/Text';
 
 const meta: Meta<typeof Popover> = {
@@ -305,4 +314,62 @@ export const NestedPopovers: Story = {
       <Button label="Open outer popover" />
     </Popover>
   ),
+};
+
+const members = [
+  {name: 'Ada Lovelace', role: 'Engineering'},
+  {name: 'Grace Hopper', role: 'Infrastructure'},
+  {name: 'Katherine Johnson', role: 'Research'},
+];
+
+export const SharedBetweenTableRows: Story = {
+  render: () => {
+    const anchorRef = useRef<HTMLElement>(null);
+    const [selectedName, setSelectedName] = useState('');
+    const popover = usePopover({
+      anchorRef,
+      hasCloseButton: false,
+      isDismissable: false,
+      label: 'Member details',
+    });
+    return (
+      <>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHeaderCell>Name</TableHeaderCell>
+              <TableHeaderCell>Team</TableHeaderCell>
+              <TableHeaderCell>Actions</TableHeaderCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {members.map(({name, role}) => (
+              <TableRow key={name}>
+                <TableCell>{name}</TableCell>
+                <TableCell>{role}</TableCell>
+                <TableCell>
+                  <Button
+                    label={`Show ${name}`}
+                    onClick={event => {
+                      anchorRef.current = event.currentTarget.closest('tr');
+                      setSelectedName(name);
+                      popover.show();
+                    }}
+                    size="sm"
+                  />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        {popover.render(
+          <VStack gap={2} style={{padding: 12}}>
+            <Text as="p">Details for {selectedName}</Text>
+            <Button label="Close" onClick={popover.hide} size="sm" />
+          </VStack>,
+          {alignment: 'start', placement: 'below'},
+        )}
+      </>
+    );
+  },
 };
