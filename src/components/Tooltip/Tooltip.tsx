@@ -43,7 +43,12 @@ export interface TooltipProps {
    */
   delay?: number;
   /**
-   * How focus interactions trigger the tooltip.
+   * How focus opens the tooltip. `'auto'` opens it when the trigger itself
+   * receives keyboard focus — including a `tabindex="-1"` trigger reached by
+   * roving-tabindex navigation, as in a `Toolbar` — or when focus enters a
+   * descendant of a tabbable trigger. `'always'` also opens it for focus on
+   * any descendant, and `'never'` ignores focus. Only `:focus-visible` focus
+   * opens it, so a pointer press never does.
    * @default 'auto'
    */
   focusTrigger?: TooltipFocusTrigger;

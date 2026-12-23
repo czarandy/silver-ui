@@ -17,7 +17,6 @@ import {
   resolveDismissBehavior,
   type DismissBehavior,
 } from 'internal/dismissBehavior';
-import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {DURATION_FAST_MS} from 'internal/motion';
 import {toPixelSize, type SizeValue} from 'internal/toPixelSize';
 import {useBackdropDismiss} from 'internal/useBackdropDismiss';
@@ -191,7 +190,7 @@ export function Dialog({
 
   const mergedRef = useMergeRefs(ref, dialogRef);
   // An empty label falls back to naming the dialog by its title.
-  const ariaLabel = isNonEmptyReactNode(label) ? label : undefined;
+  const ariaLabel = label?.trim() ? label : undefined;
   return (
     <dialog
       aria-label={ariaLabel}

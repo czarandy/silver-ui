@@ -1,5 +1,6 @@
 import {render, screen} from '@testing-library/react';
 import {describe, expect, it} from 'vitest';
+import {userEvent} from 'vitest/browser';
 import {Button} from 'components/Button';
 import {List} from 'components/List/List';
 import {ListItem} from 'components/List/ListItem';
@@ -65,4 +66,38 @@ describe('ListItem end content', () => {
       oneLine * 1.5,
     );
   });
+});
+
+describe('ListItem keyboard focus', () => {
+  it.each([
+    ['button', {onClick: () => {}}],
+    ['link', {href: '/questionnaire'}],
+  ] as const)(
+    'moves the outline from the row %s to the end-content button',
+    async (role, actionProps) => {
+      render(
+        <List>
+          <ListItem
+            {...actionProps}
+            endContent={<Button label="Continue form" />}
+            label={LABEL}
+          />
+        </List>,
+      );
+
+      const row = screen.getByRole('listitem');
+      const rowAction = screen.getByRole(role, {name: LABEL});
+      const endAction = screen.getByRole('button', {name: 'Continue form'});
+
+      await userEvent.tab();
+      expect(rowAction).toHaveFocus();
+      expect(getComputedStyle(rowAction).outlineStyle).toBe('none');
+      expect(getComputedStyle(row).outlineStyle).toBe('solid');
+
+      await userEvent.tab();
+      expect(endAction).toHaveFocus();
+      expect(getComputedStyle(endAction).outlineStyle).toBe('solid');
+      expect(getComputedStyle(row).outlineStyle).toBe('none');
+    },
+  );
 });

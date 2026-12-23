@@ -24,14 +24,16 @@ import {
   type DropdownMenuOption,
   type DropdownMenuSection,
 } from 'components/DropdownMenu';
-import {MENU_ITEM_SELECTOR} from 'components/DropdownMenu/DropdownMenuItem';
 import {menuListRecipe} from 'components/DropdownMenu/menuList.recipe';
 import {
   formatMenuWidth,
+  getInitialMenuItem,
+  guardMenuClick,
   renderMenuItems,
   useMenuKeyboard,
 } from 'components/DropdownMenu/menuUtils';
 import useMergeRefs from 'hooks/useMergeRefs';
+
 import {useLayer, type LayerReturn} from 'internal/useLayer';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
@@ -185,9 +187,7 @@ export function ContextMenu({
   });
 
   const focusFirstItem = useCallback(() => {
-    const firstItem =
-      menuRef.current?.querySelector<HTMLElement>(MENU_ITEM_SELECTOR);
-    firstItem?.focus();
+    getInitialMenuItem(menuRef.current)?.focus();
   }, []);
 
   const show = useCallback(
@@ -362,6 +362,7 @@ export function ContextMenu({
         <div
           aria-label="Context menu"
           className={cx(styles.menu, className)}
+          onClickCapture={guardMenuClick}
           onKeyDown={handleMenuKeyDown}
           ref={menuRef}
           role="menu"

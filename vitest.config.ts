@@ -43,7 +43,8 @@ export default defineConfig({
       },
       {
         // Layout-dependent behavior that jsdom cannot compute runs in real
-        // Chromium, with control hit-area regressions also covered in WebKit.
+        // Chromium. Control hit areas, Stepper containment and the clipboard
+        // fallback are also covered in WebKit, where behavior has differed.
         extends: true,
         // Pre-bundle up front: dependencies discovered mid-run make Vite
         // reload the page, which can load a second copy of React.
@@ -78,7 +79,13 @@ export default defineConfig({
                   'src/components/CheckboxInput/CheckboxInput.browser.test.tsx',
                   'src/components/Switch/Switch.browser.test.tsx',
                   'src/components/Select/Select.browser.test.tsx',
+                  'src/components/Link/Link.browser.test.tsx',
                   'src/components/RadioGroup/RadioGroup.browser.test.tsx',
+                  'src/components/Field/InputEndContent.browser.test.tsx',
+                  'src/components/TextInput/TextInput.browser.test.tsx',
+                  'src/components/NumberInput/NumberInput.browser.test.tsx',
+                  'src/components/Stepper/Stepper.browser.test.tsx',
+                  'src/hooks/useClipboard.browser.test.tsx',
                 ],
               },
             ],

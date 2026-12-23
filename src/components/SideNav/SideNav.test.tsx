@@ -552,7 +552,39 @@ describe('SideNavSection', () => {
 
     const group = screen.getByRole('group', {name: 'Hidden Section'});
     expect(group).toBeInTheDocument();
-    expect(screen.getByText('Hidden Section')).toBeInTheDocument();
+    expect(screen.getByText('Hidden Section')).not.toBeVisible();
+  });
+
+  it('keeps a hidden header out of the group content but still names and describes it', () => {
+    render(
+      <SideNav>
+        <SideNavSection
+          isHeaderHidden
+          subtitle="Personal files"
+          title="Documents">
+          <SideNavItem icon={Home} label="Home" />
+        </SideNavSection>
+      </SideNav>,
+    );
+
+    const group = screen.getByRole('group', {name: 'Documents'});
+    expect(group).toHaveAccessibleDescription('Personal files');
+    expect(screen.getByText('Documents')).not.toBeVisible();
+    expect(screen.getByText('Personal files')).not.toBeVisible();
+  });
+
+  it('does not describe a visible header', () => {
+    render(
+      <SideNav>
+        <SideNavSection subtitle="Personal files" title="Documents">
+          <SideNavItem icon={Home} label="Home" />
+        </SideNavSection>
+      </SideNav>,
+    );
+
+    const group = screen.getByRole('group', {name: 'Documents'});
+    expect(group).not.toHaveAttribute('aria-describedby');
+    expect(screen.getByText('Personal files')).toBeVisible();
   });
 
   it('renders subtitle', () => {
@@ -1011,7 +1043,7 @@ describe('SideNav collapsed state', () => {
 
     const group = screen.getByRole('group', {name: 'Main'});
     expect(group).toBeInTheDocument();
-    expect(screen.getByText('Main')).toBeInTheDocument();
+    expect(screen.getByText('Main')).not.toBeVisible();
   });
 
   it('hides heading text and headerEndContent when collapsed', async () => {

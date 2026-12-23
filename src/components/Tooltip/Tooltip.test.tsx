@@ -1,6 +1,14 @@
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {useCallback} from 'react';
-import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {Tooltip} from 'components/Tooltip/Tooltip';
 import {useTooltip} from 'components/Tooltip/useTooltip';
 import {createPopoverFocusShim} from 'internal/testHelpers';
@@ -381,5 +389,80 @@ describe('Tooltip empty values', () => {
     });
 
     expect(showPopoverMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('Tooltip focus trigger', () => {
+  function ContainerFixture({
+    tabIndex,
+  }: {
+    tabIndex?: number;
+  }): React.JSX.Element {
+    const tooltip = useTooltip({delay: 0});
+
+    return (
+      <>
+        <div data-testid="container" ref={tooltip.ref} tabIndex={tabIndex}>
+          <button type="button">Inner</button>
+        </div>
+        <button type="button">Outside</button>
+        {tooltip.renderTooltip('Container tooltip')}
+      </>
+    );
+  }
+
+  function focus(element: HTMLElement): void {
+    act(() => {
+      element.focus();
+    });
+  }
+
+  beforeEach(shim.reset);
+
+  it('opens when a tabindex="-1" trigger receives focus directly', () => {
+    render(<ContainerFixture tabIndex={-1} />);
+
+    focus(screen.getByTestId('container'));
+
+    expect(showPopoverMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([-1, 0])(
+    'stays open while focus moves inside a tabindex=%i trigger',
+    tabIndex => {
+      render(<ContainerFixture tabIndex={tabIndex} />);
+
+      focus(screen.getByTestId('container'));
+      expect(showPopoverMock).toHaveBeenCalledTimes(1);
+
+      focus(screen.getByRole('button', {name: 'Inner'}));
+      expect(hidePopoverMock).not.toHaveBeenCalled();
+
+      focus(screen.getByRole('button', {name: 'Outside'}));
+      expect(hidePopoverMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('ignores focus inside a wrapper that is not tabbable', () => {
+    render(<ContainerFixture />);
+
+    focus(screen.getByRole('button', {name: 'Inner'}));
+    focus(screen.getByRole('button', {name: 'Outside'}));
+
+    expect(showPopoverMock).not.toHaveBeenCalled();
+    expect(hidePopoverMock).not.toHaveBeenCalled();
+  });
+
+  it('closes when focus leaves after the trigger loses its tab stop', () => {
+    render(<ContainerFixture tabIndex={0} />);
+
+    focus(screen.getByRole('button', {name: 'Inner'}));
+    expect(showPopoverMock).toHaveBeenCalledTimes(1);
+
+    // A roving-tabindex owner moves the tab stop away while focus is inside.
+    screen.getByTestId('container').setAttribute('tabindex', '-1');
+
+    focus(screen.getByRole('button', {name: 'Outside'}));
+    expect(hidePopoverMock).toHaveBeenCalledTimes(1);
   });
 });

@@ -12,6 +12,7 @@ export const linkRecipe = cva({
     fontFamily: 'body',
     fontWeight: 'inherit',
     lineHeight: 'normal',
+    maxWidth: '100%',
     textAlign: 'inherit',
     textDecoration: 'none',
     cursor: 'pointer',
@@ -33,12 +34,17 @@ export const linkRecipe = cva({
     },
   },
   variants: {
-    // `inline-flex` keeps the external-link icon centered beside the text but
-    // makes the whole link one unbreakable box. `inline` lets a link inside a
-    // sentence wrap mid-link like the words around it.
+    // `inline-flex` lays out the link as one box. `inline` lets it wrap with
+    // the surrounding sentence.
     display: {
-      'inline-flex': {},
-      inline: {display: 'inline'},
+      'inline-flex': {
+        // Allow a rich label to shrink just like a plain-text label.
+        '& > :not([aria-hidden="true"])': {
+          minWidth: 0,
+          overflowWrap: 'break-word',
+        },
+      },
+      inline: {display: 'inline', overflowWrap: 'break-word'},
     },
     size: {
       xs: {fontSize: 'xs'},
@@ -93,6 +99,10 @@ export const linkRecipe = cva({
     size: 'inherit',
     hasUnderline: false,
   },
+});
+
+export const inlineLinkSuffixRecipe = cva({
+  base: {whiteSpace: 'nowrap'},
 });
 
 export const externalLinkIconRecipe = cva({
