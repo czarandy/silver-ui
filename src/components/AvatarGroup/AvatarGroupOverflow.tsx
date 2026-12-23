@@ -141,7 +141,7 @@ export function AvatarGroupOverflow({
       className={cx(styles.root, className)}
       data-testid={dataTestId}
       ref={ref}
-      role="status"
+      role="img"
       style={rootStyle}>
       {content}
     </span>
