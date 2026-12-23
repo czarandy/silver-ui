@@ -27,10 +27,10 @@ export interface UsePopoverOptions {
    * or click behavior. The ref is read on mount and on every `show()`, so
    * assign it before calling `show()`. With `isDismissable: false`, that also
    * moves an open popover; a dismissable one is closed by the click on another
-   * opener, and that click does not reopen it. While the ref is empty the trigger is used; with no
-   * trigger either, `show()` waits until the ref holds an element. On close,
-   * focus returns to the trigger, or with no trigger to the element that was
-   * focused before opening.
+   * opener, and that click does not reopen it. While the ref is empty the
+   * trigger is used; with no trigger either, `show()` waits until this component
+   * renders with the ref filled. On close, focus returns to the trigger, or with
+   * no trigger to the element that was focused before opening.
    */
   anchorRef?: RefObject<HTMLElement | null>;
   /**

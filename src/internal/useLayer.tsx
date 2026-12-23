@@ -23,7 +23,6 @@ import {SizeContext} from 'internal/SizeContext';
 import {addAnchorName, removeAnchorName} from 'internal/anchorName';
 import {LAYER_SPAN_ALL_POSITION_TRY} from 'internal/layerPositionTry';
 import {useEscapeDismiss} from 'internal/useEscapeDismiss';
-import useLatest from 'internal/useLatest';
 import {layerReset} from 'styled-system/recipes';
 import {cx} from 'utils/cx';
 
@@ -35,9 +34,6 @@ const DISABLED_FIELDSET_IN_LAYER: FieldsetContextValue = {
   isDisabled: true,
   isReadOnly: false,
 };
-
-// How often a `show()` that is waiting for an anchor checks for it again.
-const ANCHOR_RETRY_MS = 16;
 
 export type LayerPlacement = 'above' | 'below' | 'start' | 'end';
 export type LayerAlignment = 'start' | 'center' | 'end';
@@ -97,8 +93,8 @@ interface LayerOptions {
   /**
    * Element to position the layer on instead of the trigger. Read on mount and
    * on every `show()`, so showing an open layer again moves it. Falls back to
-   * the trigger while empty; with no trigger either, `show()` waits for an
-   * element.
+   * the trigger while empty; with no trigger either, `show()` waits for a
+   * render that fills the ref.
    */
   anchorRef?: RefObject<HTMLElement | null>;
   /**
@@ -285,9 +281,11 @@ export function useLayer({
   const triggerRef = useRef<HTMLElement | null>(null);
   const anchorElementRef = useRef<HTMLElement | null>(null);
   const isOpenRef = useRef(false);
+  const isAwaitingAnchorRef = useRef(false);
   const showRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const cancelShowRetry = useCallback(() => {
+    isAwaitingAnchorRef.current = false;
     if (showRetryRef.current != null) {
       clearTimeout(showRetryRef.current);
       showRetryRef.current = null;
@@ -328,13 +326,9 @@ export function useLayer({
         return;
       }
 
-      // Nothing announces a ref being filled, and the element may mount without
-      // this component rendering, so check again until it does.
+      // Checked again after every render until the ref holds an element.
       if (anchorRef != null && anchorElementRef.current == null) {
-        showRetryRef.current = setTimeout(
-          () => latestShowRef.current(),
-          ANCHOR_RETRY_MS,
-        );
+        isAwaitingAnchorRef.current = true;
         return;
       }
 
@@ -372,7 +366,13 @@ export function useLayer({
   );
 
   const show = useCallback(() => showLayer(true), [showLayer]);
-  const latestShowRef = useLatest(show);
+
+  // Passive for the same reason as the anchor effect above.
+  useEffect(() => {
+    if (isAwaitingAnchorRef.current) {
+      show();
+    }
+  }, undefined);
 
   useEffect(() => cancelShowRetry, [cancelShowRetry]);
 

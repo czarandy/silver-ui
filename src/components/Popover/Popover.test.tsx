@@ -1135,12 +1135,6 @@ describe('usePopover anchorRef', () => {
     return getStyleProperty(getPopoverElement(), 'positionAnchor');
   }
 
-  async function waitPastAnchorRetry(): Promise<void> {
-    await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 60));
-    });
-  }
-
   beforeEach(() => {
     showPopoverMock.mockClear();
     hidePopoverMock.mockClear();
@@ -1198,22 +1192,19 @@ describe('usePopover anchorRef', () => {
     expect(showPopoverMock).toHaveBeenCalledWith({source: anchor});
   });
 
-  it('waits for the anchor when shown without a trigger', async () => {
+  it('waits for the anchor when shown without a trigger', () => {
     const {rerender} = render(<Fixture hasAnchor={false} hasTrigger={false} />);
     fireEvent.click(screen.getByRole('button', {name: 'Show'}));
-    await waitPastAnchorRetry();
     expect(showPopoverMock).not.toHaveBeenCalled();
 
     rerender(<Fixture hasTrigger={false} />);
-    await waitFor(() => {
-      expect(showPopoverMock).toHaveBeenCalledTimes(1);
-    });
+    expect(showPopoverMock).toHaveBeenCalledTimes(1);
     expect(getAnchorName(screen.getByTestId('first'))).toBe(
       getPositionAnchor(),
     );
   });
 
-  it('moves an open popover once its replaced anchor mounts', async () => {
+  it('moves an open popover once its replaced anchor mounts', () => {
     const {rerender} = render(<Fixture hasTrigger={false} />);
     const show = screen.getByRole('button', {name: 'Show'});
     fireEvent.click(show);
@@ -1221,15 +1212,13 @@ describe('usePopover anchorRef', () => {
     fireEvent.click(show);
 
     rerender(<Fixture hasTrigger={false} />);
-    await waitFor(() => {
-      expect(getAnchorName(screen.getByTestId('first'))).toBe(
-        getPositionAnchor(),
-      );
-    });
+    expect(getAnchorName(screen.getByTestId('first'))).toBe(
+      getPositionAnchor(),
+    );
     expect(showPopoverMock).toHaveBeenCalledTimes(1);
   });
 
-  it('cancels a waiting move when dismissed', async () => {
+  it('cancels a waiting move when dismissed', () => {
     const {rerender} = render(<Fixture hasTrigger={false} />);
     const show = screen.getByRole('button', {name: 'Show'});
     fireEvent.click(show);
@@ -1238,21 +1227,19 @@ describe('usePopover anchorRef', () => {
     fireEvent(getPopoverElement(), closeToggleEvent());
 
     rerender(<Fixture hasTrigger={false} />);
-    await waitPastAnchorRetry();
     expect(showPopoverMock).toHaveBeenCalledTimes(1);
   });
 
-  it('cancels a waiting show when hidden', async () => {
+  it('cancels a waiting show when hidden', () => {
     const {rerender} = render(<Fixture hasAnchor={false} hasTrigger={false} />);
     fireEvent.click(screen.getByRole('button', {name: 'Show'}));
     fireEvent.click(screen.getByRole('button', {name: 'Hide'}));
 
     rerender(<Fixture hasTrigger={false} />);
-    await waitPastAnchorRetry();
     expect(showPopoverMock).not.toHaveBeenCalled();
   });
 
-  it('cancels a waiting controlled Popover when isOpen becomes false', async () => {
+  it('cancels a waiting controlled Popover when isOpen becomes false', () => {
     function Controlled({
       hasAnchor,
       isOpen,
@@ -1277,7 +1264,6 @@ describe('usePopover anchorRef', () => {
     const {rerender} = render(<Controlled hasAnchor={false} isOpen />);
     rerender(<Controlled hasAnchor={false} isOpen={false} />);
     rerender(<Controlled hasAnchor isOpen={false} />);
-    await waitPastAnchorRetry();
     expect(showPopoverMock).not.toHaveBeenCalled();
   });
 
