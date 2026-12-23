@@ -1,6 +1,7 @@
 import {render, screen} from '@testing-library/react';
 import {describe, expect, it} from 'vitest';
 import {Link, type LinkDisplay} from 'components/Link/Link';
+import {Text} from 'components/Text';
 
 // Real-layout tests for line wrapping. jsdom has no layout, so it cannot show
 // where a link breaks across lines.
@@ -111,6 +112,24 @@ describe('Link display', () => {
     renderInWidth(200, 'inline');
 
     expect(lineCount(screen.getByRole('link'))).toBeGreaterThan(1);
+  });
+
+  it('truncates an inline link with line-clamped text', () => {
+    render(
+      <Text
+        data-testid="text"
+        maxLines={2}
+        style={{width: 200, lineHeight: '20px'}}>
+        Read{' '}
+        <Link display="inline" href="/docs">
+          {`${TEXT} `.repeat(5)}
+        </Link>
+      </Text>,
+    );
+
+    const text = screen.getByTestId('text');
+    expect(text.clientHeight).toBe(40);
+    expect(text.scrollHeight).toBeGreaterThan(40);
   });
 
   describe.each<LinkDisplay>(['inline-flex', 'inline'])('%s', display => {
