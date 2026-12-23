@@ -74,6 +74,34 @@ describe('AvatarGroup', () => {
     expect(screen.getByLabelText('8 more')).toHaveTextContent('More');
   });
 
+  it('lets a caller aria-label override the default overflow button name', () => {
+    render(
+      <AvatarGroupOverflow
+        aria-label="Show 5 more collaborators"
+        count={5}
+        onClick={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', {name: 'Show 5 more collaborators'}),
+    ).toBeInTheDocument();
+  });
+
+  it('lets a caller aria-label override the default static overflow name', () => {
+    render(
+      <AvatarGroupOverflow
+        aria-label="5 more collaborators"
+        count={5}
+        data-testid="overflow"
+      />,
+    );
+
+    expect(screen.getByTestId('overflow')).toHaveAccessibleName(
+      '5 more collaborators',
+    );
+  });
+
   it('renders nothing when overflow count is zero', () => {
     const {container} = render(
       <AvatarGroupOverflow count={0} data-testid="overflow" />,
