@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
   type RefCallback,
+  type RefObject,
 } from 'react';
 import {ButtonGroupContext} from 'components/ButtonGroup/ButtonGroupContext';
 import {
@@ -22,6 +23,7 @@ import {SizeContext} from 'internal/SizeContext';
 import {addAnchorName, removeAnchorName} from 'internal/anchorName';
 import {LAYER_SPAN_ALL_POSITION_TRY} from 'internal/layerPositionTry';
 import {useEscapeDismiss} from 'internal/useEscapeDismiss';
+import useLatest from 'internal/useLatest';
 import {layerReset} from 'styled-system/recipes';
 import {cx} from 'utils/cx';
 
@@ -33,6 +35,9 @@ const DISABLED_FIELDSET_IN_LAYER: FieldsetContextValue = {
   isDisabled: true,
   isReadOnly: false,
 };
+
+// How often a `show()` that is waiting for an anchor checks for it again.
+const ANCHOR_RETRY_MS = 16;
 
 export type LayerPlacement = 'above' | 'below' | 'start' | 'end';
 export type LayerAlignment = 'start' | 'center' | 'end';
@@ -89,6 +94,13 @@ export interface ContextRenderProps {
 }
 
 interface LayerOptions {
+  /**
+   * Element to position the layer on instead of the trigger. Read on mount and
+   * on every `show()`, so showing an open layer again moves it. Falls back to
+   * the trigger while empty; with no trigger either, `show()` waits for an
+   * element.
+   */
+  anchorRef?: RefObject<HTMLElement | null>;
   /**
    * Id applied to the layer element. Falls back to a generated id. Supply this
    * when another element needs a stable `aria-controls` reference to the layer.
@@ -156,7 +168,8 @@ export interface LayerReturn {
    */
   isOpen: boolean;
   /**
-   * Ref callback to attach to the trigger element for anchor positioning.
+   * Ref callback to attach to the trigger element, which also anchors the
+   * layer unless `anchorRef` holds an element.
    */
   ref: RefCallback<HTMLElement>;
   /**
@@ -254,6 +267,7 @@ function isInvalidStateError(error: unknown): boolean {
 }
 
 export function useLayer({
+  anchorRef,
   onShow,
   onHide,
   onEscape,
@@ -269,6 +283,7 @@ export function useLayer({
   const [hasEverOpened, setHasEverOpened] = useState(false);
   const popoverRef = useRef<HTMLElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
+  const anchorElementRef = useRef<HTMLElement | null>(null);
   const isOpenRef = useRef(false);
   const showRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -279,16 +294,53 @@ export function useLayer({
     }
   }, []);
 
+  const setAnchor = useCallback(
+    (element: HTMLElement | null) => {
+      const previous = anchorElementRef.current;
+      if (previous != null && previous !== element) {
+        removeAnchorName(previous, anchorId);
+      }
+      if (element != null) {
+        addAnchorName(element, anchorId);
+      }
+      anchorElementRef.current = element;
+    },
+    [anchorId],
+  );
+
+  const syncAnchor = useCallback(
+    () => setAnchor(anchorRef?.current ?? triggerRef.current),
+    [anchorRef, setAnchor],
+  );
+
+  // Passive, because React attaches an ancestor's ref only after this
+  // component's layout effects have run.
+  useEffect(() => {
+    syncAnchor();
+    return () => setAnchor(null);
+  }, [setAnchor, syncAnchor]);
+
   const showLayer = useCallback(
     (isRetryAllowed: boolean) => {
       cancelShowRetry();
+      syncAnchor();
       if (popoverRef.current == null || isOpenRef.current) {
+        return;
+      }
+
+      // Nothing announces a ref being filled, and the element may mount without
+      // this component rendering, so check again until it does.
+      if (anchorRef != null && anchorElementRef.current == null) {
+        showRetryRef.current = setTimeout(
+          () => latestShowRef.current(),
+          ANCHOR_RETRY_MS,
+        );
         return;
       }
 
       try {
         popoverRef.current.showPopover({
-          source: triggerRef.current ?? undefined,
+          source: triggerRef.current ?? anchorElementRef.current ?? undefined,
         });
       } catch (error) {
         // Chromium 150+ refuses a show while another popover is still showing
@@ -312,10 +364,11 @@ export function useLayer({
       setIsOpen(true);
       onShow?.();
     },
-    [cancelShowRetry, onShow],
+    [anchorRef, cancelShowRetry, onShow, syncAnchor],
   );
 
   const show = useCallback(() => showLayer(true), [showLayer]);
+  const latestShowRef = useLatest(show);
 
   useEffect(() => cancelShowRetry, [cancelShowRetry]);
 
@@ -333,17 +386,10 @@ export function useLayer({
 
   const ref: RefCallback<HTMLElement> = useCallback(
     element => {
-      if (triggerRef.current != null && triggerRef.current !== element) {
-        removeAnchorName(triggerRef.current, anchorId);
-      }
-
-      if (element != null) {
-        addAnchorName(element, anchorId);
-      }
-
       triggerRef.current = element;
+      syncAnchor();
     },
-    [anchorId],
+    [syncAnchor],
   );
 
   const handleToggle = useCallback(
