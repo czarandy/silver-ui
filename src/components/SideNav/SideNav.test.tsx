@@ -365,7 +365,7 @@ describe('SideNavItem', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
-  it('disables button with disabled attribute when isDisabled', () => {
+  it('marks the button as aria-disabled when isDisabled', () => {
     render(
       <SideNav>
         <SideNavItem
@@ -377,7 +377,10 @@ describe('SideNavItem', () => {
       </SideNav>,
     );
 
-    expect(screen.getByRole('button', {name: 'Disabled'})).toBeDisabled();
+    expect(screen.getByRole('button', {name: 'Disabled'})).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('falls back to button when link item is disabled', () => {
@@ -392,7 +395,10 @@ describe('SideNavItem', () => {
       </SideNav>,
     );
 
-    expect(screen.getByRole('button', {name: 'Disabled Link'})).toBeDisabled();
+    expect(screen.getByRole('button', {name: 'Disabled Link'})).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 

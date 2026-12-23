@@ -10,10 +10,12 @@ const expandedLabelBase = {
   fontWeight: 'medium',
   minH: '8',
   py: '0.5',
-  // Override Item's default `bg.subtle` hover, which is invisible when the
-  // SideNav sits on the AppShell's `bg.subtle` surface. Match TopNavItem's
-  // darker `bg.hover` so the hover is visible in both navs.
-  _hover: {bg: 'bg.hover'},
+} as const;
+
+const disabledControl = {
+  opacity: 0.5,
+  cursor: 'not-allowed',
+  pointerEvents: 'none',
 } as const;
 
 export const sideNavItemRecipe = sva({
@@ -142,18 +144,16 @@ export const sideNavItemRecipe = sva({
     },
     isDisabled: {
       true: {
-        collapsed: {
-          opacity: 0.5,
-          cursor: 'not-allowed',
-          pointerEvents: 'none',
-        },
-        toggleRow: {
-          opacity: 0.5,
-          cursor: 'not-allowed',
-          pointerEvents: 'none',
-        },
+        collapsed: disabledControl,
+        toggleRow: disabledControl,
+        toggleButton: disabledControl,
       },
-      false: {},
+      false: {
+        // Override Item's default `bg.subtle` hover, which is invisible when
+        // the SideNav sits on the AppShell's `bg.subtle` surface. Match
+        // TopNavItem's darker `bg.hover` so the hover is visible in both navs.
+        item: {_hover: {bg: 'bg.hover'}},
+      },
     },
     isExpanded: {
       true: {

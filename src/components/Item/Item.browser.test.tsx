@@ -1,5 +1,5 @@
 import {render, screen} from '@testing-library/react';
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {userEvent} from 'vitest/browser';
 import {Button} from 'components/Button';
 import {Item} from 'components/Item/Item';
@@ -67,6 +67,85 @@ describe('Item keyboard focus', () => {
     );
     expect(getComputedStyle(screen.getByTestId('outer')).outlineStyle).toBe(
       'none',
+    );
+  });
+});
+
+// jsdom does not resolve inherited pointer-events, compounded opacity, or
+// hover styles.
+
+function effectiveOpacity(element: HTMLElement): number {
+  let opacity = 1;
+  for (
+    let current: HTMLElement | null = element;
+    current != null;
+    current = current.parentElement
+  ) {
+    opacity *= Number(getComputedStyle(current).opacity);
+  }
+  return opacity;
+}
+
+describe('disabled Item', () => {
+  it.each([
+    ['interactive', 'end'],
+    ['interactive', 'inline'],
+    ['static', 'end'],
+    ['static', 'inline'],
+  ] as const)(
+    'dims only its own content on an %s row with %s end content',
+    (kind, endContentPosition) => {
+      render(
+        <Item
+          description="Description"
+          endContent={<span>End</span>}
+          endContentPosition={endContentPosition}
+          isDisabled
+          label="Label"
+          onClick={kind === 'interactive' ? () => {} : undefined}
+          startContent={<span>Start</span>}
+        />,
+      );
+      for (const text of ['Label', 'Description', 'Start']) {
+        expect(effectiveOpacity(screen.getByText(text))).toBe(0.5);
+      }
+      expect(effectiveOpacity(screen.getByText('End'))).toBe(1);
+    },
+  );
+
+  it('accepts mouse clicks on slot controls without a row hover state', async () => {
+    const onClick = vi.fn();
+    const onEdit = vi.fn();
+    render(
+      <Item
+        data-testid="item"
+        endContent={<Button label="Edit" onClick={onEdit} />}
+        isDisabled
+        label="Row"
+        onClick={onClick}
+      />,
+    );
+    const row = screen.getByTestId('item');
+    const background = getComputedStyle(row).backgroundColor;
+
+    await userEvent.click(screen.getByRole('button', {name: 'Edit'}));
+    expect(onEdit).toHaveBeenCalledOnce();
+    expect(onClick).not.toHaveBeenCalled();
+    expect(row.matches(':hover')).toBe(true);
+    // The hover color would transition in, so check that none has started.
+    expect(row.getAnimations()).toHaveLength(0);
+    expect(getComputedStyle(row).backgroundColor).toBe(background);
+    expect(getComputedStyle(row).cursor).toBe('not-allowed');
+  });
+
+  it('outlines the row when its disabled action has keyboard focus', async () => {
+    render(
+      <Item data-testid="item" href="/go" isDisabled label="Unavailable" />,
+    );
+    await userEvent.tab();
+    expect(screen.getByRole('button', {name: 'Unavailable'})).toHaveFocus();
+    expect(getComputedStyle(screen.getByTestId('item')).outlineStyle).toBe(
+      'solid',
     );
   });
 });

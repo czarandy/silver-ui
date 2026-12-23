@@ -61,7 +61,8 @@ export interface SideNavItemProps {
    */
   isDefaultExpanded?: boolean;
   /**
-   * Whether the item is disabled.
+   * Whether the item is disabled. Controls in `endContent` stay operable;
+   * disable them individually if needed.
    * @default false
    */
   isDisabled?: boolean;
@@ -245,7 +246,7 @@ export function SideNavItem({
             className={cx(classes.item, className)}
             data-testid={dataTestId}
             endContent={endContent}
-            href={isDisabled ? undefined : href}
+            href={href}
             isDisabled={isDisabled}
             label={label}
             linkComponent={as}
@@ -283,7 +284,7 @@ export function SideNavItem({
           className={cx(classes.item, className)}
           data-testid={dataTestId}
           endContent={endContent}
-          href={isDisabled ? undefined : href}
+          href={href}
           isDisabled={isDisabled}
           label={label}
           linkComponent={as}

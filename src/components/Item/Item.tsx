@@ -89,7 +89,10 @@ export interface ItemProps {
    */
   href?: string;
   /**
-   * Whether the item is disabled.
+   * Whether the item is disabled. Its action stays focusable with
+   * `aria-disabled`, and a disabled link renders as a button. Controls in
+   * `endContent`, `leadingContent`, and `trailingContent` stay operable; disable
+   * them individually if needed.
    * @default false
    */
   isDisabled?: boolean;
@@ -217,6 +220,9 @@ export function Item({
   // interactive and no parent widget owns the role. Otherwise it renders a
   // plain content wrapper and any interaction is handled by the parent.
   const ownsInteraction = isInteractive && !hasParentRole;
+  // Like Clickable, a disabled link renders as a button: it stays focusable and
+  // has no URL to open by middle click or the context menu.
+  const isLink = href != null && !isDisabled;
   // Tracks the inner interactive control (button/link) so the row handler can
   // tell, precisely, when a click already fired on our own element.
   const interactiveRef = useRef<HTMLElement | null>(null);
@@ -236,8 +242,6 @@ export function Item({
     isHighlighted,
     isSelected,
     isDisabled,
-    hasParentRole,
-    hasHoistedEndContent,
     hasWrappingEndContent,
   });
 
@@ -249,23 +253,30 @@ export function Item({
       <span className={classes.endContentInline}>{endContent}</span>
     ) : null;
 
+  const labelText = (
+    <Text
+      as="span"
+      className={classes.text}
+      maxLines={getMaxLines(labelLines, label)}
+      type="body">
+      {label}
+    </Text>
+  );
+
   const labelAndDescription = (
     <>
       {inlineEndContent != null ? (
         <span className={classes.labelRow}>
-          <Text as="span" maxLines={getMaxLines(labelLines, label)} type="body">
-            {label}
-          </Text>
+          {labelText}
           {inlineEndContent}
         </span>
       ) : (
-        <Text as="span" maxLines={getMaxLines(labelLines, label)} type="body">
-          {label}
-        </Text>
+        labelText
       )}
       {isNonEmptyReactNode(description) ? (
         <Text
           as="span"
+          className={classes.text}
           maxLines={getMaxLines(descriptionLines, description)}
           type="supporting">
           {description}
@@ -295,7 +306,6 @@ export function Item({
 
   const handleActionClick = (event: MouseEvent<HTMLElement>) => {
     if (isDisabled) {
-      event.preventDefault();
       return;
     }
 
@@ -332,24 +342,24 @@ export function Item({
   ) : (
     <ActionElement
       aria-current={ariaCurrent ?? undefined}
-      aria-disabled={href != null && isDisabled ? true : undefined}
-      as={linkComponent}
+      aria-disabled={isDisabled || undefined}
+      as={isLink ? linkComponent : undefined}
       className={classes.interactiveContent}
-      href={href}
-      isDisabled={href == null ? isDisabled : undefined}
-      isLink={href != null}
+      href={isLink ? href : undefined}
+      isLink={isLink}
       onClick={handleActionClick}
       ref={setInteractiveRef}
-      rel={href != null ? linkRel : undefined}
-      tabIndex={href != null && isDisabled ? -1 : undefined}
-      target={href != null ? target : undefined}>
+      rel={isLink ? linkRel : undefined}
+      target={isLink ? target : undefined}>
       {innerSlots}
     </ActionElement>
   );
 
   return (
     <Component
-      aria-disabled={isDisabled || undefined}
+      // aria-disabled also covers focusable descendants, so without a role it
+      // would announce operable slot controls as disabled.
+      aria-disabled={(hasParentRole && isDisabled) || undefined}
       aria-selected={
         isSelected && role != null && SELECTABLE_ROLES.has(role)
           ? true

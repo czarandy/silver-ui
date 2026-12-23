@@ -111,9 +111,12 @@ describe('SideNavItem actions', () => {
     },
   );
 
-  it.each(['link', 'button', 'toggle'] as const)(
+  it.each([
+    ['link', '#projects'],
+    ['button', undefined],
+  ])(
     'lets actions own their disabled state on a disabled %s row',
-    async kind => {
+    async (_kind, href) => {
       const user = userEvent.setup();
       const onAction = vi.fn();
       const onPrimary = vi.fn();
@@ -129,27 +132,55 @@ describe('SideNavItem actions', () => {
               </button>
             </>
           }
-          href={kind === 'link' ? '#projects' : undefined}
+          href={href}
           isCollapsible
           isDefaultExpanded={false}
           isDisabled
           label="Projects"
-          onClick={kind === 'toggle' ? undefined : onPrimary}>
+          onClick={onPrimary}>
           <SideNavItem href="#child" label="Child" />
         </SideNavItem>,
       );
-      expect(screen.getByRole('button', {name: 'Projects'})).toBeDisabled();
-      for (const control of screen.getAllByRole('button', {name: /Projects/})) {
-        expect(control).toBeDisabled();
-      }
+      const primary = screen.getByRole('button', {name: 'Projects'});
+      expect(primary).toHaveAttribute('aria-disabled', 'true');
+      expect(
+        screen.getByRole('button', {name: 'Expand Projects'}),
+      ).toBeDisabled();
+      expect(screen.getByRole('button', {name: 'Delete'})).toBeDisabled();
+
+      await user.tab();
+      expect(primary).toHaveFocus();
+      await user.keyboard('{Enter}');
+      expect(onPrimary).not.toHaveBeenCalled();
+
       await user.tab();
       expect(screen.getByRole('button', {name: 'Edit'})).toHaveFocus();
       await user.keyboard(' ');
       expect(onAction).toHaveBeenCalledOnce();
       expect(onPrimary).not.toHaveBeenCalled();
-      expect(screen.getByRole('button', {name: 'Delete'})).toBeDisabled();
     },
   );
+
+  it('leaves actions operable on a disabled toggle row', async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    render(
+      <SideNavItem
+        actions={
+          <button onClick={onAction} type="button">
+            Edit
+          </button>
+        }
+        isCollapsible
+        isDisabled
+        label="Projects">
+        <SideNavItem href="#child" label="Child" />
+      </SideNavItem>,
+    );
+    expect(screen.getByRole('button', {name: 'Projects'})).toBeDisabled();
+    await user.click(screen.getByRole('button', {name: 'Edit'}));
+    expect(onAction).toHaveBeenCalledOnce();
+  });
 
   it('removes actions in the collapsed rail and restores them when expanded', async () => {
     const user = userEvent.setup();
