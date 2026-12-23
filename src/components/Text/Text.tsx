@@ -212,7 +212,9 @@ function TruncatedText({
   ...props
 }: TextProps): JSX.Element {
   const textRef = useRef<HTMLElement>(null);
-  const truncation = useTruncation({maxLines});
+  const truncation = useTruncation({
+    maxLines: truncateTooltip === false ? 0 : maxLines,
+  });
   const resolvedColor = color ?? defaultColorByType[type];
   const resolvedWordBreak = wordBreak ?? 'break-word';
   const isTooltipEnabled = truncateTooltip !== false && truncation.isTruncated;
