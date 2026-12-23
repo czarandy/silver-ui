@@ -1065,6 +1065,22 @@ describe('usePopover dismissal protection', () => {
   );
 });
 
+it('prefers the requested initial focus target over the first button', async () => {
+  render(
+    <Popover
+      content={
+        <>
+          <button type="button">First</button>
+          <button type="button">Second</button>
+        </>
+      }
+      getInitialFocus={() => screen.getByText('Second')}
+      isOpen
+    />,
+  );
+  await waitFor(() => expect(screen.getByText('Second')).toHaveFocus());
+});
+
 it('does not repeat initial focus on rerender with a fresh callback', async () => {
   function Example() {
     return (

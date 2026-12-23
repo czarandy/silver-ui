@@ -362,23 +362,28 @@ export function DateRangeInput({
       <Popover
         anchorRef={triggerRef}
         content={
-          <Calendar
-            getIsDateDisabled={getIsDateDisabled}
-            max={max}
-            maxRangeSpan={maxRangeSpan}
-            min={min}
-            minRangeSpan={minRangeSpan}
-            mode="range"
-            numberOfMonths={numberOfMonths}
-            onChange={nextValue => {
-              if (!isReadOnly) {
-                onChange(nextValue);
-              }
-              setIsOpen(false);
-            }}
-            value={value ?? undefined}
-            viewDate={value?.start}
-          />
+          isOpen ? (
+            <Calendar
+              getIsDateDisabled={getIsDateDisabled}
+              max={max}
+              maxRangeSpan={maxRangeSpan}
+              min={min}
+              minRangeSpan={minRangeSpan}
+              mode="range"
+              numberOfMonths={numberOfMonths}
+              onChange={nextValue => {
+                if (!isReadOnly) {
+                  onChange(nextValue);
+                }
+                setIsOpen(false);
+              }}
+              value={value ?? undefined}
+              viewDate={value?.start}
+            />
+          ) : null
+        }
+        getInitialFocus={container =>
+          container.querySelector<HTMLElement>('[data-date][tabindex="0"]')
         }
         hasAutoFocus
         id={popoverId}
