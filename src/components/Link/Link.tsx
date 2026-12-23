@@ -104,7 +104,8 @@ export interface LinkProps {
   /**
    * Layout of the link. Default is `inline-flex`, which lays out the link as
    * one box. Use `inline` for links inside sentences so they wrap with the
-   * surrounding text.
+   * surrounding text, and for links inside `Text` or `Heading` with `maxLines`
+   * so they truncate with it.
    */
   display?: LinkDisplay;
   /**

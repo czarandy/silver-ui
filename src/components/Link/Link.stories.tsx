@@ -206,6 +206,19 @@ export const InlineDisplay: Story = {
   ),
 };
 
+export const InlineInClampedText: Story = {
+  render: () => (
+    <Text as="p" maxLines={2} style={{maxWidth: 320}}>
+      Before you continue, read{' '}
+      <Link display="inline" href="/docs">
+        the complete guide to configuring notifications, escalation policies,
+        and on-call schedules for every team in your organization
+      </Link>
+      . Links inside clamped text need the inline display to truncate with it.
+    </Text>
+  ),
+};
+
 export const InheritsSurroundingTextSize: Story = {
   render: () => (
     <>
