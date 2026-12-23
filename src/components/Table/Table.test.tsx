@@ -684,6 +684,26 @@ describe('TableRow', () => {
   });
 });
 
+describe('TableHeaderCell', () => {
+  it('spans columns for grouped headers', () => {
+    render(
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHeaderCell colSpan={2} scope="colgroup">
+              Contact
+            </TableHeaderCell>
+          </TableRow>
+        </TableHeader>
+      </Table>,
+    );
+
+    const header = screen.getByRole('columnheader', {name: 'Contact'});
+    expect(header).toHaveAttribute('colspan', '2');
+    expect(header).toHaveAttribute('scope', 'colgroup');
+  });
+});
+
 describe('Table plugins', () => {
   it('forwards plugin htmlProps to rows, cells, and header cells', () => {
     const onRowClick = vi.fn();

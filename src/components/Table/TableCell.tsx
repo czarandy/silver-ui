@@ -1,11 +1,11 @@
 'use client';
 
-import type {CSSProperties, HTMLAttributes, ReactNode, Ref} from 'react';
+import type {CSSProperties, ReactNode, Ref, TdHTMLAttributes} from 'react';
 import {tableRecipe} from 'components/Table/Table.recipe';
 import {useTableContext} from 'components/Table/TableContext';
 import {cx} from 'utils/cx';
 
-export interface TableCellProps extends HTMLAttributes<HTMLTableCellElement> {
+export interface TableCellProps extends TdHTMLAttributes<HTMLTableCellElement> {
   /**
    * Custom data attributes applied to the td.
    */

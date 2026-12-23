@@ -126,7 +126,7 @@ export interface TableProps<
   style?: CSSProperties;
   /**
    * Extra HTML attributes spread onto the table element. These win over the same
-   * attributes passed directly to `Table`, except `className`, which is merged.
+   * attributes passed directly to `Table`; `className` and `style` are merged.
    */
   tableProps?: TableRenderProps['htmlProps'];
   /**
@@ -304,9 +304,8 @@ function TableInner<T extends Record<string, unknown>>({
 
   const hasChildren = isNonEmptyReactNode(children);
   const classes = tableRecipe({isAutoLayout: hasChildren});
-  const RowComponent = TableRow as React.ComponentType<TableRowComponentProps>;
-  const CellComponent =
-    TableCell as React.ComponentType<TableCellComponentProps>;
+  const RowComponent = TableRow;
+  const CellComponent = TableCell;
   const HeaderCellComponent = TableHeaderCell;
 
   // Children mode renders the provided primitives as-is: `columns`/`data` are

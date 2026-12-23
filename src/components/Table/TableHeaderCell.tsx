@@ -3,7 +3,6 @@
 import type {
   AriaAttributes,
   CSSProperties,
-  HTMLAttributes,
   ReactNode,
   Ref,
   ThHTMLAttributes,
@@ -12,7 +11,7 @@ import {tableRecipe} from 'components/Table/Table.recipe';
 import {useTableContext} from 'components/Table/TableContext';
 import {cx} from 'utils/cx';
 
-export interface TableHeaderCellProps extends HTMLAttributes<HTMLTableCellElement> {
+export interface TableHeaderCellProps extends ThHTMLAttributes<HTMLTableCellElement> {
   /**
    * Custom data attributes applied to the th.
    */
