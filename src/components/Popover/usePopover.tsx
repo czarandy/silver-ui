@@ -24,9 +24,10 @@ export type {LayerAlignment, LayerPlacement} from 'internal/useLayer';
 export interface UsePopoverOptions {
   /**
    * Element to position the popover on instead of the trigger. It gets no ARIA
-   * or click behavior. The ref is read on mount and on every `show()`: with
-   * `isDismissable: false`, pointing it at another element and calling `show()`
-   * moves the open popover. While the ref is empty the trigger is used; with no
+   * or click behavior. The ref is read on mount and on every `show()`, so
+   * assign it before calling `show()`. With `isDismissable: false`, that also
+   * moves an open popover; a dismissable one is closed by the click on another
+   * opener, and that click does not reopen it. While the ref is empty the trigger is used; with no
    * trigger either, `show()` waits until the ref holds an element. On close,
    * focus returns to the trigger, or with no trigger to the element that was
    * focused before opening.

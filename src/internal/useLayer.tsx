@@ -324,7 +324,7 @@ export function useLayer({
     (isRetryAllowed: boolean) => {
       cancelShowRetry();
       syncAnchor();
-      if (popoverRef.current == null || isOpenRef.current) {
+      if (popoverRef.current == null) {
         return;
       }
 
@@ -335,6 +335,10 @@ export function useLayer({
           () => latestShowRef.current(),
           ANCHOR_RETRY_MS,
         );
+        return;
+      }
+
+      if (isOpenRef.current) {
         return;
       }
 
@@ -396,12 +400,14 @@ export function useLayer({
     (event: Event) => {
       const toggleEvent = event as ToggleEvent;
       if (toggleEvent.newState === 'closed' && isOpenRef.current) {
+        // An open layer may be waiting to move to an anchor.
+        cancelShowRetry();
         isOpenRef.current = false;
         setIsOpen(false);
         onHide?.();
       }
     },
-    [onHide],
+    [cancelShowRetry, onHide],
   );
 
   // `useEscapeDismiss` reads the enclosing layer from `LayerContext` and adds

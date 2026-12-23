@@ -328,6 +328,7 @@ export const SharedBetweenTableRows: Story = {
     const [selectedName, setSelectedName] = useState('');
     const popover = usePopover({
       anchorRef,
+      hasCloseButton: false,
       isDismissable: false,
       label: 'Member details',
     });

@@ -1213,6 +1213,35 @@ describe('usePopover anchorRef', () => {
     );
   });
 
+  it('moves an open popover once its replaced anchor mounts', async () => {
+    const {rerender} = render(<Fixture hasTrigger={false} />);
+    const show = screen.getByRole('button', {name: 'Show'});
+    fireEvent.click(show);
+    rerender(<Fixture hasAnchor={false} hasTrigger={false} />);
+    fireEvent.click(show);
+
+    rerender(<Fixture hasTrigger={false} />);
+    await waitFor(() => {
+      expect(getAnchorName(screen.getByTestId('first'))).toBe(
+        getPositionAnchor(),
+      );
+    });
+    expect(showPopoverMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels a waiting move when dismissed', async () => {
+    const {rerender} = render(<Fixture hasTrigger={false} />);
+    const show = screen.getByRole('button', {name: 'Show'});
+    fireEvent.click(show);
+    rerender(<Fixture hasAnchor={false} hasTrigger={false} />);
+    fireEvent.click(show);
+    fireEvent(getPopoverElement(), closeToggleEvent());
+
+    rerender(<Fixture hasTrigger={false} />);
+    await waitPastAnchorRetry();
+    expect(showPopoverMock).toHaveBeenCalledTimes(1);
+  });
+
   it('cancels a waiting show when hidden', async () => {
     const {rerender} = render(<Fixture hasAnchor={false} hasTrigger={false} />);
     fireEvent.click(screen.getByRole('button', {name: 'Show'}));
