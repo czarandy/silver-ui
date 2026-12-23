@@ -50,7 +50,7 @@ function hasOverflow(element: HTMLElement, maxLines: number): boolean {
   const style = getComputedStyle(element);
   const box = element.getBoundingClientRect();
   // Rects are in viewport pixels, so scale the CSS insets to match under a
-  // transform or zoom.
+  // transform.
   const scale =
     element.offsetHeight > 0 ? box.height / element.offsetHeight : 1;
   const bottom =

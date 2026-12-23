@@ -65,6 +65,25 @@ describe('Text multiline truncation', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('adds a tooltip for a clamped third line inside a scaled container', async () => {
+    render(
+      <div style={{scale: '0.5'}}>
+        <Text
+          maxLines={2}
+          style={{fontSize: 20, lineHeight: 1, paddingBottom: 40}}>
+          One
+          <br />
+          Two
+          <br />
+          Three
+        </Text>
+      </div>,
+    );
+
+    await flushMeasurements();
+    expect(screen.getByRole('tooltip', {hidden: true})).toBeInTheDocument();
+  });
+
   it('does not add a tooltip when inline padding extends beyond the line box', async () => {
     render(
       <Text maxLines={2} style={{width: 300}}>

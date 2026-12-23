@@ -315,7 +315,7 @@ describe('focus on dismiss', () => {
       },
     );
     it.each([true, false])(
-      'opens again on Tab after light dismiss with search=%s',
+      'opens again on focus after light dismiss with search=%s',
       async hasSearch => {
         const props = {...common, hasEntriesOnFocus: true, hasSearch};
         render(
