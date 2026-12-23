@@ -214,7 +214,6 @@ export const InlineInClampedText: Story = {
         the complete guide to configuring notifications, escalation policies,
         and on-call schedules for every team in your organization
       </Link>
-      . Links inside clamped text need the inline display to truncate with it.
     </Text>
   ),
 };
