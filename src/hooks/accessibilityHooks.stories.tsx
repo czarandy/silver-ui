@@ -304,7 +304,7 @@ function KeyboardHintDemo(): React.JSX.Element {
       <Text type="supporting">
         Tab into the toolbar to see the hint. It appears only for keyboard
         focus, so clicking a command never surfaces it, and it dismisses on the
-        first arrow press, after three seconds, or when focus leaves.
+        first arrow press, on Escape, or when focus leaves.
       </Text>
       <Text type="supporting">
         Reload the story to see it again — a hint teaches once per instance.

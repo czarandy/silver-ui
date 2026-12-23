@@ -22,8 +22,8 @@ export type KeyboardHintOrientation = 'both' | 'horizontal' | 'vertical';
 
 export interface UseKeyboardHintOptions {
   /**
-   * How long the hint stays on screen before dismissing itself.
-   * @default 3000
+   * Dismisses the hint after this many milliseconds. By default it has no time
+   * limit, so that slow readers can finish it (WCAG 2.2 SC 1.4.13).
    */
   dismissAfterMs?: number;
   /**
@@ -112,11 +112,12 @@ function releaseVisibleHint(token: object): void {
  * keys move within the group. Tab lands on a single item and the arrow keys are
  * otherwise undiscoverable.
  *
- * The hint dismisses on the first arrow press, after `dismissAfterMs`, or when
- * focus leaves the container, and does not come back for that instance. It only
- * appears for keyboard focus (`:focus-visible`), never for pointer users, and
- * it is `aria-hidden`: screen reader users are already told the role and
- * position of the item they land on.
+ * The hint dismisses on the first arrow press, on Escape, or when focus leaves
+ * the container, and does not come back for that instance. Escape closes only
+ * the hint, not a dialog or other layer around it. The hint only appears for
+ * keyboard focus (`:focus-visible`), never for pointer users, and it is
+ * `aria-hidden`: screen reader users are already told the role and position of
+ * the item they land on.
  *
  * ```tsx
  * const hint = useKeyboardHint({orientation: 'horizontal'});
@@ -132,7 +133,7 @@ function releaseVisibleHint(token: object): void {
  * ```
  */
 const useKeyboardHint = ({
-  dismissAfterMs = 3000,
+  dismissAfterMs,
   isEnabled = true,
   orientation = 'horizontal',
 }: UseKeyboardHintOptions = {}): UseKeyboardHintResult => {
@@ -148,7 +149,10 @@ const useKeyboardHint = ({
     }
   }, []);
 
-  const layer = useLayer();
+  const layer = useLayer({
+    isEscapeDismissEnabled: true,
+    onEscape: () => dismiss(),
+  });
 
   const dismiss = useCallback(() => {
     // Latching here is what makes the hint ephemeral: it teaches once, then
@@ -168,6 +172,13 @@ const useKeyboardHint = ({
       releaseVisibleHint(token);
     };
   }, [clearDismissTimeout]);
+
+  // Disabling a widget need not blur it, so `onBlur` cannot be relied on here.
+  useEffect(() => {
+    if (!isEnabled && isVisibleRef.current) {
+      dismiss();
+    }
+  }, [dismiss, isEnabled]);
 
   const onFocus = useCallback(
     (event: FocusEvent<HTMLElement>) => {
@@ -192,7 +203,9 @@ const useKeyboardHint = ({
       layer.show();
       isVisibleRef.current = true;
       clearDismissTimeout();
-      timeoutRef.current = setTimeout(dismiss, dismissAfterMs);
+      if (dismissAfterMs != null) {
+        timeoutRef.current = setTimeout(dismiss, dismissAfterMs);
+      }
     },
     [clearDismissTimeout, dismiss, dismissAfterMs, isEnabled, layer],
   );
