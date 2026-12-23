@@ -3,7 +3,8 @@ import {useRef} from 'react';
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import {Button} from 'components/Button';
 import {ButtonGroup} from 'components/ButtonGroup/ButtonGroup';
-import {useDialogContext} from 'components/Dialog/DialogContext';
+import {Card} from 'components/Card';
+import {DialogContext, useDialogContext} from 'components/Dialog/DialogContext';
 import {Fieldset} from 'components/Fieldset';
 import {InputGroup} from 'components/InputGroup';
 import {Layout, LayoutContent, LayoutHeader} from 'components/Layout';
@@ -1122,4 +1123,75 @@ it('falls back to the first focusable element when the initial focus target cann
     />,
   );
   await waitFor(() => expect(screen.getByText('First')).toHaveFocus());
+});
+
+describe('Popover accessible name', () => {
+  it.each([undefined, '  '])(
+    'uses the LayoutHeader title for label %s',
+    label => {
+      render(
+        <Popover
+          content={<Layout header={<LayoutHeader title="Details" />} />}
+          isOpen
+          label={label}
+        />,
+      );
+      const dialog = screen.getByRole('dialog', {hidden: true});
+      expect(dialog).not.toHaveAttribute('aria-label');
+      expect(dialog).toHaveAccessibleName('Details');
+    },
+  );
+
+  it('keeps the title and close action inside a Card', () => {
+    render(
+      <Popover
+        content={
+          <Card>
+            <Layout header={<LayoutHeader title="Card surface" />} />
+          </Card>
+        }
+        isOpen
+      />,
+    );
+    expect(screen.getByRole('dialog', {hidden: true})).toHaveAccessibleName(
+      'Card surface',
+    );
+    expect(
+      screen.getByRole('button', {hidden: true, name: 'Close'}),
+    ).toBeInTheDocument();
+  });
+
+  it('respects explicit labels and does not label menus from headings', () => {
+    const {rerender} = render(
+      <Popover
+        content={<LayoutHeader title="Details" />}
+        isOpen
+        label="Activity"
+      />,
+    );
+    expect(screen.getByRole('dialog', {hidden: true})).not.toHaveAttribute(
+      'aria-labelledby',
+    );
+    rerender(
+      <Popover content={<LayoutHeader title="Details" />} isOpen role="menu" />,
+    );
+    expect(screen.getByRole('menu', {hidden: true})).not.toHaveAttribute(
+      'aria-labelledby',
+    );
+  });
+  it('preserves the surrounding public dialog context without a close action', () => {
+    const outer = {titleId: 'outer', onOpenChange: vi.fn()};
+    function Probe() {
+      return <span>{useDialogContext()?.titleId}</span>;
+    }
+    render(
+      <DialogContext value={outer}>
+        <Popover content={<Probe />} hasCloseButton={false} isOpen />
+      </DialogContext>,
+    );
+    expect(screen.getByText('outer')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', {hidden: true})).not.toHaveAttribute(
+      'aria-labelledby',
+    );
+  });
 });

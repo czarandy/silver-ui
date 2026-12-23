@@ -36,7 +36,9 @@ export interface UsePopoverOptions {
   hasAutoFocus?: boolean;
   /**
    * When `true`, renders a visually hidden close button inside the popover so
-   * assistive technology users can dismiss it. Defaults to `true`.
+   * assistive technology users can dismiss it. Also enables the dialog
+   * header close action and marks its title as a dialog focus target.
+   * Defaults to `true`.
    */
   hasCloseButton?: boolean;
   /**
@@ -61,6 +63,7 @@ export interface UsePopoverOptions {
   isLazy?: boolean;
   /**
    * Accessible label applied to the popover content via `aria-label`.
+   * Required for dialogs without a close button or LayoutHeader title.
    */
   label?: string;
   /**
@@ -280,9 +283,14 @@ export function usePopover({
 
   const render = useCallback(
     (children: ReactNode, props?: ContextRenderProps): ReactNode => {
+      const isTitled = hasCloseButton && role === 'dialog';
+      const hasLabel = Boolean(label?.trim());
       const surface = (
         <div
-          aria-label={label}
+          aria-label={hasLabel ? label : undefined}
+          aria-labelledby={
+            isTitled && !hasLabel ? dialogContextValue.titleId : undefined
+          }
           className={hasSurface ? styles.surface : undefined}
           ref={contentRef}
           role={role}>
@@ -303,7 +311,7 @@ export function usePopover({
       );
 
       return layer.render(
-        hasCloseButton && role === 'dialog' ? (
+        isTitled ? (
           <DialogContext value={dialogContextValue}>{surface}</DialogContext>
         ) : (
           surface

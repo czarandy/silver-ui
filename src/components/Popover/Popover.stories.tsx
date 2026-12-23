@@ -51,7 +51,7 @@ export const Default: Story = {
 };
 
 export const WithLayout: Story = {
-  args: {width: 320},
+  args: {label: undefined, width: 320},
   render: args => (
     <Popover
       {...args}
