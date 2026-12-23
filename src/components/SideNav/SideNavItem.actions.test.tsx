@@ -138,9 +138,19 @@ describe('SideNavItem actions', () => {
           <SideNavItem href="#child" label="Child" />
         </SideNavItem>,
       );
-      expect(screen.getByRole('button', {name: 'Projects'})).toBeDisabled();
-      for (const control of screen.getAllByRole('button', {name: /Projects/})) {
-        expect(control).toBeDisabled();
+      const isToggle = kind === 'toggle';
+      expect(screen.getByRole('button', {name: 'Projects'})).toHaveAttribute(
+        isToggle ? 'disabled' : 'aria-disabled',
+      );
+      expect(
+        screen.getByRole('button', {
+          name: isToggle ? 'Projects' : 'Expand Projects',
+        }),
+      ).toBeDisabled();
+      if (!isToggle) {
+        // The primary action keeps its Tab stop but does nothing.
+        await user.tab();
+        await user.keyboard('{Enter}');
       }
       await user.tab();
       expect(screen.getByRole('button', {name: 'Edit'})).toHaveFocus();

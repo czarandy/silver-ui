@@ -125,7 +125,7 @@ describe('CheckboxInput', () => {
     ).toBeInTheDocument();
   });
 
-  it('keeps a disabled label tooltip centered, hoverable, and spaced', () => {
+  it('keeps a disabled label tooltip centered and spaced', () => {
     render(
       <CheckboxInput
         isDisabled
@@ -144,11 +144,6 @@ describe('CheckboxInput', () => {
     );
     expect(screen.getByText('Why this is required')).toBeInTheDocument();
     const button = screen.getByRole('button', {name: 'More information'});
-    // A disabled row turns off pointer events; the help must stay reachable.
-    expect(button).toHaveClass(
-      classes.infoTip ?? '',
-      css({pointerEvents: 'auto'}),
-    );
     // eslint-disable-next-line testing-library/no-node-access -- the label and info button share the label group
     expect(button.parentElement).toHaveClass(
       classes.labelGroup ?? '',

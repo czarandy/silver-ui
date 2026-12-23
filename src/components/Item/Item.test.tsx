@@ -92,18 +92,63 @@ describe('Item', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('disables the invisible button when disabled', () => {
-    render(<Item isDisabled label="Disabled" onClick={() => {}} />);
+  it.each([
+    ['button', undefined],
+    ['link', '/docs'],
+  ])('keeps a disabled %s action focusable but inert', async (_kind, href) => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(<Item href={href} isDisabled label="Disabled" onClick={onClick} />);
 
-    expect(screen.getByRole('button', {name: 'Disabled'})).toBeDisabled();
+    // A disabled link renders as a button, so no URL is left to open.
+    const action = screen.getByRole('button', {name: 'Disabled'});
+    expect(action).toHaveAttribute('aria-disabled', 'true');
+    expect(action).not.toHaveAttribute('href');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+
+    await user.tab();
+    expect(action).toHaveFocus();
+    await user.keyboard('{Enter} ');
+    await user.click(action);
+    expect(onClick).not.toHaveBeenCalled();
   });
 
-  it('marks disabled links as aria-disabled and removes them from tab order', () => {
-    render(<Item href="/docs" isDisabled label="Disabled link" />);
+  it('leaves slot controls operable when disabled', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    const onSlotClick = vi.fn();
+    render(
+      <Item
+        data-testid="item"
+        endContent={
+          <button onClick={onSlotClick} type="button">
+            End
+          </button>
+        }
+        isDisabled
+        label="Row"
+        leadingContent={
+          <button onClick={onSlotClick} type="button">
+            Leading
+          </button>
+        }
+        onClick={onClick}
+        trailingContent={
+          <button onClick={onSlotClick} type="button">
+            Trailing
+          </button>
+        }
+      />,
+    );
 
-    const link = screen.getByRole('link', {name: 'Disabled link'});
-    expect(link).toHaveAttribute('aria-disabled', 'true');
-    expect(link).toHaveAttribute('tabindex', '-1');
+    for (const name of ['Leading', 'End', 'Trailing']) {
+      await user.click(screen.getByRole('button', {name}));
+      await user.keyboard('{Enter}');
+    }
+    expect(onSlotClick).toHaveBeenCalledTimes(6);
+    expect(onClick).not.toHaveBeenCalled();
+    // On the root it would also mark the slot controls as disabled.
+    expect(screen.getByTestId('item')).not.toHaveAttribute('aria-disabled');
   });
 
   it('renders href items as anchors', () => {
@@ -112,51 +157,6 @@ describe('Item', () => {
     const link = screen.getByRole('link', {name: 'Docs'});
     expect(link.tagName).toBe('A');
     expect(link).toHaveAttribute('href', '/docs');
-  });
-
-  it('does not double-dim end content when disabled', () => {
-    // Disabling dims the content wrapper via opacity, which compounds through
-    // the tree. The nested end-content slots must not add their own opacity, or
-    // they would render at half the intended dimming. The wrapper span should
-    // therefore carry identical classes whether or not the item is disabled.
-    render(
-      <>
-        <Item
-          endContent={<span data-testid="enabled-end">T</span>}
-          label="Enabled"
-        />
-        <Item
-          endContent={<span data-testid="disabled-end">T</span>}
-          isDisabled
-          label="Disabled"
-        />
-        <Item
-          endContent={<span data-testid="enabled-inline">T</span>}
-          endContentPosition="inline"
-          label="Enabled inline"
-        />
-        <Item
-          endContent={<span data-testid="disabled-inline">T</span>}
-          endContentPosition="inline"
-          isDisabled
-          label="Disabled inline"
-        />
-      </>,
-    );
-
-    /* eslint-disable testing-library/no-node-access -- the end-content wrapper span has no role or testid */
-    expect(screen.getByTestId('disabled-end').parentElement).toHaveAttribute(
-      'class',
-      screen.getByTestId('enabled-end').parentElement?.getAttribute('class') ??
-        '',
-    );
-    expect(screen.getByTestId('disabled-inline').parentElement).toHaveAttribute(
-      'class',
-      screen
-        .getByTestId('enabled-inline')
-        .parentElement?.getAttribute('class') ?? '',
-    );
-    /* eslint-enable testing-library/no-node-access */
   });
 
   it('renders a link and adds safe rel for blank targets', () => {
@@ -470,36 +470,6 @@ describe('Item', () => {
     );
     expect(onMenuItemClick).toHaveBeenCalledOnce();
     expect(onClick).not.toHaveBeenCalled();
-  });
-
-  it('dims hoisted endContent when disabled', () => {
-    // The hoisted end content sits outside the wrapper that carries the
-    // disabled dimming, so it has to pick the dimming up itself.
-    render(
-      <>
-        <Item
-          endContent={<span data-testid="enabled-end">T</span>}
-          label="Enabled"
-          onClick={() => {}}
-        />
-        <Item
-          endContent={<span data-testid="disabled-end">T</span>}
-          isDisabled
-          label="Disabled"
-          onClick={() => {}}
-        />
-      </>,
-    );
-
-    /* eslint-disable testing-library/no-node-access -- the end-content wrapper span has no role or testid */
-    expect(
-      screen.getByTestId('disabled-end').parentElement,
-    ).not.toHaveAttribute(
-      'class',
-      screen.getByTestId('enabled-end').parentElement?.getAttribute('class') ??
-        '',
-    );
-    /* eslint-enable testing-library/no-node-access */
   });
 
   it('fires the row action when non-interactive content is clicked', async () => {

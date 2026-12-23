@@ -8,6 +8,7 @@ import {
   User,
 } from 'lucide-react';
 import {Badge} from 'components/Badge';
+import {Button} from 'components/Button';
 import {Icon} from 'components/Icon';
 import {Item} from 'components/Item/Item';
 
@@ -62,6 +63,18 @@ export const DisabledStates: Story = {
       <Item isDisabled label="Static disabled" />
       <Item isDisabled label="Button disabled" onClick={() => {}} />
       <Item href="/disabled" isDisabled label="Link disabled" />
+      <Item
+        endContent={<Button label="Restore" size="sm" />}
+        isDisabled
+        label="Disabled with an operable control"
+        onClick={() => {}}
+      />
+      <Item
+        endContent={<Button isDisabled label="Restore" size="sm" />}
+        isDisabled
+        label="Disabled with a disabled control"
+        onClick={() => {}}
+      />
     </div>
   ),
 };
