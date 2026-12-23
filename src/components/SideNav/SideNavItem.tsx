@@ -77,7 +77,8 @@ export interface SideNavItemProps {
    */
   label: string;
   /**
-   * Click handler for the item.
+   * Click handler for the item. Calling `preventDefault()` also keeps the
+   * mobile drawer open.
    */
   onClick?: MouseEventHandler<HTMLElement>;
   /**
@@ -143,7 +144,10 @@ export function SideNavItem({
     onClick?.(event);
     // Dismiss the mobile drawer after navigating, but only when it is actually
     // open so non-mobile render modes don't fire a no-op close on every click.
-    if (isMobileNavOpen && isPlainNavigationClick(event)) {
+    // Item also reports clicks on the row around its link, which don't navigate.
+    const isOutsideLink =
+      href != null && (event.target as Element).closest('a') == null;
+    if (isMobileNavOpen && !isOutsideLink && isPlainNavigationClick(event)) {
       closeMobileNav();
     }
   };

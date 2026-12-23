@@ -60,7 +60,8 @@ export interface TopNavItemProps {
    */
   label: string;
   /**
-   * Click handler called when the item is clicked.
+   * Click handler called when the item is clicked. Calling `preventDefault()`
+   * also keeps the mobile drawer open.
    */
   onClick?: MouseEventHandler<HTMLElement>;
   /**

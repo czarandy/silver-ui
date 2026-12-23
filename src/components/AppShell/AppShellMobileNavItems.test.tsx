@@ -94,3 +94,13 @@ describe.each([
     expect(closeMobileNav).not.toHaveBeenCalled();
   });
 });
+
+describe('SideNavItem row in the mobile drawer', () => {
+  it('keeps the drawer open on a click outside the link', () => {
+    const {closeMobileNav} = renderInDrawer(
+      <SideNavItem endContent={<span>New</span>} href="#home" label="Home" />,
+    );
+    fireEvent.click(screen.getByText('New'));
+    expect(closeMobileNav).not.toHaveBeenCalled();
+  });
+});

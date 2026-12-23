@@ -11,7 +11,7 @@ export function isModifiedClick(event: ClickEvent): boolean {
 }
 
 /**
- * Whether a click navigates in place: an unmodified primary click (or keyboard
+ * Whether a click navigates in place: an unmodified click (or keyboard
  * activation) that no handler cancelled, on something other than a new-tab link.
  */
 export function isPlainNavigationClick(event: ClickEvent): boolean {
@@ -19,7 +19,6 @@ export function isPlainNavigationClick(event: ClickEvent): boolean {
     event.target instanceof Element ? event.target.closest('a') : null;
 
   return (
-    event.button === 0 &&
     !isModifiedClick(event) &&
     !event.defaultPrevented &&
     link?.target !== '_blank'
