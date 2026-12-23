@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -870,6 +871,58 @@ describe('DropdownMenu', () => {
     await user.click(item);
     expect(onClick).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [undefined, 'menuitem'],
+    ['checkbox', 'menuitemcheckbox'],
+    ['radio', 'menuitemradio'],
+  ] as const)(
+    'forwards DOM props to the row when selectionMode is %s',
+    async (selectionMode, role) => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
+      const onFocus = vi.fn();
+      const onKeyDown = vi.fn();
+      const onMouseEnter = vi.fn();
+      const onOpenChange = vi.fn();
+
+      render(
+        <DropdownMenu
+          button={{label: 'Actions'}}
+          isMenuOpen
+          onOpenChange={onOpenChange}>
+          <DropdownMenuItem
+            data-tracking-id="edit"
+            hasCloseOnSelect
+            id="edit-item"
+            label="Edit"
+            onClick={onClick}
+            onFocus={onFocus}
+            onKeyDown={onKeyDown}
+            onMouseEnter={onMouseEnter}
+            selectionMode={selectionMode}
+            tooltip="Edit this item."
+          />
+        </DropdownMenu>,
+      );
+
+      const item = screen.getByRole(role, {hidden: true, name: 'Edit'});
+      expect(item).toHaveAttribute('data-tracking-id', 'edit');
+      expect(item).toHaveAttribute('id', 'edit-item');
+
+      fireEvent.mouseEnter(item);
+      expect(onMouseEnter).toHaveBeenCalledOnce();
+
+      act(() => item.focus());
+      expect(onFocus).toHaveBeenCalled();
+
+      // The menu's own keyboard handling still activates and closes.
+      await user.keyboard('{Enter}');
+      expect(onKeyDown).toHaveBeenCalledOnce();
+      expect(onClick).toHaveBeenCalledOnce();
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    },
+  );
 
   it('renders tooltip content for data-driven items', () => {
     render(

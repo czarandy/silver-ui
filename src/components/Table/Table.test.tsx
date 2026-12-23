@@ -128,6 +128,50 @@ describe('Table', () => {
     expect(emptyStateCell).toHaveClass(emptyStatePaddingClass);
   });
 
+  it('forwards HTML attributes and event handlers to the table element', () => {
+    const onMouseEnter = vi.fn();
+    render(
+      <Table
+        aria-describedby="people-help"
+        aria-label="People"
+        className="custom"
+        columns={columns}
+        data={data}
+        data-testid="people"
+        data-tracking-id="direct"
+        id="people-table"
+        onMouseEnter={onMouseEnter}
+      />,
+    );
+
+    const table = screen.getByRole('table', {name: 'People'});
+    expect(table).toHaveAttribute('aria-describedby', 'people-help');
+    expect(table).toHaveAttribute('data-testid', 'people');
+    expect(table).toHaveAttribute('data-tracking-id', 'direct');
+    expect(table).toHaveAttribute('id', 'people-table');
+    expect(table).toHaveClass('custom');
+    fireEvent.mouseEnter(table);
+    expect(onMouseEnter).toHaveBeenCalledOnce();
+  });
+
+  it('lets tableProps override attributes and merges class names', () => {
+    render(
+      <Table
+        className="direct"
+        columns={columns}
+        data={data}
+        data-tracking-id="direct"
+        id="direct"
+        tableProps={{className: 'extra', 'data-tracking-id': 'extra'}}
+      />,
+    );
+
+    const table = screen.getByRole('table');
+    expect(table).toHaveAttribute('data-tracking-id', 'extra');
+    expect(table).toHaveAttribute('id', 'direct');
+    expect(table).toHaveClass('direct', 'extra');
+  });
+
   it('does not render the empty state when data is undefined', () => {
     render(<Table columns={columns} />);
 
@@ -640,7 +684,83 @@ describe('TableRow', () => {
   });
 });
 
+describe('TableHeaderCell', () => {
+  it('spans columns for grouped headers', () => {
+    render(
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHeaderCell colSpan={2} scope="colgroup">
+              Contact
+            </TableHeaderCell>
+          </TableRow>
+        </TableHeader>
+      </Table>,
+    );
+
+    const header = screen.getByRole('columnheader', {name: 'Contact'});
+    expect(header).toHaveAttribute('colspan', '2');
+    expect(header).toHaveAttribute('scope', 'colgroup');
+  });
+});
+
 describe('Table plugins', () => {
+  it('forwards plugin htmlProps to rows, cells, and header cells', () => {
+    const onRowClick = vi.fn();
+    const onCellClick = vi.fn();
+    const onHeaderClick = vi.fn();
+    const plugin: TablePlugin<PersonRow> = {
+      transformBodyCell: (props, column) => ({
+        ...props,
+        htmlProps: {
+          ...props.htmlProps,
+          'data-cell': column.key,
+          onClick: onCellClick,
+        },
+      }),
+      transformBodyRow: (props, item) => ({
+        ...props,
+        htmlProps: {
+          ...props.htmlProps,
+          'aria-label': `Row ${item.name}`,
+          'data-row': item.id,
+          onClick: onRowClick,
+          tabIndex: 0,
+        },
+      }),
+      transformHeaderCell: (props, column) => ({
+        ...props,
+        htmlProps: {
+          ...props.htmlProps,
+          id: `header-${column.key}`,
+          onClick: onHeaderClick,
+        },
+      }),
+      transformHeaderRow: props => ({
+        ...props,
+        htmlProps: {...props.htmlProps, 'data-row': 'header'},
+      }),
+    };
+    render(<Table columns={columns} data={data} plugins={[plugin]} />);
+
+    const row = screen.getByRole('row', {name: 'Row Alice'});
+    expect(row).toHaveAttribute('data-row', data[0].id);
+    expect(row).toHaveAttribute('data-part', 'row');
+    expect(row).toHaveAttribute('tabindex', '0');
+
+    const cell = screen.getByRole('cell', {name: 'Alice'});
+    expect(cell).toHaveAttribute('data-cell', 'name');
+    fireEvent.click(cell);
+    expect(onCellClick).toHaveBeenCalledOnce();
+    expect(onRowClick).toHaveBeenCalledOnce();
+
+    const header = screen.getByRole('columnheader', {name: 'Name'});
+    expect(header).toHaveAttribute('id', 'header-name');
+    expect(screen.getAllByRole('row')[0]).toHaveAttribute('data-row', 'header');
+    fireEvent.click(header);
+    expect(onHeaderClick).toHaveBeenCalledOnce();
+  });
+
   it('orders named first-party plugin records canonically', () => {
     const columnSettingsPlugin: TablePlugin<PersonRow> = {};
     const sortPlugin: TablePlugin<PersonRow> = {};

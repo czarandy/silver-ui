@@ -123,9 +123,9 @@ export interface RowClickHandlers {
 
 /**
  * Creates the row ref through which a plugin makes a whole row clickable.
- * `TableRow` exposes only className/style/ref, so listeners attach at the DOM
- * level. Clicks that belong to nested controls, control cells, layered
- * surfaces, or a text selection are ignored.
+ * Listeners attach at the DOM level, leaving the row's React handlers to
+ * consumers and other plugins. Clicks that belong to nested controls, control
+ * cells, layered surfaces, or a text selection are ignored.
  *
  * The action runs once the click reaches the window, after React's handlers
  * (including a React root on the document): a handler inside the row opts out

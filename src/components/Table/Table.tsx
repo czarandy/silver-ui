@@ -46,7 +46,17 @@ import {shallowEqual} from 'internal/shallowEqual';
 import useShallowEqualMemo from 'internal/useShallowEqualMemo';
 import {cx} from 'utils/cx';
 
-export interface TableProps<T extends Record<string, unknown>> {
+/**
+ * Props for `Table`. HTML attributes, `className`, `style`, and `ref` all apply
+ * to the `<table>` element, not to the scroll container around it.
+ */
+export interface TableProps<
+  T extends Record<string, unknown>,
+> extends HTMLAttributes<HTMLTableElement> {
+  /**
+   * Custom data attributes applied to the table element.
+   */
+  [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
   /**
    * Table primitives rendered instead of data-driven content. When provided,
    * `columns`/`data` are ignored and the children are rendered as-is.
@@ -115,9 +125,10 @@ export interface TableProps<T extends Record<string, unknown>> {
    */
   style?: CSSProperties;
   /**
-   * Extra HTML attributes spread onto the table element.
+   * Extra HTML attributes spread onto the table element. These win over the same
+   * attributes passed directly to `Table`; `className` and `style` are merged.
    */
-  tableProps?: HTMLAttributes<HTMLTableElement>;
+  tableProps?: TableRenderProps['htmlProps'];
   /**
    * How overflowing cell text is handled.
    * @default 'wrap'
@@ -276,6 +287,7 @@ function TableInner<T extends Record<string, unknown>>({
   tableProps,
   textOverflow = 'wrap',
   verticalAlign = 'middle',
+  ...htmlProps
 }: TableProps<T> & {ref?: Ref<HTMLTableElement>}): ReactElement {
   const plugins = useBaseTablePlugins(userPlugins);
   const contextValue = useMemo(
@@ -292,9 +304,8 @@ function TableInner<T extends Record<string, unknown>>({
 
   const hasChildren = isNonEmptyReactNode(children);
   const classes = tableRecipe({isAutoLayout: hasChildren});
-  const RowComponent = TableRow as React.ComponentType<TableRowComponentProps>;
-  const CellComponent =
-    TableCell as React.ComponentType<TableCellComponentProps>;
+  const RowComponent = TableRow;
+  const CellComponent = TableCell;
   const HeaderCellComponent = TableHeaderCell;
 
   // Children mode renders the provided primitives as-is: `columns`/`data` are
@@ -317,7 +328,7 @@ function TableInner<T extends Record<string, unknown>>({
     plugins,
     plugin => plugin.transformTable,
     {
-      htmlProps: tableProps ?? {},
+      htmlProps: {'data-testid': dataTestId, ...htmlProps, ...tableProps},
     } satisfies TableRenderProps,
   );
 
@@ -447,7 +458,6 @@ function TableInner<T extends Record<string, unknown>>({
           className,
         )}
         data-part="table"
-        data-testid={dataTestId}
         ref={ref}
         style={tableStyle}>
         {children ?? (
