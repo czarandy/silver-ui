@@ -36,7 +36,7 @@ export interface RadioGroupItemProps {
   isDisabled?: boolean;
   /**
    * Label content for the radio item. Supports noninteractive formatting,
-   * decorative icons, and badges. Keep links and buttons in the content slots.
+   * decorative icons, and badges. Keep links and buttons in `endContent`.
    * The label's text supplies the accessible name unless `aria-label` is set.
    */
   label: ReactNode;

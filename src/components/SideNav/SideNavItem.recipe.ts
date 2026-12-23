@@ -12,6 +12,12 @@ const expandedLabelBase = {
   py: '0.5',
 } as const;
 
+const disabledControl = {
+  opacity: 0.5,
+  cursor: 'not-allowed',
+  pointerEvents: 'none',
+} as const;
+
 export const sideNavItemRecipe = sva({
   slots: [
     'row',
@@ -40,7 +46,7 @@ export const sideNavItemRecipe = sva({
       flexShrink: 0,
     },
     item: expandedLabelBase,
-    toggleLabel: {...expandedLabelBase, _hover: {bg: 'bg.hover'}},
+    toggleLabel: expandedLabelBase,
     icon: {
       flexShrink: 0,
       display: 'inline-flex',
@@ -138,21 +144,9 @@ export const sideNavItemRecipe = sva({
     },
     isDisabled: {
       true: {
-        collapsed: {
-          opacity: 0.5,
-          cursor: 'not-allowed',
-          pointerEvents: 'none',
-        },
-        toggleRow: {
-          opacity: 0.5,
-          cursor: 'not-allowed',
-          pointerEvents: 'none',
-        },
-        toggleButton: {
-          opacity: 0.5,
-          cursor: 'not-allowed',
-          pointerEvents: 'none',
-        },
+        collapsed: disabledControl,
+        toggleRow: disabledControl,
+        toggleButton: disabledControl,
       },
       false: {
         // Override Item's default `bg.subtle` hover, which is invisible when

@@ -253,27 +253,25 @@ export function Item({
       <span className={classes.endContentInline}>{endContent}</span>
     ) : null;
 
+  const labelText = (
+    <Text
+      as="span"
+      className={classes.text}
+      maxLines={getMaxLines(labelLines, label)}
+      type="body">
+      {label}
+    </Text>
+  );
+
   const labelAndDescription = (
     <>
       {inlineEndContent != null ? (
         <span className={classes.labelRow}>
-          <Text
-            as="span"
-            className={classes.text}
-            maxLines={getMaxLines(labelLines, label)}
-            type="body">
-            {label}
-          </Text>
+          {labelText}
           {inlineEndContent}
         </span>
       ) : (
-        <Text
-          as="span"
-          className={classes.text}
-          maxLines={getMaxLines(labelLines, label)}
-          type="body">
-          {label}
-        </Text>
+        labelText
       )}
       {isNonEmptyReactNode(description) ? (
         <Text
