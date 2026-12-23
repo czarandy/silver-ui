@@ -170,11 +170,47 @@ describe('useTypeahead', () => {
   it('matches a printable character typed with AltGr', () => {
     const {onMatch, type} = setup({getItems: () => ['Łódź', 'Apple']});
 
-    const {event, isHandled} = type('ł', {altKey: true, ctrlKey: true});
+    const {event, isHandled} = type('ł', {
+      altKey: true,
+      ctrlKey: true,
+      getModifierState: () => true,
+    });
 
     expect(isHandled).toBe(true);
     expect(event.preventDefault).toHaveBeenCalled();
     expect(onMatch).toHaveBeenCalledWith('Łódź', 0);
+  });
+
+  it('ignores an ordinary Ctrl+Alt shortcut that is not AltGr', () => {
+    const {onMatch, type} = setup();
+
+    const {event, isHandled} = type('k', {
+      altKey: true,
+      ctrlKey: true,
+      getModifierState: () => false,
+    });
+
+    expect(isHandled).toBe(false);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(onMatch).not.toHaveBeenCalled();
+
+    // The shortcut must not leak into the search buffer: the next character
+    // starts a fresh search rather than "kb".
+    type('b');
+    expect(onMatch).toHaveBeenCalledWith('Banana', 0);
+  });
+
+  it('ignores an Option character on macOS, which reports Alt but not AltGraph', () => {
+    const {onMatch, type} = setup();
+
+    const {event, isHandled} = type('ł', {
+      altKey: true,
+      getModifierState: () => false,
+    });
+
+    expect(isHandled).toBe(false);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(onMatch).not.toHaveBeenCalled();
   });
 
   it('ignores AltGr characters combined with the meta modifier', () => {
@@ -184,6 +220,7 @@ describe('useTypeahead', () => {
       altKey: true,
       ctrlKey: true,
       metaKey: true,
+      getModifierState: () => true,
     });
 
     expect(isHandled).toBe(false);
