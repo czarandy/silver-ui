@@ -132,6 +132,10 @@ export type TagsInputCreateProps<T extends SearchableItem> = {
 
 export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
   /**
+   * Custom data attributes applied to the input wrapper.
+   */
+  [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
+  /**
    * Additional CSS class names applied to the input wrapper.
    */
   className?: string;
@@ -353,6 +357,7 @@ export function TagsInput<T extends SearchableItem>({
   style,
   tagOverflowBehavior = 'none',
   value,
+  ...dataAttributes
 }: TagsInputProps<T>): React.JSX.Element {
   const inputGroup = useInputGroup();
   const fieldset = useFieldset();
@@ -632,6 +637,7 @@ export function TagsInput<T extends SearchableItem>({
   const wrapperContent = (
     /* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- pointerdown delegates to inner input for focus convenience */
     <div
+      {...dataAttributes}
       aria-label={label}
       className={cx(
         inputRecipe({

@@ -112,6 +112,10 @@ export type SelectIndicatorPosition = 'end' | 'start';
 
 export type SelectProps<TAuxiliaryData = unknown> = {
   /**
+   * Custom data attributes applied to the combobox button.
+   */
+  [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
+  /**
    * Additional CSS class names applied to the field root.
    */
   className?: string;
@@ -299,6 +303,7 @@ export function Select<TAuxiliaryData = unknown>({
   style,
   value,
   variant = 'outline',
+  ...dataAttributes
 }: SelectProps<TAuxiliaryData>): React.JSX.Element {
   const inputGroup = useInputGroup();
   const fieldset = useFieldset();
@@ -575,6 +580,7 @@ export function Select<TAuxiliaryData = unknown>({
         </span>
       ) : null}
       <button
+        {...dataAttributes}
         aria-activedescendant={activeDescendantId}
         aria-busy={isLoading || undefined}
         aria-controls={listboxId}

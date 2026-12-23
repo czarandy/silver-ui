@@ -374,6 +374,23 @@ describe('SearchFilterInput', () => {
     expect(screen.getByTestId('filter-input')).toBeInTheDocument();
   });
 
+  it('forwards arbitrary data attributes to the data-testid element', () => {
+    render(
+      <SearchFilterInput
+        config={config}
+        data-testid="filter-input"
+        data-tracking-id="custom"
+        filters={[]}
+        onChange={() => {}}
+      />,
+    );
+
+    expect(screen.getByTestId('filter-input')).toHaveAttribute(
+      'data-tracking-id',
+      'custom',
+    );
+  });
+
   it('forwards ref', () => {
     const ref = vi.fn<(el: HTMLDivElement | null) => void>();
 

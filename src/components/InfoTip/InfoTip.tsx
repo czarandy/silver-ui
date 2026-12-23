@@ -23,6 +23,10 @@ export type InfoTipSize = IconSize;
 
 export interface InfoTipProps {
   /**
+   * Custom data attributes applied to the button.
+   */
+  [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
+  /**
    * Cross-axis alignment of the help relative to the button.
    * @default 'center'
    */
@@ -87,6 +91,7 @@ export function InfoTip({
   ref,
   size = 'sm',
   style,
+  ...dataAttributes
 }: InfoTipProps): React.JSX.Element {
   const [isPinned, setIsPinned] = useState(false);
   const isPinnedRef = useRef(false);
@@ -176,6 +181,7 @@ export function InfoTip({
   return (
     <>
       <button
+        {...dataAttributes}
         aria-expanded={isPinned}
         aria-label={label}
         className={cx(classes.trigger, className)}

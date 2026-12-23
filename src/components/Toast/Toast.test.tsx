@@ -141,6 +141,25 @@ describe('Toast', () => {
     );
   });
 
+  it('forwards arbitrary data attributes to the data-testid element', () => {
+    render(
+      <Toast
+        autoHideDuration={5000}
+        body="Info"
+        data-testid="toast"
+        data-tracking-id="custom"
+        isAutoHide={false}
+        onDismiss={vi.fn()}
+        type="info"
+      />,
+    );
+
+    expect(screen.getByTestId('toast')).toHaveAttribute(
+      'data-tracking-id',
+      'custom',
+    );
+  });
+
   // Left alone, a primary action would paint the global accent on a fill it was
   // never picked against — teal on teal for `info`.
   it('rings a primary end action in the toast text colour', () => {

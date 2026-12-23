@@ -322,6 +322,21 @@ describe('InfoTip', () => {
     expect(button).toHaveStyle({marginInlineStart: '4px'});
   });
 
+  it('forwards arbitrary data attributes to the data-testid element', () => {
+    render(
+      <InfoTip
+        content="Billed monthly."
+        data-testid="info"
+        data-tracking-id="custom"
+      />,
+    );
+
+    expect(screen.getByTestId('info')).toHaveAttribute(
+      'data-tracking-id',
+      'custom',
+    );
+  });
+
   it.each(['sm', 'md', 'lg'] as const)('sizes the icon %s', size => {
     render(<InfoTip content="Billed monthly." size={size} />);
 
