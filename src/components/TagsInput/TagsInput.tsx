@@ -14,12 +14,9 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import {BaseAutocompleteInput} from 'components/AutocompleteInput';
-import type {
-  SearchableItem,
-  SearchResultsContext,
-  SearchSource,
-} from 'components/AutocompleteInput';
+import type {SearchableItem, SearchSource} from 'components/AutocompleteInput';
+import {BaseAutocompleteInput} from 'components/AutocompleteInput/BaseAutocompleteInput';
+import type {SearchResultsContext} from 'components/AutocompleteInput/useSearchSourceResults';
 import {Button} from 'components/Button';
 import {
   Field,

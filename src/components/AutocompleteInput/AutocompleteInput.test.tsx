@@ -5,7 +5,6 @@ import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import {AutocompleteInput} from 'components/AutocompleteInput/AutocompleteInput';
 import {autocompleteItemRecipe} from 'components/AutocompleteInput/AutocompleteInput.recipe';
 import {AutocompleteInputItem} from 'components/AutocompleteInput/AutocompleteInputItem';
-import {BaseAutocompleteInput} from 'components/AutocompleteInput/BaseAutocompleteInput';
 import {
   createRemoteSearchSource,
   createStaticSearchSource,
@@ -933,29 +932,6 @@ describe('AutocompleteInput', () => {
     );
 
     expect(screen.getByRole('combobox', {name: /Assignee/})).toBeRequired();
-  });
-});
-
-describe('BaseAutocompleteInput', () => {
-  it('can be used directly', async () => {
-    const user = userEvent.setup();
-    const onChange = vi.fn();
-    const onQueryChange = vi.fn();
-
-    render(
-      <BaseAutocompleteInput
-        onChange={onChange}
-        onQueryChange={onQueryChange}
-        query=""
-        searchSource={createStaticSearchSource(items)}
-        value={null}
-      />,
-    );
-
-    await user.type(screen.getByRole('combobox'), 'ada');
-    await user.click(screen.getByText('Ada Lovelace'));
-
-    expect(onChange).toHaveBeenCalledWith(items[0]);
   });
 });
 
