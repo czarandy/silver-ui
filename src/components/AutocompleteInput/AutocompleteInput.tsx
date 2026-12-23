@@ -408,7 +408,6 @@ export function AutocompleteInput<T extends SearchableItem>({
               }
             : undefined
         }
-        isLoading={false}
         status={status}
       />
     </div>

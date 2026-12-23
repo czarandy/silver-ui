@@ -16,7 +16,7 @@ interface Props {
     onClick: MouseEventHandler<HTMLElement>;
   };
   endContent?: ReactNode;
-  isLoading: boolean;
+  isLoading?: boolean;
   status?: InputStatus;
   /**
    * Control pinned to the field's end edge, after Clear (stepper, chevron).
@@ -27,7 +27,7 @@ interface Props {
 export function InputEndContent({
   clear,
   endContent,
-  isLoading,
+  isLoading = false,
   status,
   trailingContent,
 }: Props): React.JSX.Element {

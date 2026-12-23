@@ -760,7 +760,6 @@ export function TagsInput<T extends SearchableItem>({
               : undefined
           }
           endContent={endContent}
-          isLoading={false}
           status={status}
         />
       </span>
@@ -818,7 +817,7 @@ export function TagsInput<T extends SearchableItem>({
           </>
         ) : null}
         <span className={classes.endContent}>
-          <InputEndContent isLoading={false} status={status} />
+          <InputEndContent status={status} />
         </span>
       </div>
       {layer.render(
