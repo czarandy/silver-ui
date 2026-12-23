@@ -17,7 +17,14 @@ import type {InputStatus} from 'components/Field';
 import type {IconComponent} from 'components/Icon';
 import {Popover} from 'components/Popover';
 import {SearchFilterInputEditPopover} from 'components/SearchFilterInput/SearchFilterInputEditPopover';
-import {formatFilterValue} from 'components/SearchFilterInput/formatFilterValue';
+import {
+  SearchFilterInputTag,
+  renderEntityPhoto,
+} from 'components/SearchFilterInput/SearchFilterInputTag';
+import {
+  formatFilterValue,
+  getValueMaxLength,
+} from 'components/SearchFilterInput/formatFilterValue';
 import {useInternalSearchFilterInputConfig} from 'components/SearchFilterInput/internalConfig';
 import type {
   PartialFilter,
@@ -183,13 +190,6 @@ type PopoverState =
   | {filterIndex: number; partialFilter: PartialFilter; type: 'editing'};
 
 const styles = {
-  entityPhoto: css({
-    width: '16px',
-    height: '16px',
-    borderRadius: 'full',
-    objectFit: 'cover',
-    flexShrink: 0,
-  }),
   root: css({
     w: 'full',
   }),
@@ -198,9 +198,6 @@ const styles = {
   }),
   resultCount: css({
     whiteSpace: 'nowrap',
-  }),
-  value: css({
-    fontWeight: 'bold',
   }),
 } as const;
 
@@ -264,7 +261,11 @@ export function SearchFilterInput({
             : formatFilterValue(
                 operator.value,
                 filter.value,
-                maxTagLength,
+                getValueMaxLength(
+                  maxTagLength,
+                  field?.label ?? '',
+                  operator.label,
+                ),
                 timezoneID,
               );
         return {
@@ -417,17 +418,12 @@ export function SearchFilterInput({
         : config.getOperator(auxiliaryData.fieldKey, auxiliaryData.operatorKey);
     const canInteract =
       !isReadOnly && !isDisabled && filter?.isReadOnly !== true;
-    const TagOverride =
-      operator == null ? undefined : components?.[operator.value.type]?.Tag;
 
-    if (
-      TagOverride != null &&
-      filter != null &&
-      field != null &&
-      operator != null
-    ) {
+    if (filter != null && field != null && operator != null) {
+      const TagComponent =
+        components?.[operator.value.type]?.Tag ?? SearchFilterInputTag;
       return (
-        <TagOverride
+        <TagComponent
           config={configFromProps}
           field={field}
           filter={filter}
@@ -436,38 +432,14 @@ export function SearchFilterInput({
           onClick={canInteract ? () => handleTagClick(filterIndex) : undefined}
           onRemove={canInteract ? onRemove : undefined}
           operator={operator}
+          size={size}
+          timezoneID={timezoneID}
         />
       );
     }
 
-    const value =
-      operator != null && filter != null
-        ? formatFilterValue(
-            operator.value,
-            filter.value,
-            Math.max(
-              maxTagLength - (field?.label.length ?? 0) - operator.label.length,
-              10,
-            ),
-            timezoneID,
-          )
-        : '';
-    const entityPhoto =
-      filter?.value.type === 'entity_list'
-        ? (() => {
-            const entities = filter.value.value;
-            return entities.length === 1 && entities[0].photo != null
-              ? entities[0].photo
-              : undefined;
-          })()
-        : undefined;
     return (
       <Tag
-        endContent={
-          value === '' ? undefined : (
-            <span className={styles.value}>{value}</span>
-          )
-        }
         isDisabled={isDisabled}
         label={`${field?.label ?? ''} ${operator?.label ?? ''}`.trim()}
         onClick={
@@ -480,11 +452,7 @@ export function SearchFilterInput({
         }
         onRemove={canInteract ? onRemove : undefined}
         size={size}
-        startContent={
-          entityPhoto != null ? (
-            <img alt="" className={styles.entityPhoto} src={entityPhoto} />
-          ) : undefined
-        }
+        startContent={renderEntityPhoto(filter?.value)}
       />
     );
   };

@@ -14,15 +14,12 @@ import {useAvatarGroup} from 'components/AvatarGroup/AvatarGroupContext';
 import {Icon} from 'components/Icon';
 import {useTooltip} from 'components/Tooltip/useTooltip';
 import useMergeRefs from 'hooks/useMergeRefs';
+import {getGraphemes} from 'internal/graphemes';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {cx} from 'utils/cx';
 
 const CIRCLE_EDGE_OFFSET_RATIO = (1 - 1 / Math.SQRT2) / 2;
 const INITIALS_FONT_SIZE_RATIO = 0.4;
-const GRAPHEME_SEGMENTER =
-  typeof Intl.Segmenter === 'function'
-    ? new Intl.Segmenter(undefined, {granularity: 'grapheme'})
-    : undefined;
 
 export type AvatarNamedSize = 'tiny' | 'xsmall' | 'small' | 'medium' | 'large';
 
@@ -189,14 +186,6 @@ export interface AvatarProps extends Omit<
 // symbols, like the parentheses in "(automation)", never can.
 const INITIAL_GRAPHEME_PATTERN =
   /^[\p{L}\p{N}\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
-
-function getGraphemes(value: string): Iterable<string> {
-  if (GRAPHEME_SEGMENTER == null) {
-    return value;
-  }
-
-  return Array.from(GRAPHEME_SEGMENTER.segment(value), ({segment}) => segment);
-}
 
 /**
  * Returns the word's first grapheme that can stand as an initial, skipping

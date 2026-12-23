@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {inputRecipe} from 'components/Field/inputStyles';
 import {SearchFilterInput} from 'components/SearchFilterInput/SearchFilterInput';
+import {SearchFilterInputTag} from 'components/SearchFilterInput/SearchFilterInputTag';
 import {formatFilterValue} from 'components/SearchFilterInput/formatFilterValue';
 import type {
   EnumItem,
@@ -62,6 +63,41 @@ const emptyOperatorConfig = {
 } as const satisfies SearchFilterInputConfig;
 
 describe('SearchFilterInput', () => {
+  it.each([
+    ['built-in', undefined],
+    ['explicit', {string: {Tag: SearchFilterInputTag}}],
+  ] as const)(
+    'uses the same label budget for the %s tag and removal announcement',
+    async (_, components) => {
+      const user = userEvent.setup();
+      const field = {
+        key: 'name',
+        label: '👨‍👩‍👧‍👦',
+        operators: [{key: 'contains', label: '🇰🇷', value: {type: 'string'}}],
+      } as const;
+      render(
+        <SearchFilterInput
+          components={components}
+          config={{name: 'Test', fields: [field]}}
+          filters={[
+            {
+              field: 'name',
+              operator: 'contains',
+              value: {type: 'string', value: 'abcdefghijkl'},
+            },
+          ]}
+          maxTagLength={13}
+          onChange={() => {}}
+        />,
+      );
+      expect(screen.getByText('abcdefghij...')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', {name: 'Remove 👨‍👩‍👧‍👦 🇰🇷'}));
+      expect(
+        await screen.findByText('Removed 👨‍👩‍👧‍👦 🇰🇷 abcdefghij...'),
+      ).toBeInTheDocument();
+    },
+  );
+
   it('inherits the ambient size', () => {
     render(
       <SizeContext value="lg">
@@ -1269,6 +1305,53 @@ describe('formatFilterValue', () => {
   if (containsOp == null || isOp == null || equalsOp == null) {
     throw new Error('Test setup: expected operators not found in config');
   }
+
+  it.each(['👍🏽', '👨‍👩‍👧‍👦', '🇰🇷', 'e\u0301', '한'])(
+    'keeps %s intact at the truncation boundary',
+    character => {
+      expect(
+        formatFilterValue(
+          {type: 'string'},
+          {type: 'string', value: character + 'ab'},
+          2,
+        ),
+      ).toBe(character + '...');
+    },
+  );
+
+  it('shows list entries that exactly fit the label', () => {
+    expect(
+      formatFilterValue(
+        {type: 'string_list'},
+        {type: 'string_list', value: ['🇰🇷', 'B']},
+        4,
+      ),
+    ).toBe('🇰🇷, B');
+  });
+
+  it('measures enum labels after resolving the stored values', () => {
+    const operator = {
+      type: 'enum_list',
+      values: [{value: 'flag', label: '🇰🇷'}],
+    } as const;
+    const filter = {type: 'enum_list', value: ['flag', 'B']} as const;
+    expect(formatFilterValue(operator, filter, 4)).toBe('🇰🇷, B');
+    expect(formatFilterValue(operator, filter, 3)).toBe('2 items');
+  });
+
+  it('counts joined entity labels in graphemes', () => {
+    const filter = {
+      type: 'entity_list',
+      value: [
+        {id: '1', label: '👍🏽'},
+        {id: '2', label: 'B'},
+      ],
+    } as const;
+    expect(formatFilterValue({type: 'entity_list'}, filter, 4)).toBe('👍🏽, B');
+    expect(formatFilterValue({type: 'entity_list'}, filter, 3)).toBe(
+      '2 entities',
+    );
+  });
 
   it('formats string values', () => {
     expect(

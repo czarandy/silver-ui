@@ -19,6 +19,7 @@ import {TableHeader} from 'components/Table/TableHeader';
 import {TableHeaderCell} from 'components/Table/TableHeaderCell';
 import {TableRow} from 'components/Table/TableRow';
 import {
+  capitalize,
   defaultCellRenderer,
   generateColumns,
   pixel,
@@ -2338,6 +2339,26 @@ describe('Table plugins', () => {
 });
 
 describe('Table utilities', () => {
+  it('uppercases an initial Deseret letter outside the BMP', () => {
+    expect(capitalize('𐐨bc')).toBe('𐐀bc');
+  });
+
+  it('preserves a combining Greek ypogegrammeni after the first letter', () => {
+    expect(capitalize('α\u0345bc')).toBe('Α\u0345bc');
+  });
+
+  it('estimates header, content and word widths in graphemes', () => {
+    const family = '👨‍👩‍👧‍👦';
+    const columns = generateColumns([
+      {[family]: '', x: family, y: family.repeat(8)},
+    ]);
+    expect(columns.map(column => column.width)).toEqual([
+      proportional(1, {minWidth: 60}),
+      proportional(1, {minWidth: 60}),
+      proportional(2, {minWidth: 64}),
+    ]);
+  });
+
   it('infers generated columns from sample data', () => {
     const generated = generateColumns([
       {
