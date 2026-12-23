@@ -13,10 +13,10 @@ import type {
 } from 'components/Table/types';
 
 describe('Table plugin prop contracts', () => {
-  it('only exposes supported row props', () => {
+  it('exposes HTML attributes in row props', () => {
     const supportsOnClick: 'onClick' extends keyof BodyRowRenderProps['htmlProps']
       ? true
-      : false = false;
+      : false = true;
 
     expectTypeOf<BodyRowRenderProps['htmlProps']>().toEqualTypeOf<
       Omit<TableRowProps, 'children' | 'ref'>
@@ -25,30 +25,30 @@ describe('Table plugin prop contracts', () => {
       Omit<TableRowProps, 'children' | 'ref'>
     >();
     expectTypeOf<TableRowComponentProps>().toEqualTypeOf<TableRowProps>();
-    expect(supportsOnClick).toBe(false);
+    expect(supportsOnClick).toBe(true);
   });
 
-  it('only exposes supported body cell props', () => {
+  it('exposes HTML attributes in body cell props', () => {
     const supportsOnClick: 'onClick' extends keyof BodyCellRenderProps['htmlProps']
       ? true
-      : false = false;
+      : false = true;
 
     expectTypeOf<BodyCellRenderProps['htmlProps']>().toEqualTypeOf<
       Omit<TableCellProps, 'children' | 'ref'>
     >();
     expectTypeOf<TableCellComponentProps>().toEqualTypeOf<TableCellProps>();
-    expect(supportsOnClick).toBe(false);
+    expect(supportsOnClick).toBe(true);
   });
 
-  it('only exposes supported header cell props', () => {
+  it('exposes HTML attributes in header cell props', () => {
     const supportsOnClick: 'onClick' extends keyof HeaderCellRenderProps['htmlProps']
       ? true
-      : false = false;
+      : false = true;
 
     expectTypeOf<HeaderCellRenderProps['htmlProps']>().toEqualTypeOf<
       Omit<TableHeaderCellProps, 'children' | 'ref' | 'title'>
     >();
     expectTypeOf<TableHeaderCellComponentProps>().toEqualTypeOf<TableHeaderCellProps>();
-    expect(supportsOnClick).toBe(false);
+    expect(supportsOnClick).toBe(true);
   });
 });

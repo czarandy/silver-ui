@@ -3,6 +3,7 @@
 import type {
   AriaAttributes,
   CSSProperties,
+  HTMLAttributes,
   ReactNode,
   Ref,
   ThHTMLAttributes,
@@ -11,7 +12,11 @@ import {tableRecipe} from 'components/Table/Table.recipe';
 import {useTableContext} from 'components/Table/TableContext';
 import {cx} from 'utils/cx';
 
-export interface TableHeaderCellProps {
+export interface TableHeaderCellProps extends HTMLAttributes<HTMLTableCellElement> {
+  /**
+   * Custom data attributes applied to the th.
+   */
+  [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
   /**
    * Indicates whether and how the column is sorted.
    */
@@ -55,15 +60,13 @@ export interface TableHeaderCellProps {
  * Table header cell with density and divider styling from context.
  */
 export function TableHeaderCell({
-  'aria-sort': ariaSort,
   children,
   className,
-  'data-column-key': dataColumnKey,
   'data-testid': dataTestId,
   ref,
   scope = 'col',
   style,
-  title,
+  ...htmlProps
 }: TableHeaderCellProps): React.JSX.Element {
   const context = useTableContext();
   const classes = tableRecipe({
@@ -72,15 +75,13 @@ export function TableHeaderCell({
   });
   return (
     <th
-      aria-sort={ariaSort}
+      {...htmlProps}
       className={cx(classes.headerCell, className)}
-      data-column-key={dataColumnKey}
       data-part="header-cell"
       data-testid={dataTestId}
       ref={ref}
       scope={scope}
-      style={style}
-      title={title}>
+      style={style}>
       {children}
     </th>
   );

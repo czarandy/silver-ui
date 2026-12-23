@@ -79,6 +79,8 @@ function applyRowSelectionStyle(
 }
 
 // Row transforms run as callback factories, not as React component renders.
+// `aria-selected` is written to the DOM rather than returned in `htmlProps`
+// because rows are memoized: a selection change does not re-render them.
 function createSelectionRowRef<T extends Record<string, unknown>>(
   store: SelectionStore<T>,
   item: T,

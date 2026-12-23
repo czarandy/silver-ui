@@ -1,11 +1,15 @@
 'use client';
 
-import type {CSSProperties, ReactNode, Ref} from 'react';
+import type {CSSProperties, HTMLAttributes, ReactNode, Ref} from 'react';
 import {tableRecipe} from 'components/Table/Table.recipe';
 import {useTableContext} from 'components/Table/TableContext';
 import {cx} from 'utils/cx';
 
-export interface TableCellProps {
+export interface TableCellProps extends HTMLAttributes<HTMLTableCellElement> {
+  /**
+   * Custom data attributes applied to the td.
+   */
+  [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
   /**
    * Cell content.
    */
@@ -46,12 +50,10 @@ export interface TableCellProps {
 export function TableCell({
   children,
   className,
-  colSpan,
   'data-testid': dataTestId,
-  headers,
   ref,
-  rowSpan,
   style,
+  ...htmlProps
 }: TableCellProps): React.JSX.Element {
   const context = useTableContext();
   const classes = tableRecipe({
@@ -62,13 +64,11 @@ export function TableCell({
   });
   return (
     <td
+      {...htmlProps}
       className={cx(classes.cell, className)}
-      colSpan={colSpan}
       data-part="cell"
       data-testid={dataTestId}
-      headers={headers}
       ref={ref}
-      rowSpan={rowSpan}
       style={style}>
       {children}
     </td>
