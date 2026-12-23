@@ -303,6 +303,22 @@ describe('DropdownMenu', () => {
       expect(item('Apple')).toHaveFocus();
     });
 
+    it('treats AltGraph characters as typeahead but not other Ctrl+Alt chords', async () => {
+      const item = await openMenu();
+
+      item('Apple').focus();
+      fireEvent.keyDown(item('Apple'), {key: 'c', altKey: true, ctrlKey: true});
+      expect(item('Apple')).toHaveFocus();
+
+      fireEvent.keyDown(item('Apple'), {
+        key: 'c',
+        altKey: true,
+        ctrlKey: true,
+        modifierAltGraph: true,
+      });
+      expect(item('Cherry')).toHaveFocus();
+    });
+
     it('closes the menu and focuses the trigger on Tab', async () => {
       const item = await openMenu();
       const trigger = screen.getByRole('button', {name: 'Actions'});

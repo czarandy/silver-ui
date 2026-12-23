@@ -27,7 +27,7 @@ const styles = {
  * Returns the entity photo when the filter value is an entity_list
  * with exactly one entity that has a photo.
  */
-export function renderEntityPhoto(
+function renderEntityPhoto(
   value: SearchFilterInputTagProps['filter']['value'] | undefined,
 ): React.JSX.Element | undefined {
   if (value?.type !== 'entity_list') {

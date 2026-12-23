@@ -15,6 +15,7 @@ import {
 } from 'components/SearchFilterInput/useSearchFilterInputConfig';
 import {tagRecipe} from 'components/Tag/Tag.recipe';
 import {SizeContext} from 'internal/SizeContext';
+import {Temporal} from 'internal/temporal';
 import {assertNonNull, createResizeObserverStub} from 'internal/testHelpers';
 
 const STATUSES: ReadonlyArray<EnumItem> = [
@@ -97,6 +98,79 @@ describe('SearchFilterInput', () => {
       ).toBeInTheDocument();
     },
   );
+
+  it.each([
+    ['built-in', undefined],
+    ['explicit', {date_absolute: {Tag: SearchFilterInputTag}}],
+  ] as const)(
+    'formats the %s date tag in the input timezone',
+    (_, components) => {
+      const {config: dateConfig} = createSearchFilterInputConfig([
+        {key: 'created', label: 'Created', type: 'date'},
+      ] as const);
+      const unixSeconds =
+        Temporal.Instant.from('2026-01-15T12:00:00Z').epochMilliseconds / 1000;
+      const format = (timeZone: string) =>
+        new Intl.DateTimeFormat(undefined, {
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+          month: 'short',
+          timeZone,
+          year: 'numeric',
+        }).format(unixSeconds * 1000);
+      const view = (timezoneID: string) => (
+        <SearchFilterInput
+          components={components}
+          config={dateConfig}
+          filters={[
+            {
+              field: 'created',
+              operator: 'after',
+              value: {type: 'date_absolute', unixSeconds},
+            },
+          ]}
+          onChange={() => {}}
+          timezoneID={timezoneID}
+        />
+      );
+
+      // Two zones 17 hours apart, so at least one differs from the local zone.
+      const {rerender} = render(view('Asia/Tokyo'));
+      expect(screen.getByText(format('Asia/Tokyo'))).toBeInTheDocument();
+      rerender(view('America/Los_Angeles'));
+      expect(
+        screen.getByText(format('America/Los_Angeles')),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('renders a plain removable tag for an operator missing from the config', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const {container} = render(
+      <SearchFilterInput
+        config={config}
+        filters={[
+          {
+            field: 'name',
+            operator: 'removed_operator',
+            value: {
+              type: 'entity_list',
+              value: [{id: 'ada', label: 'Ada', photo: 'ada.png'}],
+            },
+          },
+        ]}
+        onChange={onChange}
+      />,
+    );
+
+    // The entity photo is decorative (alt=""), so it has no img role to query.
+    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- see above
+    expect(container.querySelector('img')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: 'Remove Name'}));
+    expect(onChange).toHaveBeenCalledWith([], 'remove', 0);
+  });
 
   it('inherits the ambient size', () => {
     render(
