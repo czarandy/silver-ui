@@ -4,6 +4,7 @@ import type {
   ProportionalWidth,
   TableColumn,
 } from 'components/Table/types';
+import {getGraphemes} from 'internal/graphemes';
 import {Temporal} from 'internal/temporal';
 
 export const DEFAULT_MIN_COLUMN_WIDTH = 120;
@@ -136,9 +137,8 @@ export function resolveTableMinWidth(
 }
 
 export function capitalize(value: string): string {
-  return value.length === 0
-    ? value
-    : value.charAt(0).toUpperCase() + value.slice(1);
+  const [first = ''] = getGraphemes(value);
+  return first.toUpperCase() + value.slice(first.length);
 }
 
 const warnedUnsupportedCellKeys = new Set<string>();

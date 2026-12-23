@@ -37,6 +37,7 @@ import {
   type TagsInputOverflowBehavior,
 } from 'components/TagsInput';
 import {Text} from 'components/Text';
+import {countGraphemes} from 'internal/graphemes';
 import type {ComponentSize} from 'internal/SizeContext';
 import {useResolvedSize} from 'internal/SizeContext';
 import {css} from 'styled-system/css';
@@ -446,7 +447,9 @@ export function SearchFilterInput({
             operator.value,
             filter.value,
             Math.max(
-              maxTagLength - (field?.label.length ?? 0) - operator.label.length,
+              maxTagLength -
+                countGraphemes(field?.label ?? '') -
+                countGraphemes(operator.label),
               10,
             ),
             timezoneID,

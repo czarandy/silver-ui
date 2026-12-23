@@ -3,11 +3,25 @@ import type {
   FilterValue,
   OperatorValue,
 } from 'components/SearchFilterInput/types';
+import {countGraphemes, getGraphemes} from 'internal/graphemes';
 
 function truncate(value: string, maxLength: number): string {
-  return value.length > maxLength
-    ? `${value.slice(0, maxLength - 1)}...`
-    : value;
+  if (value.length <= maxLength) {
+    return value;
+  }
+  let count = 0;
+  // Reserve the last slot for the ellipsis only if another grapheme follows.
+  let end = 0;
+  for (const grapheme of getGraphemes(value)) {
+    count++;
+    if (count > maxLength) {
+      return value.slice(0, end) + '...';
+    }
+    if (count < maxLength) {
+      end += grapheme.length;
+    }
+  }
+  return value;
 }
 
 function enumLabel(value: string, values: ReadonlyArray<EnumItem>): string {
@@ -32,7 +46,7 @@ export function formatFilterValue(
       return truncate(filterValue.value, maxLength);
     case 'string_list': {
       const joined = filterValue.value.join(', ');
-      return joined.length <= maxLength
+      return countGraphemes(joined) <= maxLength
         ? joined
         : `${filterValue.value.length} items`;
     }
@@ -79,11 +93,13 @@ export function formatFilterValue(
             )
           : filterValue.value;
       const joined = labels.join(', ');
-      return joined.length <= maxLength ? joined : `${labels.length} items`;
+      return countGraphemes(joined) <= maxLength
+        ? joined
+        : `${labels.length} items`;
     }
     case 'entity_list': {
       const joined = filterValue.value.map(entity => entity.label).join(', ');
-      return joined.length <= maxLength
+      return countGraphemes(joined) <= maxLength
         ? joined
         : `${filterValue.value.length} entities`;
     }

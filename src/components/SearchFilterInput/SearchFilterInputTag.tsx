@@ -4,6 +4,7 @@
 import {formatFilterValue} from 'components/SearchFilterInput/formatFilterValue';
 import type {SearchFilterInputTagProps} from 'components/SearchFilterInput/types';
 import {Tag} from 'components/Tag';
+import {countGraphemes} from 'internal/graphemes';
 import {css} from 'styled-system/css';
 
 const styles = {
@@ -50,7 +51,7 @@ export function SearchFilterInputTag({
 }: SearchFilterInputTagProps): React.JSX.Element {
   const tagLabel = `${field.label}${operator.label ? ` ${operator.label}` : ''}`;
   const adjustedMaxLength = Math.max(
-    maxLength - field.label.length - operator.label.length,
+    maxLength - countGraphemes(field.label) - countGraphemes(operator.label),
     10,
   );
   const value = formatFilterValue(
