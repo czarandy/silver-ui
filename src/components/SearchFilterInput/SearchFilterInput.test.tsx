@@ -15,6 +15,7 @@ import {
 } from 'components/SearchFilterInput/useSearchFilterInputConfig';
 import {tagRecipe} from 'components/Tag/Tag.recipe';
 import {SizeContext} from 'internal/SizeContext';
+import {Temporal} from 'internal/temporal';
 import {assertNonNull, createResizeObserverStub} from 'internal/testHelpers';
 
 const STATUSES: ReadonlyArray<EnumItem> = [
@@ -97,6 +98,63 @@ describe('SearchFilterInput', () => {
       ).toBeInTheDocument();
     },
   );
+
+  it('formats date tags in the input timezone', () => {
+    const {config: dateConfig} = createSearchFilterInputConfig([
+      {key: 'created', label: 'Created', type: 'date'},
+    ] as const);
+    const unixSeconds =
+      Temporal.Instant.from('2026-01-15T12:00:00Z').epochMilliseconds / 1000;
+    const view = (timezoneID: string) => (
+      <SearchFilterInput
+        config={dateConfig}
+        filters={[
+          {
+            field: 'created',
+            operator: 'after',
+            value: {type: 'date_absolute', unixSeconds},
+          },
+        ]}
+        onChange={() => {}}
+        timezoneID={timezoneID}
+      />
+    );
+    const tagValue = () => screen.getByText(/2026/).textContent;
+
+    // 21:00 in Tokyo and 04:00 in Los Angeles. Ignoring timezoneID would show
+    // the same local time for both.
+    const {rerender} = render(view('Asia/Tokyo'));
+    const tokyo = tagValue();
+    rerender(view('America/Los_Angeles'));
+    expect(tagValue()).not.toBe(tokyo);
+  });
+
+  it('renders a plain removable tag for an operator missing from the config', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SearchFilterInput
+        config={config}
+        filters={[
+          {
+            field: 'name',
+            operator: 'removed_operator',
+            value: {
+              type: 'entity_list',
+              value: [{id: 'ada', label: 'Ada', photo: 'ada.png'}],
+            },
+          },
+        ]}
+        onChange={onChange}
+      />,
+    );
+
+    expect(
+      screen.queryByRole('presentation', {hidden: true}),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: 'Remove Name'}));
+    expect(onChange).toHaveBeenCalledWith([], 'remove', 0);
+  });
 
   it('inherits the ambient size', () => {
     render(

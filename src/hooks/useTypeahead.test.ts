@@ -200,17 +200,24 @@ describe('useTypeahead', () => {
     expect(onMatch).toHaveBeenCalledWith('Banana', 0);
   });
 
-  it('ignores an Option character on macOS, which reports Alt but not AltGraph', () => {
-    const {onMatch, type} = setup();
+  it('ignores a Ctrl+Alt+Space shortcut in the middle of a search', () => {
+    const {onMatch, type} = setup({
+      getItems: () => ['Apple pie', 'Apple tart', 'Apricot'],
+    });
 
-    const {event, isHandled} = type('ł', {
+    type('a');
+    type('p');
+    const {event, isHandled} = type(' ', {
       altKey: true,
+      ctrlKey: true,
       getModifierState: () => false,
     });
 
     expect(isHandled).toBe(false);
     expect(event.preventDefault).not.toHaveBeenCalled();
-    expect(onMatch).not.toHaveBeenCalled();
+    // The buffer is still "ap", so "r" matches Apricot rather than nothing.
+    type('r');
+    expect(onMatch).toHaveBeenLastCalledWith('Apricot', 2);
   });
 
   it('ignores AltGr characters combined with the meta modifier', () => {

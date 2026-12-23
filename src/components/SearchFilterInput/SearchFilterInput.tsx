@@ -17,10 +17,7 @@ import type {InputStatus} from 'components/Field';
 import type {IconComponent} from 'components/Icon';
 import {Popover} from 'components/Popover';
 import {SearchFilterInputEditPopover} from 'components/SearchFilterInput/SearchFilterInputEditPopover';
-import {
-  SearchFilterInputTag,
-  renderEntityPhoto,
-} from 'components/SearchFilterInput/SearchFilterInputTag';
+import {SearchFilterInputTag} from 'components/SearchFilterInput/SearchFilterInputTag';
 import {
   formatFilterValue,
   getValueMaxLength,
@@ -452,7 +449,6 @@ export function SearchFilterInput({
         }
         onRemove={canInteract ? onRemove : undefined}
         size={size}
-        startContent={renderEntityPhoto(filter?.value)}
       />
     );
   };
