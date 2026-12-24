@@ -274,9 +274,9 @@ describe('Tooltip', () => {
   });
 
   it.each([
-    ['cancels a pending open', 0],
-    ['closes an open tooltip', 200],
-  ])('%s when isEnabled becomes false', (_, hoverTime) => {
+    ['cancels a pending open', 0, 0],
+    ['closes an open tooltip', 200, 1],
+  ])('%s when isEnabled becomes false', (_, hoverTime, openCount) => {
     vi.useFakeTimers();
     showPopoverMock.mockClear();
     hidePopoverMock.mockClear();
@@ -291,7 +291,6 @@ describe('Tooltip', () => {
     act(() => {
       vi.advanceTimersByTime(hoverTime);
     });
-    const openCount = hoverTime === 0 ? 0 : 1;
     expect(showPopoverMock).toHaveBeenCalledTimes(openCount);
 
     rerender(renderTooltip(false));

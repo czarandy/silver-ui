@@ -191,7 +191,7 @@ export function useHoverLayer({
     scheduleHide();
   }, [scheduleHide]);
 
-  const handlePress = useCallback(() => {
+  const handleDismiss = useCallback(() => {
     clearTimeouts();
     layer.hide();
   }, [clearTimeouts, layer]);
@@ -258,7 +258,7 @@ export function useHoverLayer({
     keyDown: handleKeyDown,
     mouseEnter: handleMouseEnter,
     mouseLeave: handleMouseLeave,
-    press: handlePress,
+    dismiss: handleDismiss,
   });
 
   const stableMouseEnter = useCallback(() => {
@@ -276,8 +276,8 @@ export function useHoverLayer({
   const stableKeyDown = useCallback((event: Event) => {
     handlersRef.current.keyDown(event as KeyboardEvent);
   }, []);
-  const stablePress = useCallback(() => {
-    handlersRef.current.press();
+  const stableDismiss = useCallback(() => {
+    handlersRef.current.dismiss();
   }, []);
 
   const hasTriggerEscape = onTriggerEscape != null;
@@ -290,8 +290,8 @@ export function useHoverLayer({
         triggerRef.current.removeEventListener('focusin', stableFocusIn);
         triggerRef.current.removeEventListener('focusout', stableFocusOut);
         triggerRef.current.removeEventListener('keydown', stableKeyDown);
-        triggerRef.current.removeEventListener('pointerdown', stablePress);
-        triggerRef.current.removeEventListener('click', stablePress);
+        triggerRef.current.removeEventListener('pointerdown', stableDismiss);
+        triggerRef.current.removeEventListener('click', stableDismiss);
       }
 
       hasTriggerFocusRef.current = false;
@@ -312,8 +312,8 @@ export function useHoverLayer({
         // `pointerdown` covers mouse/touch presses, where neither `mouseleave`
         // nor `focusout` fires; `click` also covers keyboard activation.
         if (isHiddenOnPress) {
-          element.addEventListener('pointerdown', stablePress);
-          element.addEventListener('click', stablePress);
+          element.addEventListener('pointerdown', stableDismiss);
+          element.addEventListener('click', stableDismiss);
         }
       }
 
@@ -328,7 +328,7 @@ export function useHoverLayer({
       stableKeyDown,
       stableMouseEnter,
       stableMouseLeave,
-      stablePress,
+      stableDismiss,
     ],
   );
 
@@ -338,13 +338,11 @@ export function useHoverLayer({
     return () => clearTimeouts();
   }, [clearTimeouts]);
 
-  const {hide} = layer;
   useEffect(() => {
     if (!isEnabled) {
-      clearTimeouts();
-      hide();
+      stableDismiss();
     }
-  }, [clearTimeouts, hide, isEnabled]);
+  }, [isEnabled, stableDismiss]);
 
   return useMemo(
     () => ({
