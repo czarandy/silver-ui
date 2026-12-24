@@ -71,6 +71,43 @@ function ControlledDateInput({
 }
 
 describe('DateInput', () => {
+  it('gives up focus when it becomes read-only', async () => {
+    const user = userEvent.setup();
+    const {rerender} = render(
+      <DateInput label="When" onChange={() => {}} value={null} />,
+    );
+    const field = screen.getByRole('combobox', {name: 'When'});
+    await user.click(field);
+    expect(field).toHaveFocus();
+
+    rerender(
+      <DateInput isReadOnly label="When" onChange={() => {}} value={null} />,
+    );
+    expect(field).not.toHaveFocus();
+  });
+
+  it.each([{isDisabled: true}, {isReadOnly: true}])(
+    'closes the calendar when the field changes to %o',
+    async props => {
+      const user = userEvent.setup();
+      const {rerender} = render(
+        <DateInput label="When" onChange={() => {}} value={null} />,
+      );
+      const field = screen.getByRole('combobox', {name: 'When'});
+      await user.click(screen.getByRole('button', {name: 'Choose When'}));
+      expect(field).toHaveAttribute('aria-expanded', 'true');
+
+      rerender(
+        <DateInput label="When" onChange={() => {}} value={null} {...props} />,
+      );
+      expect(field).toHaveAttribute('aria-expanded', 'false');
+
+      // It stays closed once the field can be edited again.
+      rerender(<DateInput label="When" onChange={() => {}} value={null} />);
+      expect(field).toHaveAttribute('aria-expanded', 'false');
+    },
+  );
+
   it('insets the calendar button to match its block inset', () => {
     render(<DateInput label="Due date" onChange={vi.fn()} value={null} />);
 

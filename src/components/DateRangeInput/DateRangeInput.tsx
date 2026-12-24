@@ -250,15 +250,14 @@ export function DateRangeInput({
     [],
   );
 
+  if ((isDisabled || isReadOnly) && isOpen) {
+    setIsOpen(false);
+  }
+
   useEffect(() => {
-    if (!isReadOnly) {
-      return;
+    if (isReadOnly) {
+      buttonRef.current?.blur();
     }
-    buttonRef.current?.blur();
-    const animationFrame = requestAnimationFrame(() => {
-      setIsOpen(false);
-    });
-    return () => cancelAnimationFrame(animationFrame);
   }, [isReadOnly]);
 
   const mergedRef = useMergeRefs(ref, buttonRef);
