@@ -2,6 +2,7 @@ import {render, screen} from '@testing-library/react';
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import {userEvent} from 'vitest/browser';
 import {Table} from 'components/Table/Table';
+import {useTableRowExpansion} from 'components/Table/plugins/expansion';
 import {useTableRowLink} from 'components/Table/plugins/rowLink';
 import type {TableColumn} from 'components/Table/types';
 
@@ -125,6 +126,31 @@ describe('useTableRowLink', () => {
   it('shows no pointer while the link column is absent', async () => {
     render(<LinkedTable columnKey="missing" />);
     await screen.findByText('How do I bill?');
+
+    expect(getComputedStyle(getRow('How do I bill?')).cursor).toBe('auto');
+  });
+
+  it('shows no pointer on a row with an expander but no link', async () => {
+    function LinkedExpandableTable(): React.JSX.Element {
+      const expansion = useTableRowExpansion<Row>({
+        expandedKeys: new Set(),
+        getDepth: () => 0,
+        getIsRowExpandable: () => true,
+        getRowKey: row => row.id,
+        onToggleRow: () => {},
+      });
+      const rowLink = useTableRowLink<Row>({columnKey: 'title', getRowHref});
+      return (
+        <Table
+          columns={columns}
+          data={[{...rows[0], title: ''}]}
+          idKey="id"
+          plugins={{expansion, rowLink}}
+        />
+      );
+    }
+    render(<LinkedExpandableTable />);
+    await screen.findByRole('button', {name: 'Expand row'});
 
     expect(getComputedStyle(getRow('How do I bill?')).cursor).toBe('auto');
   });
