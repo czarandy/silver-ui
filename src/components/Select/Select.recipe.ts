@@ -196,7 +196,9 @@ export const selectTriggerRecipe = sva({
           transitionProperty: 'filter',
           transitionDuration: 'fast',
           _hover: {filter: 'brightness(0.95)'},
-          _focusWithin: {
+          // Like Button, and unlike the input-style variants, a mouse press
+          // shows no ring.
+          '&:has(:focus-visible)': {
             outlineWidth: 'focus',
             outlineStyle: 'solid',
             outlineColor: 'primary',

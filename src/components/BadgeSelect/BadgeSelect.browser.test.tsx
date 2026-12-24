@@ -1,5 +1,7 @@
-import {render, screen} from '@testing-library/react';
+import {act, render, screen} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {describe, expect, it} from 'vitest';
+import {userEvent as browserUser} from 'vitest/browser';
 import {Badge} from 'components/Badge';
 import {BadgeSelect} from 'components/BadgeSelect/BadgeSelect';
 import {VStack} from 'components/Stack';
@@ -67,6 +69,29 @@ describe('BadgeSelect appearance', () => {
     // eslint-disable-next-line testing-library/no-node-access -- the decorative chevron is the last child of the surface
     expect(getSurface().lastElementChild).toBeVisible();
     expect(getComputedStyle(getSurface()).opacity).toBe('0.55');
+  });
+
+  it('shows a focus ring for keyboard focus but not for a mouse press', async () => {
+    render(
+      <BadgeSelect
+        label="Status"
+        onChange={() => {}}
+        options={options}
+        value="a"
+      />,
+    );
+    const trigger = screen.getByRole('combobox', {name: 'Status'});
+
+    await userEvent.tab();
+    expect(trigger).toHaveFocus();
+    expect(getComputedStyle(getSurface()).outlineStyle).toBe('solid');
+
+    act(() => trigger.blur());
+    await act(async () => {
+      await browserUser.click(trigger);
+    });
+    expect(trigger).toHaveFocus();
+    expect(getComputedStyle(getSurface()).outlineStyle).toBe('none');
   });
 
   it('truncates its label rather than overflowing a narrow container', () => {
