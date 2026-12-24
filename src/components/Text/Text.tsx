@@ -1,12 +1,11 @@
 'use client';
 
-import {
-  useRef,
-  type AllHTMLAttributes,
-  type CSSProperties,
-  type JSX,
-  type ReactNode,
-  type Ref,
+import type {
+  AllHTMLAttributes,
+  CSSProperties,
+  JSX,
+  ReactNode,
+  Ref,
 } from 'react';
 import {textRecipe} from 'components/Text/Text.recipe';
 import {getMaxLinesVariant} from 'components/Text/Text.utils';
@@ -14,7 +13,6 @@ import {useTruncation} from 'components/Text/useTruncation';
 import {useTooltip} from 'components/Tooltip';
 import type {TooltipProps} from 'components/Tooltip';
 import useMergeRefs from 'hooks/useMergeRefs';
-import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
 import {cx} from 'utils/cx';
 
 export type TextType =
@@ -208,11 +206,11 @@ function TruncatedText({
   children,
   className,
   'data-testid': dataTestId,
+  'aria-describedby': ariaDescribedBy,
   style,
   ref,
   ...props
 }: TextProps): JSX.Element {
-  const textRef = useRef<HTMLElement>(null);
   const truncation = useTruncation({
     maxLines: truncateTooltip === false ? 0 : maxLines,
   });
@@ -225,40 +223,17 @@ function TruncatedText({
     isEnabled: isTooltipEnabled,
   });
 
-  const tooltipRef = tooltip.ref;
-  const tooltipDescribedBy = tooltip.describedBy;
-
-  useIsomorphicLayoutEffect(() => {
-    const element = textRef.current;
-    if (element == null) {
-      return;
-    }
-
-    tooltipRef(element);
-    const existing = element.getAttribute('aria-describedby');
-    element.setAttribute(
-      'aria-describedby',
-      [existing, tooltipDescribedBy].filter(Boolean).join(' '),
-    );
-
-    return () => {
-      tooltipRef(null);
-      if (existing != null) {
-        element.setAttribute('aria-describedby', existing);
-      } else {
-        element.removeAttribute('aria-describedby');
-      }
-    };
-  }, [tooltipRef, tooltipDescribedBy]);
-
   const lineClampStyle: CSSProperties | undefined =
     maxLines > 1 ? {WebkitLineClamp: maxLines} : undefined;
 
-  const mergedRef = useMergeRefs(ref, truncation.ref, textRef);
+  const mergedRef = useMergeRefs(ref, truncation.ref, tooltip.ref);
   return (
     <>
       <Component
         {...props}
+        aria-describedby={[ariaDescribedBy, tooltip.describedBy]
+          .filter(Boolean)
+          .join(' ')}
         className={cx(
           textRecipe({
             type,

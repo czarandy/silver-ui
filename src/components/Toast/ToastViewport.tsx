@@ -290,9 +290,15 @@ export function ToastViewport({
     new Map<string, ReturnType<typeof globalThis.setTimeout>>(),
   );
 
-  useEffect(() => {
-    toastsRef.current = toasts;
-  }, [toasts]);
+  // Updates the ref along with the state, so a toast can be dismissed before
+  // the render that shows it.
+  const updateToasts = useCallback(
+    (update: (previous: ViewportToast[]) => ViewportToast[]) => {
+      toastsRef.current = update(toastsRef.current);
+      setToasts(toastsRef.current);
+    },
+    [],
+  );
 
   useHotkey('f6', () => viewportRef.current?.focus(), {
     isEnabled: toasts.length > 0,
@@ -300,52 +306,55 @@ export function ToastViewport({
     hasPreventDefault: true,
   });
 
-  const addToast = useCallback((entry: ToastEntry) => {
-    setToasts(previous => {
-      const {uniqueID, collisionBehavior = 'overwrite'} = entry.options;
-      // A toast that is exiting has already been dismissed: it no longer
-      // collides, and the new one enters beside it.
-      const existing =
-        uniqueID == null
-          ? undefined
-          : previous.find(
-              toast =>
-                toast.options.uniqueID === uniqueID &&
-                !exitTimeoutsRef.current.has(toast.id),
-            );
-      if (existing == null) {
-        return [
-          ...previous,
-          {
-            aliasIds: [],
-            hideCallbacks: addHideCallback([], entry.options.onHide),
-            id: entry.id,
-            options: entry.options,
-            revision: 0,
-          },
-        ];
-      }
-      if (collisionBehavior === 'ignore') {
-        return previous;
-      }
-      // Update in place: the toast keeps its key, so it is not remounted,
-      // keeps focus, and does not replay its entry animation.
-      return previous.map(toast =>
-        toast === existing
-          ? {
-              aliasIds: [...toast.aliasIds, entry.id],
-              hideCallbacks: addHideCallback(
-                toast.hideCallbacks,
-                entry.options.onHide,
-              ),
-              id: toast.id,
+  const addToast = useCallback(
+    (entry: ToastEntry) => {
+      updateToasts(previous => {
+        const {uniqueID, collisionBehavior = 'overwrite'} = entry.options;
+        // A toast that is exiting has already been dismissed: it no longer
+        // collides, and the new one enters beside it.
+        const existing =
+          uniqueID == null
+            ? undefined
+            : previous.find(
+                toast =>
+                  toast.options.uniqueID === uniqueID &&
+                  !exitTimeoutsRef.current.has(toast.id),
+              );
+        if (existing == null) {
+          return [
+            ...previous,
+            {
+              aliasIds: [],
+              hideCallbacks: addHideCallback([], entry.options.onHide),
+              id: entry.id,
               options: entry.options,
-              revision: toast.revision + 1,
-            }
-          : toast,
-      );
-    });
-  }, []);
+              revision: 0,
+            },
+          ];
+        }
+        if (collisionBehavior === 'ignore') {
+          return previous;
+        }
+        // Update in place: the toast keeps its key, so it is not remounted,
+        // keeps focus, and does not replay its entry animation.
+        return previous.map(toast =>
+          toast === existing
+            ? {
+                aliasIds: [...toast.aliasIds, entry.id],
+                hideCallbacks: addHideCallback(
+                  toast.hideCallbacks,
+                  entry.options.onHide,
+                ),
+                id: toast.id,
+                options: entry.options,
+                revision: toast.revision + 1,
+              }
+            : toast,
+        );
+      });
+    },
+    [updateToasts],
+  );
 
   const removeToast = useCallback(
     (requestedId: string, reason: ToastDismissReason) => {
@@ -365,14 +374,14 @@ export function ToastViewport({
           next.delete(id);
           return next;
         });
-        setToasts(previous => previous.filter(toast => toast.id !== id));
+        updateToasts(previous => previous.filter(toast => toast.id !== id));
       }, 180);
       exitTimeoutsRef.current.set(id, timeout);
       for (const onHide of entry.hideCallbacks) {
         onHide(reason);
       }
     },
-    [],
+    [updateToasts],
   );
 
   const contextValue = useMemo<ToastContextValue>(

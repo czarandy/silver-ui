@@ -584,6 +584,14 @@ export function Calendar({
     [],
   );
 
+  // Two visible months can both show a day at their shared edge, so only the
+  // day's own month focuses it. A day in neither month is focused wherever it
+  // appears as an outside day.
+  const pendingFocusMonth = pendingFocus?.with({day: 1});
+  const isPendingFocusMonthVisible =
+    pendingFocusMonth != null &&
+    visibleMonths.some(month => plainDateIsEqual(month, pendingFocusMonth));
+
   const isTopLayer = useIsTopLayer();
 
   return (
@@ -643,7 +651,13 @@ export function Calendar({
             onNavigatePrevious={handleNavigatePrevious}
             onNavigateYear={navigateYear}
             onPendingFocusHandled={handlePendingFocusHandled}
-            pendingFocus={pendingFocus}
+            pendingFocus={
+              pendingFocusMonth != null &&
+              isPendingFocusMonthVisible &&
+              !plainDateIsEqual(month, pendingFocusMonth)
+                ? null
+                : pendingFocus
+            }
             rangeSelectionStart={rangeSelectionStart}
             tabbableDate={tabbableDate}
             today={today}

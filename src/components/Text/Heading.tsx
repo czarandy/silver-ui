@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  useRef,
-  type CSSProperties,
-  type HTMLAttributes,
-  type JSX,
-  type ReactNode,
-  type Ref,
-} from 'react';
+import type {CSSProperties, HTMLAttributes, JSX, ReactNode, Ref} from 'react';
 import type {
   TextColor,
   TextDisplay,
@@ -21,7 +14,6 @@ import {useTruncation} from 'components/Text/useTruncation';
 import {useTooltip} from 'components/Tooltip';
 import type {TooltipProps} from 'components/Tooltip';
 import useMergeRefs from 'hooks/useMergeRefs';
-import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
 import {cx} from 'utils/cx';
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
@@ -173,11 +165,11 @@ function TruncatedHeading({
   children,
   className,
   'data-testid': dataTestId,
+  'aria-describedby': ariaDescribedBy,
   style,
   ref,
   ...props
 }: HeadingProps): JSX.Element {
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const truncation = useTruncation({
     maxLines: truncateTooltip === false ? 0 : maxLines,
   });
@@ -189,41 +181,18 @@ function TruncatedHeading({
     isEnabled: isTooltipEnabled,
   });
 
-  const tooltipRef = tooltip.ref;
-  const tooltipDescribedBy = tooltip.describedBy;
-
-  useIsomorphicLayoutEffect(() => {
-    const element = headingRef.current;
-    if (element == null) {
-      return;
-    }
-
-    tooltipRef(element);
-    const existing = element.getAttribute('aria-describedby');
-    element.setAttribute(
-      'aria-describedby',
-      [existing, tooltipDescribedBy].filter(Boolean).join(' '),
-    );
-
-    return () => {
-      tooltipRef(null);
-      if (existing != null) {
-        element.setAttribute('aria-describedby', existing);
-      } else {
-        element.removeAttribute('aria-describedby');
-      }
-    };
-  }, [tooltipRef, tooltipDescribedBy]);
-
   const lineClampStyle: CSSProperties | undefined =
     maxLines > 1 ? {WebkitLineClamp: maxLines} : undefined;
   const Component = levelToElement[accessibilityLevel ?? level];
 
-  const mergedRef = useMergeRefs(ref, truncation.ref, headingRef);
+  const mergedRef = useMergeRefs(ref, truncation.ref, tooltip.ref);
   return (
     <>
       <Component
         {...props}
+        aria-describedby={[ariaDescribedBy, tooltip.describedBy]
+          .filter(Boolean)
+          .join(' ')}
         className={cx(
           headingRecipe({
             level,
