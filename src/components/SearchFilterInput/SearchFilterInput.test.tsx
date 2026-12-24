@@ -439,6 +439,35 @@ describe('SearchFilterInput', () => {
       );
     });
 
+    it('focuses the input when only read-only filters remain', async () => {
+      const user = userEvent.setup();
+      const {rerender} = render(
+        <SearchFilterInput
+          config={config}
+          filters={[nameFilter, readOnlyFilter]}
+          onChange={next =>
+            rerender(
+              <SearchFilterInput
+                config={config}
+                filters={next}
+                onChange={() => {}}
+              />,
+            )
+          }
+        />,
+      );
+
+      act(() => screen.getByRole('button', {name: 'Clear Search'}).focus());
+      await user.keyboard('{Enter}');
+
+      expect(
+        screen.queryByRole('button', {name: 'Clear Search'}),
+      ).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByRole('combobox', {name: 'Search'})).toHaveFocus(),
+      );
+    });
+
     it('is hidden when every filter is read-only', () => {
       render(
         <SearchFilterInput
