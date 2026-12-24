@@ -192,10 +192,12 @@ describe('trigger focus', () => {
 
       expect(trigger.matches(':focus-visible')).toBe(false);
       const apple = screen.getByRole('option', {name: 'Apple'});
+      const banana = screen.getByRole('option', {name: 'Banana'});
+      expect(trigger).toHaveAttribute('aria-activedescendant', apple.id);
       await act(async () => {
         await browserUser.keyboard('{ArrowDown}');
       });
-      expect(trigger).toHaveAttribute('aria-activedescendant', apple.id);
+      expect(trigger).toHaveAttribute('aria-activedescendant', banana.id);
       await act(async () => {
         await browserUser.keyboard('{Enter}');
         if (component === 'MultiSelect') {
@@ -204,7 +206,7 @@ describe('trigger focus', () => {
       });
       expect(onChange).toHaveBeenCalledTimes(1);
       expect(onChange.mock.calls[0][0]).toEqual(
-        component === 'Select' ? 'Apple' : ['Apple'],
+        component === 'Select' ? 'Banana' : ['Banana'],
       );
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
       expect(trigger).toHaveFocus();
@@ -420,7 +422,7 @@ describe('focus on dismiss', () => {
     await press('{ArrowDown}');
     expect(trigger).toHaveAttribute(
       'aria-activedescendant',
-      screen.getByRole('option', {name: 'Apple'}).id,
+      screen.getByRole('option', {name: 'Banana'}).id,
     );
   });
   it('keeps the MultiSelect keyboard target after clicking an option', async () => {

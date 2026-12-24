@@ -68,6 +68,7 @@ function getSelectListboxOptions<TOption extends SelectListboxOptionData>(
 export type UseSelectListboxOptions<TOption extends SelectListboxOptionData> = {
   description: ReactNode;
   hasEntriesOnFocus?: boolean;
+  hasSearch?: boolean;
   isDisabled?: boolean;
   isHighlightClearedOnCommit?: boolean;
   isLoading?: boolean;
@@ -131,6 +132,7 @@ export type UseSelectListboxResult<TOption extends SelectListboxOptionData> = {
 export function useSelectListbox<TOption extends SelectListboxOptionData>({
   description,
   hasEntriesOnFocus = false,
+  hasSearch = false,
   isDisabled = false,
   isHighlightClearedOnCommit = true,
   isLoading = false,
@@ -243,6 +245,7 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
   } = useListboxNavigation({
     inputId,
     isDisabled: isInteractionDisabled,
+    isHighlightedOnOpen: !hasSearch,
     isOpen,
     onCommit: optionValue => {
       const option = optionByValue.get(optionValue);

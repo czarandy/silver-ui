@@ -379,6 +379,7 @@ export function Select<TAuxiliaryData = unknown>({
   } = useSelectListbox({
     description,
     hasEntriesOnFocus,
+    hasSearch,
     isDisabled,
     isLoading,
     isListboxClosedOnCommit: true,

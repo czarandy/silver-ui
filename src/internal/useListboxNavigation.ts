@@ -20,6 +20,11 @@ export type UseListboxNavigationOptions = {
   shouldClearOnCommit?: boolean;
   inputId: string;
   isDisabled?: boolean;
+  /**
+   * Whether every way of opening the listbox highlights an option, rather than
+   * only the arrow keys.
+   */
+  isHighlightedOnOpen?: boolean;
   isOpen: boolean;
   onCommit: (value: string) => void;
   onOpenChange: (isOpen: boolean) => void;
@@ -40,6 +45,7 @@ export type UseListboxNavigationResult = {
 export function useListboxNavigation({
   inputId,
   isDisabled = false,
+  isHighlightedOnOpen = false,
   isOpen,
   onCommit,
   onOpenChange,
@@ -105,6 +111,19 @@ export function useListboxNavigation({
     },
     [enabledOptions, getEdgeHighlight, selectedValues],
   );
+
+  // The listbox can open and close without going through this hook (a click, a
+  // light dismiss), so the highlight follows `isOpen` itself. An arrow key that
+  // opened the listbox has already picked its own highlight.
+  const [wasOpen, setWasOpen] = useState(false);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (!isOpen) {
+      setStoredHighlightedValue(null);
+    } else if (isHighlightedOnOpen && storedHighlightedValue == null) {
+      setStoredHighlightedValue(getInitialHighlight('first'));
+    }
+  }
 
   const getNextHighlight = useCallback(
     (currentValue: string | null, direction: 1 | -1): string | null => {
