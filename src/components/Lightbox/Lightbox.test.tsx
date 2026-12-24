@@ -540,9 +540,7 @@ describe('Lightbox', () => {
     expect(image.style.transform).toContain('scale(2)');
 
     rerender(<Lightbox isOpen onOpenChange={() => {}} {...nextProps} />);
-    expect(image).not.toHaveStyle({
-      transform: 'scale(2) translate(0px, 0px)',
-    });
+    expect(image.style.transform).toHaveLength(0);
   });
 
   it('resets zoom and pan when navigating', () => {
