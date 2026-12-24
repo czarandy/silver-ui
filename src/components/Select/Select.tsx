@@ -9,6 +9,8 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
+import type {BadgeColor} from 'components/Badge';
+import {badgeRecipe} from 'components/Badge/Badge.recipe';
 import {
   Field,
   getNecessity,
@@ -265,10 +267,18 @@ export type SelectProps<TAuxiliaryData = unknown> = {
   variant?: SelectVariant;
 } & FieldNecessity;
 
+type BaseSelectProps<TAuxiliaryData> = SelectProps<TAuxiliaryData> & {
+  /**
+   * Renders the trigger as a badge of this color, in place of `variant`.
+   */
+  badgeColor?: BadgeColor;
+};
+
 /**
- * Single-select dropdown field.
+ * Private engine shared by Select and BadgeSelect.
  */
-export function Select<TAuxiliaryData = unknown>({
+export function BaseSelect<TAuxiliaryData = unknown>({
+  badgeColor,
   className,
   'data-testid': dataTestId,
   description,
@@ -301,9 +311,10 @@ export function Select<TAuxiliaryData = unknown>({
   status,
   style,
   value,
-  variant = 'outline',
+  variant: variantFromProps = 'outline',
   ...dataAttributes
-}: SelectProps<TAuxiliaryData>): React.JSX.Element {
+}: BaseSelectProps<TAuxiliaryData>): React.JSX.Element {
+  const variant = badgeColor == null ? variantFromProps : 'badge';
   const inputGroup = useInputGroup();
   const fieldset = useFieldset();
   const menuClasses = useMemo(
@@ -544,12 +555,14 @@ export function Select<TAuxiliaryData = unknown>({
     isPlaceholder: selectedOption == null,
   });
   const triggerWrapperClassName = css(
-    inputRecipe.raw({
-      size,
-      status: effectiveStatusType,
-      isDisabled,
-      isReadOnly,
-    }),
+    badgeColor == null
+      ? inputRecipe.raw({
+          size,
+          status: effectiveStatusType,
+          isDisabled,
+          isReadOnly,
+        })
+      : badgeRecipe.raw({color: badgeColor, size}).root,
     selectTriggerRecipe.raw({
       variant,
       isDisabled: isInteractionDisabled,
@@ -628,7 +641,7 @@ export function Select<TAuxiliaryData = unknown>({
         isLoading={isLoading}
         status={status}
         trailingContent={
-          <span className={menuClasses.iconSlot}>
+          <span className={triggerClasses.chevron}>
             <Icon icon={ChevronDown} size="sm" />
           </span>
         }
@@ -685,6 +698,17 @@ export function Select<TAuxiliaryData = unknown>({
       {disabledReasonTooltip.tooltip}
     </Field>
   );
+}
+
+BaseSelect.displayName = 'BaseSelect';
+
+/**
+ * Single-select dropdown field.
+ */
+export function Select<TAuxiliaryData = unknown>(
+  props: SelectProps<TAuxiliaryData>,
+): React.JSX.Element {
+  return <BaseSelect {...props} />;
 }
 
 Select.displayName = 'Select';
