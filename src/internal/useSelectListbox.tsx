@@ -167,8 +167,8 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
   // - The focus a close hands straight back to the trigger -- the popover
   //   restores focus when it had taken it for an in-popover search field --
   //   which would immediately re-open the listbox. Closing therefore disarms
-  //   focus-to-open, and `handleTriggerBlur` re-arms it once focus has settled
-  //   outside the field.
+  //   focus-to-open. `rearmFocusOpenOnceSettled` runs on close and on blur, and
+  //   re-arms it once focus has settled outside the field.
   const isPointerPressRef = useRef(false);
   const openedOnFocusRef = useRef(false);
   const isFocusOpenAllowedRef = useRef(true);

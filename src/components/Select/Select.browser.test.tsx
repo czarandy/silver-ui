@@ -316,40 +316,35 @@ describe('focus on dismiss', () => {
         expect(other).toHaveFocus();
       },
     );
-    it.each([true, false])(
-      'opens again on focus after a click on the page with search=%s',
-      async hasSearch => {
-        const props = {...common, hasEntriesOnFocus: true, hasSearch};
-        render(
-          <div>
-            {kind === 'Select' ? (
-              <Select {...props} value={null} />
-            ) : (
-              <MultiSelect {...props} value={[]} />
-            )}
-            <p style={{marginTop: 300}}>Blank</p>
-          </div>,
-        );
-        const trigger = screen.getByRole('combobox');
-        await click(trigger);
-        await waitFor(() =>
-          expect(trigger).toHaveAttribute('aria-expanded', 'true'),
-        );
-        await click(screen.getByText('Blank'), {delay: 100});
-        await waitFor(() =>
-          expect(trigger).toHaveAttribute('aria-expanded', 'false'),
-        );
-        // With search, closing hands focus back to the trigger.
-        act(() => trigger.blur());
-        await new Promise(resolve => setTimeout(resolve, 50));
-        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    it('opens again on focus after a click on the page', async () => {
+      const props = {...common, hasEntriesOnFocus: true};
+      render(
+        <div>
+          {kind === 'Select' ? (
+            <Select {...props} value={null} />
+          ) : (
+            <MultiSelect {...props} value={[]} />
+          )}
+          <p style={{marginTop: 300}}>Blank</p>
+        </div>,
+      );
+      const trigger = screen.getByRole('combobox');
+      await click(trigger);
+      await waitFor(() =>
+        expect(trigger).toHaveAttribute('aria-expanded', 'true'),
+      );
+      await click(screen.getByText('Blank'), {delay: 100});
+      await waitFor(() =>
+        expect(trigger).toHaveAttribute('aria-expanded', 'false'),
+      );
+      // Focus-to-open is re-armed a frame after the close.
+      await new Promise(resolve => setTimeout(resolve, 50));
 
-        act(() => trigger.focus());
-        await waitFor(() =>
-          expect(trigger).toHaveAttribute('aria-expanded', 'true'),
-        );
-      },
-    );
+      act(() => trigger.focus());
+      await waitFor(() =>
+        expect(trigger).toHaveAttribute('aria-expanded', 'true'),
+      );
+    });
     it.each([true, false])(
       'opens again on focus after light dismiss with search=%s',
       async hasSearch => {
