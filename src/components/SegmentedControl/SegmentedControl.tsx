@@ -195,7 +195,6 @@ export function SegmentedControl<TValue extends string = string>({
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
-      // Dismissing is safe even while disabled — the hint cannot be showing.
       hint.onKeyDown(event);
       if (isDisabled || isReadOnly) {
         return;
