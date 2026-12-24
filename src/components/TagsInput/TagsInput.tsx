@@ -755,12 +755,10 @@ export function TagsInput<T extends SearchableItem>({
                       type: 'remove-all',
                     });
                     announce('Cleared all tags');
-                    if (isAtMax) {
-                      // The input stays disabled until the cleared value renders.
-                      requestAnimationFrame(() => inputRef.current?.focus());
-                    } else {
-                      inputRef.current?.focus();
-                    }
+                    // Wait for the cleared value to render: until then the input
+                    // is disabled at `maxEntries`, and focusing it would list
+                    // suggestions without the cleared tags.
+                    requestAnimationFrame(() => inputRef.current?.focus());
                   },
                 }
               : undefined

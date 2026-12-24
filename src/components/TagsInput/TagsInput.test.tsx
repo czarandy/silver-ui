@@ -364,6 +364,39 @@ describe('TagsInput', () => {
     });
   });
 
+  it('offers the cleared tags in the menu that opens after Clear', async () => {
+    const user = userEvent.setup();
+
+    function ControlledTagsInput(): React.JSX.Element {
+      const [value, setValue] = useState<SearchableItem[]>([
+        items[0],
+        items[1],
+      ]);
+      return (
+        <TagsInput
+          hasClear
+          hasEntriesOnFocus
+          label="Team"
+          onChange={setValue}
+          searchSource={createStaticSearchSource(items)}
+          value={value}
+        />
+      );
+    }
+
+    render(<ControlledTagsInput />);
+    act(() => screen.getByRole('button', {name: 'Clear Team'}).focus());
+    await user.keyboard('{Enter}');
+
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole('option', {hidden: true})
+          .map(option => option.textContent),
+      ).toEqual(items.map(item => item.label)),
+    );
+  });
+
   it('clears all tags with clear button', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
