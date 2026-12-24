@@ -163,6 +163,12 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
    */
   endContent?: ReactNode;
   /**
+   * Whether the user can remove a tag. By default every tag can be removed. The
+   * others have no remove button, Clear keeps them, and Backspace does nothing
+   * when one is last. With `renderTag`, leave the button out yourself.
+   */
+  getIsItemRemovable?: (item: T) => boolean;
+  /**
    * HTML name attribute for native form submission. Each selected item ID is
    * submitted as a separate entry.
    */
@@ -177,7 +183,7 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
    */
   hasAutoFocus?: boolean;
   /**
-   * Whether to show a clear button that removes all tags.
+   * Whether to show a clear button that removes all removable tags.
    * @default false
    */
   hasClear?: boolean;
@@ -192,13 +198,6 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
    * @default false
    */
   isDisabled?: boolean;
-  /**
-   * Whether the user can remove a tag. Backspace and Clear skip the others, and
-   * their tags have no remove button. With `renderTag`, leave the button out
-   * yourself.
-   * Every tag is removable by default.
-   */
-  getIsItemRemovable?: (item: T) => boolean;
   /**
    * Whether to visually hide the label.
    * @default false
@@ -330,6 +329,7 @@ export function TagsInput<T extends SearchableItem>({
   endContent,
   createItem,
   createItemOnBlur,
+  getIsItemRemovable = isAlwaysRemovable,
   hasAutoFocus = false,
   hasClear = false,
   hasCreate = false,
@@ -337,7 +337,6 @@ export function TagsInput<T extends SearchableItem>({
   handleRef,
   htmlName,
   isDisabled: isDisabledFromProps = false,
-  getIsItemRemovable = isAlwaysRemovable,
   isLabelHidden = false,
   isReadOnly: isReadOnlyFromProps = false,
   isOptional,
@@ -524,7 +523,7 @@ export function TagsInput<T extends SearchableItem>({
       );
       announce(`Removed ${item.label}`);
     },
-    [announce, isDisabled, getIsItemRemovable, isReadOnly],
+    [announce, getIsItemRemovable, isDisabled, isReadOnly],
   );
 
   const handleFocus = useCallback(

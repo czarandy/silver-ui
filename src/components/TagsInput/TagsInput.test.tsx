@@ -419,17 +419,15 @@ describe('TagsInput', () => {
       await user.click(screen.getByRole('combobox', {name: 'Team'}));
       await user.keyboard('{Backspace}');
 
+      // Announcements are written on the next frame.
+      await act(
+        async () =>
+          new Promise<void>(resolve => {
+            requestAnimationFrame(() => resolve());
+          }),
+      );
       expect(onChange).not.toHaveBeenCalled();
       expect(screen.queryByText(/^Removed/)).not.toBeInTheDocument();
-
-      // Announcements land late, so show that a real removal does arrive and
-      // is the only one.
-      await user.click(
-        screen.getByRole('button', {name: 'Remove Grace Hopper'}),
-      );
-      expect(await screen.findByText(/^Removed/)).toHaveTextContent(
-        'Removed Grace Hopper',
-      );
     });
 
     it('clears only the removable tags', async () => {

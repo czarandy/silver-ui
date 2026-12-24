@@ -283,7 +283,7 @@ function LockedTagStory(
   return (
     <TagsInput
       {...args}
-      getIsItemRemovable={item => item.id !== 'ada'}
+      getIsItemRemovable={item => item.id !== 'katherine'}
       hasClear
       onChange={setVal}
       searchSource={source}
@@ -292,7 +292,8 @@ function LockedTagStory(
   );
 }
 
-// Ada can't be removed: no remove button, and Backspace and Clear skip that tag.
+// Katherine can't be removed: there is no remove button, Clear keeps the tag,
+// and Backspace does nothing while it is last.
 export const LockedTag: Story = {
   render: (args: TagsInputProps) => <LockedTagStory {...args} />,
 };

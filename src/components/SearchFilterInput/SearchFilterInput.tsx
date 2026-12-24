@@ -582,7 +582,7 @@ export function SearchFilterInput({
           getIsItemRemovable={getIsItemRemovable}
           handleRef={tagsInputRef}
           hasAutoFocus={hasAutoFocus}
-          hasClear={hasClear && !isReadOnly}
+          hasClear={hasClear}
           hasEntriesOnFocus
           isDisabled={isDisabled}
           isLabelHidden={isLabelHidden}
