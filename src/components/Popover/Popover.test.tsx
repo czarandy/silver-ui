@@ -639,6 +639,19 @@ describe('Popover', () => {
     expect(showPopoverMock).not.toHaveBeenCalled();
   });
 
+  it('does not open from a disabled button that stays focusable', () => {
+    showPopoverMock.mockClear();
+
+    render(
+      <Popover content={<div>Content</div>} label="Actions">
+        <Button isDisabled isFocusableWhenDisabled label="Open" />
+      </Popover>,
+    );
+
+    fireEvent.click(screen.getByRole('button', {name: 'Open'}));
+    expect(showPopoverMock).not.toHaveBeenCalled();
+  });
+
   it('attaches to an external anchor ref', () => {
     function Fixture(): React.JSX.Element {
       const ref = useRef<HTMLButtonElement>(null);
