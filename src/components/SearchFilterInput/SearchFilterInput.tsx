@@ -86,7 +86,8 @@ export interface SearchFilterInputProps {
    */
   hasAutoFocus?: boolean;
   /**
-   * Whether to show a clear button.
+   * Whether to show a clear button. It keeps read-only filters, and is hidden
+   * when there is nothing else to clear.
    * @default true
    */
   hasClear?: boolean;
@@ -125,7 +126,8 @@ export interface SearchFilterInputProps {
    */
   onBlur?: (event: FocusEvent<HTMLDivElement>) => void;
   /**
-   * Called when filters change.
+   * Called when filters change. `index` is the affected filter's position, or
+   * -1 for `'clear'`.
    */
   onChange: (
     filters: ReadonlyArray<SearchFilterInputFilter>,
@@ -336,6 +338,17 @@ export function SearchFilterInput({
             index,
           );
         }
+        return;
+      }
+
+      if (change.type === 'remove-all') {
+        // An open editor may point at a filter that is going away.
+        setPopoverState({type: 'idle'});
+        onChange(
+          filters.filter(filter => filter.isReadOnly === true),
+          'clear',
+          -1,
+        );
         return;
       }
 
@@ -562,7 +575,12 @@ export function SearchFilterInput({
           }
           handleRef={tagsInputRef}
           hasAutoFocus={hasAutoFocus}
-          hasClear={hasClear && !isReadOnly}
+          hasClear={
+            hasClear &&
+            !isReadOnly &&
+            (filters.length === 0 ||
+              filters.some(filter => filter.isReadOnly !== true))
+          }
           hasEntriesOnFocus
           isDisabled={isDisabled}
           isLabelHidden={isLabelHidden}

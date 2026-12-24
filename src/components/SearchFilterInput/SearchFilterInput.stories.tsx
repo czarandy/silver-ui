@@ -301,6 +301,36 @@ export const ReadOnly: Story = {
   },
 };
 
+// Clear removes the editable filters and keeps the read-only one.
+export const WithReadOnlyFilter: Story = {
+  render: () => {
+    const [filters, setFilters] = useState<
+      ReadonlyArray<SearchFilterInputFilter>
+    >([
+      {
+        field: 'status',
+        isReadOnly: true,
+        operator: 'is',
+        value: {type: 'enum', value: 'active'},
+      },
+      {
+        field: 'name',
+        operator: 'contains',
+        value: {type: 'string', value: 'John'},
+      },
+    ]);
+    const {config} = useSearchFilterInputConfig(basicFields);
+
+    return (
+      <SearchFilterInput
+        config={config}
+        filters={filters}
+        onChange={next => setFilters(next)}
+      />
+    );
+  },
+};
+
 export const WithResultCount: Story = {
   render: () => {
     const [filters, setFilters] = useState<

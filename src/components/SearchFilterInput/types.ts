@@ -270,7 +270,7 @@ export interface PartialFilter {
   readonly value?: FilterValue;
 }
 
-export type SearchFilterInputChangeType = 'add' | 'edit' | 'remove';
+export type SearchFilterInputChangeType = 'add' | 'clear' | 'edit' | 'remove';
 
 export interface SearchFilterInputHandle {
   blurInput(): void;

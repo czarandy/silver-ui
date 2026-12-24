@@ -406,6 +406,75 @@ describe('SearchFilterInput', () => {
     expect(ref).toHaveBeenCalledWith(expect.any(HTMLDivElement));
   });
 
+  describe('Clear', () => {
+    const nameFilter = {
+      field: 'name',
+      operator: 'contains',
+      value: {type: 'string', value: 'Ada'},
+    } as const;
+    const readOnlyFilter = {
+      field: 'age',
+      isReadOnly: true,
+      operator: 'greater_than',
+      value: {type: 'integer', value: 30},
+    } as const;
+
+    it('removes every filter except the read-only ones', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <SearchFilterInput
+          config={config}
+          filters={[nameFilter, readOnlyFilter, emptyFilter]}
+          onChange={onChange}
+        />,
+      );
+
+      await user.click(screen.getByRole('button', {name: 'Clear Search'}));
+
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(
+        [readOnlyFilter],
+        'clear',
+        -1,
+      );
+    });
+
+    it('is hidden when every filter is read-only', () => {
+      render(
+        <SearchFilterInput
+          config={config}
+          filters={[readOnlyFilter]}
+          onChange={() => {}}
+        />,
+      );
+
+      expect(
+        screen.queryByRole('button', {name: 'Clear Search'}),
+      ).not.toBeInTheDocument();
+    });
+
+    it('closes an open filter editor', async () => {
+      const user = userEvent.setup();
+      render(
+        <SearchFilterInput
+          config={config}
+          filters={[nameFilter]}
+          onChange={() => {}}
+        />,
+      );
+
+      await user.click(screen.getByText('Ada'));
+      expect(
+        screen.getByRole('button', {hidden: true, name: 'Apply'}),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole('button', {name: 'Clear Search'}));
+
+      expect(
+        screen.queryByRole('button', {hidden: true, name: 'Apply'}),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   it('reserves no space for Clear when empty', () => {
     render(
       <SearchFilterInput config={config} filters={[]} onChange={() => {}} />,
