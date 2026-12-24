@@ -275,6 +275,28 @@ export const Warning: Story = {
   },
 };
 
+function LockedTagStory(
+  args: React.ComponentProps<typeof TagsInput>,
+): React.JSX.Element {
+  const [val, setVal] = useState<SearchableItem[]>(people.slice(0, 3));
+  const source = useMemo(() => createStaticSearchSource(people), []);
+  return (
+    <TagsInput
+      {...args}
+      getIsItemRemovable={item => item.id !== 'ada'}
+      hasClear
+      onChange={setVal}
+      searchSource={source}
+      value={val}
+    />
+  );
+}
+
+// Ada can't be removed: no remove button, and Backspace and Clear skip that tag.
+export const LockedTag: Story = {
+  render: (args: TagsInputProps) => <LockedTagStory {...args} />,
+};
+
 function OverflowInlineStory(
   args: React.ComponentProps<typeof TagsInput>,
 ): React.JSX.Element {

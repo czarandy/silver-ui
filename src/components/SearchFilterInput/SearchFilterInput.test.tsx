@@ -519,6 +519,7 @@ describe('SearchFilterInput', () => {
     await user.keyboard('{Backspace}');
 
     expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByText(/^Removed/)).not.toBeInTheDocument();
   });
 
   it('closes an open filter editor when a filter is removed', async () => {

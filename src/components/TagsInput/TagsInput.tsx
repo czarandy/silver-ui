@@ -44,6 +44,8 @@ import useLatest from 'internal/useLatest';
 import {useLayer} from 'internal/useLayer';
 import {cx} from 'utils/cx';
 
+const isAlwaysRemovable = () => true;
+
 export type TagsInputChange<T extends SearchableItem> =
   | {item: T; type: 'add'}
   | {item: T; type: 'create'}
@@ -191,6 +193,13 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
    */
   isDisabled?: boolean;
   /**
+   * Whether the user can remove a tag. Backspace and Clear skip the others, and
+   * their tags have no remove button. With `renderTag`, leave the button out
+   * yourself.
+   * Every tag is removable by default.
+   */
+  getIsItemRemovable?: (item: T) => boolean;
+  /**
    * Whether to visually hide the label.
    * @default false
    */
@@ -328,6 +337,7 @@ export function TagsInput<T extends SearchableItem>({
   handleRef,
   htmlName,
   isDisabled: isDisabledFromProps = false,
+  getIsItemRemovable = isAlwaysRemovable,
   isLabelHidden = false,
   isReadOnly: isReadOnlyFromProps = false,
   isOptional,
@@ -505,7 +515,7 @@ export function TagsInput<T extends SearchableItem>({
 
   const removeItem = useCallback(
     (item: T) => {
-      if (isDisabled || isReadOnly) {
+      if (isDisabled || isReadOnly || !getIsItemRemovable(item)) {
         return;
       }
       onChangeRef.current(
@@ -514,7 +524,7 @@ export function TagsInput<T extends SearchableItem>({
       );
       announce(`Removed ${item.label}`);
     },
-    [announce, isDisabled, isReadOnly],
+    [announce, isDisabled, getIsItemRemovable, isReadOnly],
   );
 
   const handleFocus = useCallback(
@@ -615,7 +625,11 @@ export function TagsInput<T extends SearchableItem>({
         <Tag
           isDisabled={isDisabled}
           label={item.label}
-          onRemove={isReadOnly ? undefined : () => removeItem(item)}
+          onRemove={
+            isReadOnly || !getIsItemRemovable(item)
+              ? undefined
+              : () => removeItem(item)
+          }
           size={size}
         />
       ) : (
@@ -747,13 +761,16 @@ export function TagsInput<T extends SearchableItem>({
             hasClear && !isDisabled && !isReadOnly
               ? {
                   label,
-                  isVisible: value.length > 0,
+                  isVisible: value.some(getIsItemRemovable),
                   onClick: event => {
                     event.stopPropagation();
-                    onChangeRef.current([], {
-                      items: valueRef.current,
-                      type: 'remove-all',
-                    });
+                    onChangeRef.current(
+                      value.filter(item => !getIsItemRemovable(item)),
+                      {
+                        items: value.filter(getIsItemRemovable),
+                        type: 'remove-all',
+                      },
+                    );
                     announce('Cleared tags');
                     // Wait for the cleared value to render: until then the input
                     // is disabled at `maxEntries`, and focusing it would list
