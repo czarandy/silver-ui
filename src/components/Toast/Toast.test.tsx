@@ -1,6 +1,13 @@
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {useEffect, useRef, useState} from 'react';
+import {
+  createRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
 import {
   afterEach,
   beforeAll,
@@ -172,6 +179,12 @@ function MoveFocusFromToastFixture({
       />
     </>
   );
+}
+
+function ToastFnFixture({toastRef}: {toastRef: Ref<ShowToastFn>}): null {
+  const toast = useToast();
+  useImperativeHandle(toastRef, () => toast, [toast]);
+  return null;
 }
 
 function DismissFnFixture({
@@ -777,6 +790,46 @@ describe('Toast', () => {
     });
     expect(onDismiss).toHaveBeenCalledExactlyOnceWith('auto');
   });
+
+  it.each([
+    {expected: 'resumes', focused: 'dismissed', name: 'First'},
+    {expected: 'keeps pausing', focused: 'other', name: 'Second'},
+  ])(
+    '$expected the other toasts when one is dismissed with the $focused one focused',
+    async ({focused, name}) => {
+      vi.useFakeTimers();
+      const toastRef = createRef<ShowToastFn>();
+      render(
+        <ToastViewport isTopLayer={false}>
+          <ToastFnFixture toastRef={toastRef} />
+        </ToastViewport>,
+      );
+      let dismissFirst: ToastDismissFn | undefined;
+      act(() => {
+        dismissFirst = toastRef.current?.({
+          body: 'First',
+          endContent: <Button label="First action" />,
+          isAutoHide: false,
+        });
+        toastRef.current?.({
+          autoHideDuration: 2000,
+          body: 'Second',
+          endContent: <Button label="Second action" />,
+        });
+      });
+      act(() => screen.getByRole('button', {name: `${name} action`}).focus());
+
+      act(() => dismissFirst?.());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+
+      expect(screen.queryByText('First')).not.toBeInTheDocument();
+      expect(screen.queryAllByText('Second')).toHaveLength(
+        focused === 'dismissed' ? 0 : 1,
+      );
+    },
+  );
 
   it('resumes the viewport when a focused control is removed as focus moves elsewhere', async () => {
     vi.useFakeTimers();
