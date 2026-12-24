@@ -56,6 +56,19 @@ describe('BadgeSelect appearance', () => {
     },
   );
 
+  it('hides the chevron when read-only and dims when disabled', () => {
+    const props = {label: 'Status', onChange: () => {}, options, value: 'a'};
+    const {rerender} = render(<BadgeSelect {...props} isReadOnly />);
+    // eslint-disable-next-line testing-library/no-node-access -- the decorative chevron is the last child of the surface
+    expect(getSurface().lastElementChild).not.toBeVisible();
+    expect(getComputedStyle(getSurface()).opacity).toBe('1');
+
+    rerender(<BadgeSelect {...props} isDisabled />);
+    // eslint-disable-next-line testing-library/no-node-access -- the decorative chevron is the last child of the surface
+    expect(getSurface().lastElementChild).toBeVisible();
+    expect(getComputedStyle(getSurface()).opacity).toBe('0.55');
+  });
+
   it('truncates its label rather than overflowing a narrow container', () => {
     render(
       <div style={{width: 120}}>

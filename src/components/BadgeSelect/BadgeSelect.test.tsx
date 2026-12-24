@@ -28,12 +28,6 @@ function getBadge(): HTMLElement {
   return getTrigger().parentElement!;
 }
 
-function colorClasses(color: 'info' | 'neutral' | 'success'): string[] {
-  return badgeRecipe({color})
-    .root!.split(' ')
-    .filter(name => /^(silver-)?(bg|bg-c|c|color)_/.test(name));
-}
-
 beforeAll(() => {
   Object.defineProperty(HTMLElement.prototype, 'showPopover', {
     configurable: true,
@@ -63,8 +57,7 @@ describe('BadgeSelect', () => {
       );
 
       expect(getTrigger()).toHaveTextContent(text);
-      expect(colorClasses(color)).toHaveLength(2);
-      expect(getBadge()).toHaveClass(...colorClasses(color));
+      expect(getBadge()).toHaveClass(badgeRecipe({color}).root!);
     },
   );
 
@@ -73,8 +66,8 @@ describe('BadgeSelect', () => {
     rerender(<BadgeSelect {...baseProps} value="done" />);
 
     expect(getTrigger()).toHaveTextContent('Done');
-    expect(getBadge()).toHaveClass(...colorClasses('success'));
-    expect(getBadge()).not.toHaveClass(...colorClasses('neutral'));
+    expect(getBadge()).toHaveClass(badgeRecipe({color: 'success'}).root!);
+    expect(getBadge()).not.toHaveClass(badgeRecipe({color: 'neutral'}).root!);
   });
 
   it('marks the current option and lists every option as a labelled badge', async () => {
@@ -87,6 +80,10 @@ describe('BadgeSelect', () => {
         .getAllByRole('option', {hidden: true})
         .map(option => option.textContent),
     ).toEqual(['To do', 'In progress', 'Done']);
+    // eslint-disable-next-line testing-library/no-node-access -- the badge root is the parent of its label
+    expect(screen.getByText('Done').parentElement).toHaveClass(
+      badgeRecipe({color: 'success'}).root!,
+    );
     expect(
       screen.getByRole('option', {hidden: true, selected: true}),
     ).toHaveTextContent('In progress');

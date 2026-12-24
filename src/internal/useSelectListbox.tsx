@@ -49,9 +49,9 @@ function normalizeSelectListboxOption<TOption extends SelectListboxOptionData>(
   ) as TOption;
 }
 
-function getSelectListboxOptions<TOption extends SelectListboxOptionData>(
-  options: ReadonlyArray<SelectListboxOption<TOption>>,
-): TOption[] {
+export function getSelectListboxOptions<
+  TOption extends SelectListboxOptionData,
+>(options: ReadonlyArray<SelectListboxOption<TOption>>): TOption[] {
   return options.flatMap(option => {
     if (typeof option === 'string') {
       return [normalizeSelectListboxOption<TOption>(option)];

@@ -8,6 +8,7 @@ import type {
   SelectSection,
 } from 'components/Select';
 import {BaseSelect} from 'components/Select/Select';
+import {getSelectListboxOptions} from 'internal/useSelectListbox';
 
 export interface BadgeSelectOptionData<TAuxiliaryData = unknown> extends Omit<
   SelectOptionData<TAuxiliaryData>,
@@ -86,14 +87,9 @@ export function BadgeSelect<TAuxiliaryData = unknown>({
   value,
   ...props
 }: BadgeSelectProps<TAuxiliaryData>): React.JSX.Element {
-  const selectedOption = options
-    .flatMap(option => {
-      if ('type' in option) {
-        return option.type === 'section' ? option.options : [];
-      }
-      return option;
-    })
-    .find(option => option.value === value);
+  const selectedOption = getSelectListboxOptions<
+    BadgeSelectOptionData<TAuxiliaryData>
+  >(options).find(option => option.value === value);
 
   return (
     <BaseSelect<TAuxiliaryData>
@@ -102,10 +98,10 @@ export function BadgeSelect<TAuxiliaryData = unknown>({
       className={className}
       data-testid={dataTestId}
       isLabelHidden={isLabelHidden}
-      onChange={(nextValue, option) => {
-        // Always set: only the clear button, which is never shown, passes null.
-        if (nextValue != null && option != null) {
-          onChange(nextValue, option);
+      onChange={(_, option) => {
+        // Null only comes from the clear button, which BadgeSelect omits.
+        if (option != null) {
+          onChange(option.value, option);
         }
       }}
       options={options}
