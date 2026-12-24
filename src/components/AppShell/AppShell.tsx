@@ -1,7 +1,7 @@
 'use client';
 
 import type {CSSProperties, ReactNode, Ref} from 'react';
-import {useEffect, useId, useMemo, useRef, useState} from 'react';
+import {useCallback, useId, useMemo, useRef, useState} from 'react';
 import {
   appShellMainRecipe,
   appShellRecipe,
@@ -221,26 +221,27 @@ export function AppShell({
     variant,
     headerDivider: navHasDividers && hasTopNav,
   });
-  const headerRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!isAuto || headerRef.current == null || shellRef.current == null) {
-      return;
-    }
-
-    const headerElement = headerRef.current;
-    const shellElement = shellRef.current;
-    const updateHeight = () => {
-      shellElement.style.setProperty(
-        '--appshell-header-height',
-        `${headerElement.getBoundingClientRect().height}px`,
-      );
-    };
-
-    observeResize(headerElement, updateHeight);
-    return () => unobserveResize(headerElement);
-  }, [isAuto]);
+  // A ref callback, so a header that mounts later is measured too.
+  const headerRef = useCallback(
+    (header: HTMLDivElement | null) => {
+      if (!isAuto || header == null) {
+        return undefined;
+      }
+      const updateHeight = () => {
+        shellRef.current?.style.setProperty(
+          '--appshell-header-height',
+          `${header.getBoundingClientRect().height}px`,
+        );
+      };
+      observeResize(header, updateHeight);
+      return () => {
+        unobserveResize(header, updateHeight);
+        shellRef.current?.style.removeProperty('--appshell-header-height');
+      };
+    },
+    [isAuto],
+  );
 
   const mobileContextValue = useMemo<AppShellMobileContextValue>(
     () => ({
