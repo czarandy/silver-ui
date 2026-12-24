@@ -1,10 +1,10 @@
 'use client';
 
 import {
-  useCallback,
   useEffect,
   useRef,
   type CSSProperties,
+  type MouseEvent,
   type Ref,
 } from 'react';
 import {Button} from 'components/Button';
@@ -83,10 +83,15 @@ export interface AlertDialogProps {
   width?: SizeValue;
 }
 
-/**
- * A modal confirmation dialog for destructive or irreversible actions.
- */
-export function AlertDialog({
+interface AlertDialogBaseProps extends AlertDialogProps {
+  /**
+   * Changing this treats the contents as a new dialog, as `useAlertDialog` does
+   * when `show()` replaces the contents of an open one.
+   */
+  revision?: unknown;
+}
+
+export function AlertDialogBase({
   actionLabel,
   actionVariant = 'destructive',
   cancelLabel = 'Cancel',
@@ -98,10 +103,11 @@ export function AlertDialog({
   onAction,
   onOpenChange,
   ref,
+  revision,
   style,
   title,
   width = 400,
-}: AlertDialogProps): React.JSX.Element | null {
+}: AlertDialogBaseProps): React.JSX.Element {
   /**
    * Synchronous guard against rapid double-invocation of onAction.
    * The ref flips immediately on the first call — before React can
@@ -109,26 +115,32 @@ export function AlertDialog({
    * in the same event-loop tick is ignored.
    */
   const actionFiredRef = useRef(false);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const revisionRef = useRef(revision);
 
+  // Re-arm on open rather than on close: the button stays clickable while the
+  // dialog animates out.
   useEffect(() => {
-    if (!isActionLoading) {
-      actionFiredRef.current = false;
+    if (!isOpen || isActionLoading) {
+      return;
     }
-  }, [isActionLoading]);
-
-  useEffect(() => {
-    if (!isOpen) {
-      actionFiredRef.current = false;
+    // The action was replaced by another one, so don't leave focus on it: a
+    // repeated Enter would confirm something the user hasn't read.
+    if (actionFiredRef.current && revisionRef.current !== revision) {
+      cancelRef.current?.focus();
     }
-  }, [isOpen]);
+    actionFiredRef.current = false;
+    revisionRef.current = revision;
+  }, [isActionLoading, isOpen, revision]);
 
-  const handleAction = useCallback(() => {
-    if (actionFiredRef.current) {
+  const handleAction = (event: MouseEvent) => {
+    // The second click of a double-click may land on a replaced action.
+    if (actionFiredRef.current || event.detail > 1) {
       return;
     }
     actionFiredRef.current = true;
     onAction();
-  }, [onAction]);
+  };
 
   return (
     <Dialog
@@ -164,6 +176,7 @@ export function AlertDialog({
                 data-autofocus="true"
                 label={cancelLabel}
                 onClick={() => onOpenChange(false)}
+                ref={cancelRef}
                 variant="ghost"
               />
             }
@@ -174,6 +187,15 @@ export function AlertDialog({
       />
     </Dialog>
   );
+}
+
+AlertDialogBase.displayName = 'AlertDialogBase';
+
+/**
+ * A modal confirmation dialog for destructive or irreversible actions.
+ */
+export function AlertDialog(props: AlertDialogProps): React.JSX.Element {
+  return <AlertDialogBase {...props} />;
 }
 
 AlertDialog.displayName = 'AlertDialog';
