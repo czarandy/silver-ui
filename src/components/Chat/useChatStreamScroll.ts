@@ -2,7 +2,6 @@
 
 import {useCallback, useEffect, useRef, useState, type RefObject} from 'react';
 import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
-import useLatest from 'internal/useLatest';
 import {useMediaQuery} from 'internal/useMediaQuery';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
@@ -105,7 +104,6 @@ export function useChatStreamScroll({
   const lastScrollHeightRef = useRef(0);
   const lastOffsetHeightRef = useRef(0);
   const initializedElementRef = useRef<HTMLElement | null>(null);
-  const thresholdsRef = useLatest({buttonThreshold, lockThreshold});
 
   const setLocked = useCallback((locked: boolean) => {
     lockedRef.current = locked;
@@ -222,9 +220,7 @@ export function useChatStreamScroll({
       const {offsetHeight, scrollHeight, scrollTop} = el;
       const distanceFromBottom = scrollHeight - scrollTop - offsetHeight;
 
-      setIsScrolledUp(
-        distanceFromBottom > thresholdsRef.current.buttonThreshold,
-      );
+      setIsScrolledUp(distanceFromBottom > buttonThreshold);
 
       const scrollHeightChanged = scrollHeight !== lastScrollHeightRef.current;
       const offsetHeightChanged = offsetHeight !== lastOffsetHeightRef.current;
@@ -249,7 +245,7 @@ export function useChatStreamScroll({
       isProgrammaticScrollRef.current = false;
       const distanceFromBottom =
         el.scrollHeight - el.scrollTop - el.offsetHeight;
-      if (distanceFromBottom <= thresholdsRef.current.lockThreshold) {
+      if (distanceFromBottom <= lockThreshold) {
         setLocked(true);
       }
     };
@@ -307,7 +303,14 @@ export function useChatStreamScroll({
       el.removeEventListener('touchend', onTouchEnd);
       el.removeEventListener('touchcancel', onTouchEnd);
     };
-  }, [alignInitialScroll, isEnabled, scrollRef, setLocked, thresholdsRef]);
+  }, [
+    alignInitialScroll,
+    buttonThreshold,
+    isEnabled,
+    lockThreshold,
+    scrollRef,
+    setLocked,
+  ]);
 
   return {
     isLocked,
