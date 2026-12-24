@@ -68,6 +68,32 @@ describe('useChatNewMessages', () => {
     expect(result.current.hasNewMessages).toBe(false);
   });
 
+  it('does not flag when the last message is removed or replaced', () => {
+    const content = document.createElement('div');
+    appendMessage(content);
+    appendMessage(content);
+    const {rerender, result} = renderHook(
+      ({isLocked}: {isLocked: boolean}) => useChatNewMessages({isLocked}),
+      {initialProps: {isLocked: true}},
+    );
+    act(() => result.current.contentRef(content));
+    fireResize(content);
+    rerender({isLocked: false});
+
+    content.lastElementChild?.remove();
+    fireResize(content);
+    expect(result.current.hasNewMessages).toBe(false);
+
+    content.lastElementChild?.remove();
+    appendMessage(content);
+    fireResize(content);
+    expect(result.current.hasNewMessages).toBe(false);
+
+    appendMessage(content);
+    fireResize(content);
+    expect(result.current.hasNewMessages).toBe(true);
+  });
+
   it('clears the flag when scrolling re-locks', () => {
     const content = document.createElement('div');
     const {rerender, result} = renderHook(
