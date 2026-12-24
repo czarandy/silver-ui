@@ -4,6 +4,7 @@ import {Card} from 'components/Card';
 import {List, type ListEdgeCompensation} from 'components/List/List';
 import {ListItem} from 'components/List/ListItem';
 import type {SpacingToken} from 'internal/spacingTokens';
+import {assertNonNull} from 'internal/testHelpers';
 
 // Real-layout tests for edge compensation. jsdom has no layout, so it cannot
 // show where the list's items land relative to the content around them.
@@ -131,4 +132,38 @@ describe('List edgeCompensation', () => {
       boxOf(screen.getByText('Settings')).left,
     );
   });
+});
+
+describe('List decimal markers', () => {
+  function markerOf(label: string): HTMLElement {
+    // eslint-disable-next-line testing-library/no-node-access -- the marker is presentational, so there is no query for it
+    return assertNonNull(itemOf(label).querySelector('span'));
+  }
+
+  it.each([
+    {count: 12, start: 1},
+    {count: 4, start: 98},
+    {count: 2, start: 9999},
+  ])(
+    'lines up $count markers from $start clear of the labels',
+    ({count, start}) => {
+      const labels = Array.from({length: count}, (_, index) => `Step ${index}`);
+      render(
+        <List listStyle="decimal" start={start}>
+          {labels.map(label => (
+            <ListItem data-testid={label} key={label} label={label} />
+          ))}
+        </List>,
+      );
+
+      const end = boxOf(markerOf(labels[0])).right;
+      for (const label of labels) {
+        const marker = markerOf(label);
+        expect(getComputedStyle(marker).textAlign).toBe('end');
+        expect(marker.scrollWidth).toBeLessThanOrEqual(marker.clientWidth);
+        expect(boxOf(marker).right).toBeCloseTo(end);
+        expect(end).toBeLessThan(boxOf(screen.getByText(label)).left);
+      }
+    },
+  );
 });

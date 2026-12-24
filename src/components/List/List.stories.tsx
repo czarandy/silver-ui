@@ -169,6 +169,21 @@ export const OrderedWithStart: Story = {
   ),
 };
 
+/**
+ * Markers are end-aligned in a slot sized for the largest number, so the
+ * periods line up and the labels start at the same place.
+ */
+export const OrderedWithManyItems: Story = {
+  args: {listStyle: 'decimal'},
+  render: args => (
+    <List {...args} header="Release checklist">
+      {Array.from({length: 12}, (_, index) => (
+        <ListItem key={index} label={`Step ${index + 1}`} />
+      ))}
+    </List>
+  ),
+};
+
 export const MixedContent: Story = {
   render: () => (
     <List hasDividers>

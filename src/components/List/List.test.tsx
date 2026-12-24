@@ -92,6 +92,27 @@ describe('List', () => {
     expect(screen.getByRole('list')).toHaveAttribute('start', '3');
   });
 
+  it.each([
+    {count: 9, expected: '2', start: undefined},
+    {count: 10, expected: '3', start: undefined},
+    {count: 3, expected: '4', start: -10},
+  ])(
+    'sizes markers for $count items starting at $start',
+    ({count, expected, start}) => {
+      render(
+        <List listStyle="decimal" start={start}>
+          {Array.from({length: count}, (_, index) => (
+            <ListItem key={index} label={`Item ${index}`} />
+          ))}
+        </List>,
+      );
+
+      expect(
+        screen.getByRole('list').style.getPropertyValue('--list-marker-ch'),
+      ).toBe(expected);
+    },
+  );
+
   it('passes state and slots through list items', () => {
     render(
       <List hasDividers>
