@@ -564,6 +564,17 @@ describe('Lightbox', () => {
     const {rerender} = render(
       <Lightbox
         index={1}
+        isOpen={false}
+        media={media}
+        onOpenChange={() => {}}
+      />,
+    );
+
+    expect(preloadedSources).toEqual([]);
+
+    rerender(
+      <Lightbox
+        index={1}
         isOpen
         media={[media[0], media[1], video]}
         onOpenChange={() => {}}
@@ -599,6 +610,21 @@ describe('Lightbox', () => {
       'src',
       '/captions.vtt',
     );
+  });
+
+  it('unmounts media while closed so videos stop playing', () => {
+    const {rerender} = render(
+      <Lightbox isOpen={false} media={video} onOpenChange={() => {}} />,
+    );
+    const queryVideo = () =>
+      screen.queryByLabelText('Demo video', {selector: 'video'});
+    expect(queryVideo()).not.toBeInTheDocument();
+
+    rerender(<Lightbox isOpen media={video} onOpenChange={() => {}} />);
+    expect(queryVideo()).toBeInTheDocument();
+
+    rerender(<Lightbox isOpen={false} media={video} onOpenChange={() => {}} />);
+    expect(queryVideo()).not.toBeInTheDocument();
   });
 
   it('embeds PDFs with a link fallback', () => {
