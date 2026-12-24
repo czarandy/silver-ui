@@ -516,6 +516,28 @@ describe('Toolbar', () => {
 
       expect(screen.getByRole('button', {name: 'Widget'})).toHaveFocus();
     });
+
+    it('does not make the hidden input of a form control its tab stop', async () => {
+      const user = userEvent.setup();
+      render(
+        <Toolbar
+          endContent={<Button label="Save" />}
+          label="Filters"
+          startContent={
+            <Select
+              htmlName="status"
+              label="Status"
+              onChange={() => {}}
+              options={['Open', 'Closed']}
+              value="Open"
+            />
+          }
+        />,
+      );
+
+      await user.tab();
+      expect(screen.getByRole('combobox', {name: 'Status'})).toHaveFocus();
+    });
   });
 
   describe('size cascading', () => {
@@ -545,28 +567,6 @@ describe('Toolbar', () => {
       expect(screen.getByRole('button', {name: 'Save'})).toHaveClass(
         'silver-h_component.sm',
       );
-    });
-
-    it('does not make the hidden input of a form control its tab stop', async () => {
-      const user = userEvent.setup();
-      render(
-        <Toolbar
-          endContent={<Button label="Save" />}
-          label="Filters"
-          startContent={
-            <Select
-              htmlName="status"
-              label="Status"
-              onChange={() => {}}
-              options={['Open', 'Closed']}
-              value="Open"
-            />
-          }
-        />,
-      );
-
-      await user.tab();
-      expect(screen.getByRole('combobox', {name: 'Status'})).toHaveFocus();
     });
 
     it('cascades size through ButtonGroup', () => {
