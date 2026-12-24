@@ -227,12 +227,14 @@ export function DropdownMenu({
     }
   }
 
+  // Stable, so that the menu context does not change on every render.
+  const handleHide = useCallback(() => onOpenChange?.(false), [onOpenChange]);
   const popover = usePopover({
     'aria-labelledby': triggerId,
     getInitialFocus: getInitialMenuItem,
     hasAutoFocus,
     hasCloseButton: false,
-    onHide: () => onOpenChange?.(false),
+    onHide: handleHide,
     onShow: () => onOpenChange?.(true),
     role: 'menu',
   });
@@ -265,8 +267,7 @@ export function DropdownMenu({
   const mergedRef = useMergeRefs(ref, triggerRef, popover.triggerRef);
 
   const handleTriggerKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
-    // Keys pressed in a control nested in the trigger belong to that control.
-    if (event.defaultPrevented || event.target !== event.currentTarget) {
+    if (event.defaultPrevented) {
       return;
     }
 

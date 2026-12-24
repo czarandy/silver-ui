@@ -12,12 +12,14 @@ import {createRef, useState} from 'react';
 import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {Avatar} from 'components/Avatar';
 import {Button} from 'components/Button';
+import {Clickable} from 'components/Clickable';
 import {Divider} from 'components/Divider';
 import {
   DropdownMenu,
   type DropdownMenuButtonProps,
   type DropdownMenuTriggerProps,
 } from 'components/DropdownMenu/DropdownMenu';
+import {useDropdownMenuContext} from 'components/DropdownMenu/DropdownMenuContext';
 import {DropdownMenuItem} from 'components/DropdownMenu/DropdownMenuItem';
 import {assertNonNull} from 'internal/testHelpers';
 
@@ -1246,6 +1248,34 @@ describe('DropdownMenu trigger', () => {
     ).toBeInTheDocument();
   });
 
+  it('opens from a Clickable, which announces and names the menu', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu
+        hasAutoFocus={false}
+        items={items}
+        trigger={props => (
+          <Clickable {...props} label="Account">
+            <Avatar name="Ada Lovelace" />
+          </Clickable>
+        )}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', {name: 'Account'});
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger).toHaveAttribute('aria-controls');
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen.getByRole('menu', {hidden: true, name: 'Account'}),
+    ).toBeInTheDocument();
+    await user.keyboard('{ArrowDown}');
+    expect(
+      screen.getByRole('menuitem', {hidden: true, name: 'Profile'}),
+    ).toHaveFocus();
+  });
+
   it('applies the top-level onClick, ref and data-testid to the control', async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
@@ -1334,6 +1364,41 @@ it('names the menu after the default button, keeping its id', () => {
   expect(
     screen.getByRole('menu', {hidden: true, name: 'Actions'}),
   ).toBeInTheDocument();
+});
+
+it('does not open from a disabled button that stays focusable', async () => {
+  const user = userEvent.setup();
+  render(
+    <DropdownMenu
+      button={{isDisabled: true, label: 'Actions', tooltip: 'No access'}}
+      items={[{label: 'Edit'}]}
+    />,
+  );
+
+  const trigger = screen.getByRole('button', {name: 'Actions'});
+  expect(trigger).toHaveAttribute('aria-disabled', 'true');
+  await user.click(trigger);
+  expect(trigger).toHaveAttribute('aria-expanded', 'false');
+});
+
+it('does not re-render unchanged items when it re-renders', async () => {
+  const user = userEvent.setup();
+  const onRender = vi.fn();
+  function Probe(): React.JSX.Element {
+    useDropdownMenuContext();
+    onRender();
+    return <DropdownMenuItem label="Edit" />;
+  }
+  const children = <Probe />;
+  const {rerender} = render(
+    <DropdownMenu button={{label: 'Actions'}}>{children}</DropdownMenu>,
+  );
+  await user.click(screen.getByRole('button', {name: 'Actions'}));
+  onRender.mockClear();
+
+  rerender(<DropdownMenu button={{label: 'Options'}}>{children}</DropdownMenu>);
+  expect(screen.getByRole('button', {name: 'Options'})).toBeInTheDocument();
+  expect(onRender).not.toHaveBeenCalled();
 });
 
 it('reports open changes while uncontrolled', async () => {
