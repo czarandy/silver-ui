@@ -410,6 +410,12 @@ export {
   type BadgeStatusColor,
 } from 'components/Badge';
 export {
+  BadgeSelect,
+  type BadgeSelectOptionData,
+  type BadgeSelectOptionDefinition,
+  type BadgeSelectProps,
+} from 'components/BadgeSelect';
+export {
   Card,
   type CardColor,
   type CardProps,

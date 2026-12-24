@@ -111,7 +111,7 @@ export const selectMenuRecipe = sva({
 export type SelectMenuVariants = RecipeVariantProps<typeof selectMenuRecipe>;
 
 export const selectTriggerRecipe = sva({
-  slots: ['wrapper', 'trigger', 'label'],
+  slots: ['wrapper', 'trigger', 'label', 'chevron'],
   base: {
     wrapper: {
       cursor: 'pointer',
@@ -141,6 +141,12 @@ export const selectTriggerRecipe = sva({
       overflow: 'hidden',
       textOverflow: 'ellipsis',
       whiteSpace: 'nowrap',
+    },
+    chevron: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      flexShrink: 0,
+      color: 'fg.muted',
     },
   },
   variants: {
@@ -182,6 +188,32 @@ export const selectTriggerRecipe = sva({
           ...getButtonSurfaceStyles('secondary'),
         },
       },
+      // Private to BadgeSelect. The wrapper's surface, height, and text styles
+      // come from badgeRecipe rather than inputRecipe.
+      badge: {
+        wrapper: {
+          maxW: 'full',
+          transitionProperty: 'filter',
+          transitionDuration: 'fast',
+          _hover: {filter: 'brightness(0.95)'},
+          _focusWithin: {
+            outlineWidth: 'focus',
+            outlineStyle: 'solid',
+            outlineColor: 'primary',
+            outlineOffset: 'focusOffsetLoose',
+          },
+        },
+        trigger: {
+          fontSize: 'inherit',
+          fontWeight: 'inherit',
+          // The badge's line height of 1 would clip descenders in the label,
+          // which hides its overflow to truncate.
+          lineHeight: 'normal',
+        },
+        // Matches the optical centering of Badge's own label.
+        label: {paddingBottom: '1px'},
+        chevron: {color: 'inherit'},
+      },
     },
     isDisabled: {
       true: {wrapper: {cursor: 'not-allowed'}},
@@ -200,6 +232,20 @@ export const selectTriggerRecipe = sva({
     },
   },
   compoundVariants: [
+    {
+      variant: 'badge',
+      isDisabled: true,
+      css: {wrapper: {opacity: 0.55, _hover: {filter: 'none'}}},
+    },
+    {
+      variant: 'badge',
+      isReadOnly: true,
+      css: {
+        wrapper: {_hover: {filter: 'none'}},
+        // Nothing to edit, so it reads as a plain badge.
+        chevron: {display: 'none'},
+      },
+    },
     {
       variant: 'ghost',
       isDisabled: true,

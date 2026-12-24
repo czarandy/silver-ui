@@ -234,6 +234,7 @@ mode details, scoped theming examples, and per-instance overrides.
 ### Forms
 
 - **AutocompleteInput** — searchable autocomplete input (combobox)
+- **BadgeSelect** — colored badge that opens a single-select list for editing a status or priority inline
 - **CheckboxGroup** — controlled checkbox group for multi-value selection
 - **CheckboxInput** — checkbox with label and description
 - **ColorSwatchPicker** — swatch picker for the named theme palette
