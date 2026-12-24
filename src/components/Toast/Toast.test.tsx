@@ -1,7 +1,15 @@
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {useEffect, useRef, useState} from 'react';
-import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {Button} from 'components/Button';
 import {Dialog} from 'components/Dialog/Dialog';
 import {Toast} from 'components/Toast/Toast';
@@ -36,7 +44,14 @@ beforeAll(() => {
   });
 });
 
+// jsdom reports an unfocused document until an element is focused, which would
+// keep every auto-hide timer paused.
+beforeEach(() => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+});
+
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -744,6 +759,80 @@ describe('Toast', () => {
     vi.useRealTimers();
   });
 
+  describe('while the window is in the background', () => {
+    function setupToast(): ReturnType<typeof vi.fn> {
+      const onDismiss = vi.fn();
+      render(
+        <Toast
+          autoHideDuration={5000}
+          body="Saved"
+          isAutoHide
+          onDismiss={onDismiss}
+          type="info"
+        />,
+      );
+      return onDismiss;
+    }
+
+    async function advance(milliseconds: number): Promise<void> {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(milliseconds);
+      });
+    }
+
+    function setWindowFocused(isFocused: boolean): void {
+      vi.spyOn(document, 'hasFocus').mockReturnValue(isFocused);
+      fireEvent(window, new FocusEvent(isFocused ? 'focus' : 'blur'));
+    }
+
+    function setDocumentVisible(isVisible: boolean): void {
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(!isVisible);
+      fireEvent(document, new Event('visibilitychange'));
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    it.each([
+      ['window is unfocused', setWindowFocused],
+      ['document is hidden', setDocumentVisible],
+    ])('holds a toast raised while the %s', async (_, setForeground) => {
+      setForeground(false);
+      const onDismiss = setupToast();
+
+      await advance(10000);
+      expect(onDismiss).not.toHaveBeenCalled();
+
+      setForeground(true);
+      // Regained focus is reported on the next animation frame.
+      await advance(16);
+      await advance(4900);
+      expect(onDismiss).not.toHaveBeenCalled();
+      await advance(200);
+      expect(onDismiss).toHaveBeenCalledWith('auto');
+    });
+
+    it.each([
+      ['window loses focus', setWindowFocused],
+      ['document is hidden', setDocumentVisible],
+    ])('pauses a running timer when the %s', async (_, setForeground) => {
+      const onDismiss = setupToast();
+
+      await advance(2000);
+      setForeground(false);
+      await advance(10000);
+      expect(onDismiss).not.toHaveBeenCalled();
+
+      setForeground(true);
+      await advance(16);
+      await advance(2900);
+      expect(onDismiss).not.toHaveBeenCalled();
+      await advance(200);
+      expect(onDismiss).toHaveBeenCalledWith('auto');
+    });
+  });
+
   it('calls onHide once when a toast is dismissed repeatedly', async () => {
     const user = userEvent.setup();
     const onHide = vi.fn();
@@ -877,10 +966,6 @@ describe('Toast', () => {
 });
 
 describe('ToastViewport top layer ordering', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   function spyOnPopover() {
     const events: string[] = [];
     const show = vi
@@ -1044,10 +1129,6 @@ describe('ToastViewport top layer ordering', () => {
 });
 
 describe('ToastViewport modal hosting', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   /**
    * An app with a toast trigger and two dialogs, the second opened from inside
    * the first. Every control stays reachable from the test even though a real
