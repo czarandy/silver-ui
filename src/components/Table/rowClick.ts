@@ -5,14 +5,25 @@ import {mergeRefs} from 'internal/mergeRefs';
 import {css} from 'styled-system/css';
 
 /**
- * Pointer affordance shared by every plugin that makes whole rows clickable.
- * Applied only while the row contains the plugin's control (its link or
- * expander), so a row without one looks as inert as it is, even when a memoized
- * row does not re-render. Control cells keep the normal cursor. Hover fill
- * stays with the table's `hasHover` option.
+ * Pointer affordance for rows that expand on click. A row shows the pointer
+ * only while it contains the expander (marked `data-table-row-expander`), so the
+ * cursor stays right when a memoized row does not re-render. Control cells keep
+ * the normal cursor. Hover fill stays with the table's `hasHover` option.
  */
-export const clickableRowClassName = css({
-  '&:has([data-table-row-link], [data-table-row-expander])': {
+export const expandableRowClassName = css({
+  '&:has([data-table-row-expander])': {
+    cursor: 'pointer',
+    '& > .silver-table-row-control-cell': {cursor: 'auto'},
+  },
+});
+
+/**
+ * Pointer affordance for rows with a row link. A row shows the pointer only
+ * while it contains the link (marked `data-table-row-link`), so a row whose link
+ * column is hidden or empty looks as inert as it is.
+ */
+export const linkedRowClassName = css({
+  '&:has([data-table-row-link])': {
     cursor: 'pointer',
     '& > .silver-table-row-control-cell': {cursor: 'auto'},
   },

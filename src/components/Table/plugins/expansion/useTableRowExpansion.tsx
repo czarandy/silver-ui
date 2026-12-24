@@ -16,8 +16,8 @@ import {defaultCellRenderer, pixel} from 'components/Table/columnUtils';
 import {markColumnWrapper} from 'components/Table/columnWrapperOrder';
 import {rowExpansionRecipe} from 'components/Table/plugins/expansion/RowExpansion.recipe';
 import {
-  clickableRowClassName,
   createRowClickRef,
+  expandableRowClassName,
   registerRowClickPlugin,
   rowControlCellClassName,
 } from 'components/Table/rowClick';
@@ -474,7 +474,7 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
 
         return {
           ...props,
-          className: cx(props.className, clickableRowClassName),
+          className: cx(props.className, expandableRowClassName),
           ref: createRowClickRef(
             'row expansion (hasRowClickExpansion)',
             () => ({

@@ -6,8 +6,8 @@ import {defaultCellRenderer} from 'components/Table/columnUtils';
 import {markColumnWrapper} from 'components/Table/columnWrapperOrder';
 import {renderDefaultCellContent} from 'components/Table/renderDefaultCellContent';
 import {
-  clickableRowClassName,
   createRowClickRef,
+  linkedRowClassName,
   registerRowClickPlugin,
   rowControlCellClassName,
 } from 'components/Table/rowClick';
@@ -260,7 +260,7 @@ export function useTableRowLink<T extends Record<string, unknown>>(
         };
         return {
           ...props,
-          className: cx(props.className, clickableRowClassName),
+          className: cx(props.className, linkedRowClassName),
           ref: createRowClickRef(
             'row link (useTableRowLink)',
             () => ({
