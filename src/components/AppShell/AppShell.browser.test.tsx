@@ -8,12 +8,15 @@ const getHeaderHeight = () =>
     .style.getPropertyValue('--appshell-header-height');
 
 describe('AppShell header height', () => {
-  it('follows a header that is added and removed after the first render', async () => {
-    const renderShell = (banner?: React.ReactNode) => (
+  it('follows the header and height mode after the first render', async () => {
+    const renderShell = (
+      banner?: React.ReactNode,
+      height: 'auto' | 'fill' = 'auto',
+    ) => (
       <AppShell
         banner={banner}
         data-testid="shell"
-        height="auto"
+        height={height}
         sideNav={<nav>Side nav</nav>}>
         Content
       </AppShell>
@@ -25,6 +28,11 @@ describe('AppShell header height', () => {
     await waitFor(() =>
       expect(Number.parseFloat(getHeaderHeight())).toBeGreaterThanOrEqual(40),
     );
+
+    rerender(renderShell(<div style={{height: 40}}>Banner</div>, 'fill'));
+    expect(getHeaderHeight()).toBe('');
+    rerender(renderShell(<div style={{height: 40}}>Banner</div>));
+    await waitFor(() => expect(getHeaderHeight()).not.toBe(''));
 
     rerender(renderShell());
     expect(getHeaderHeight()).toBe('');
