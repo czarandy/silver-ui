@@ -34,6 +34,7 @@ export interface KbdProps {
    * up, down, left, right, plus.
    *
    * Modifiers render as symbols on Apple platforms and as text elsewhere.
+   * `meta` is display-only; `useHotkey` does not support it.
    */
   keys: string;
   /**
@@ -70,6 +71,7 @@ const keyDisplay = new Map<string, string>([
 ]);
 
 const appleKeyDisplay = new Map<string, string>([
+  ...keyDisplay,
   ['alt', '⌥'],
   ['ctrl', '⌃'],
   ['meta', '⌘'],
@@ -95,6 +97,7 @@ const keyLabel = new Map<string, string>([
 ]);
 
 const appleKeyLabel = new Map<string, string>([
+  ...keyLabel,
   ['meta', 'Command'],
   ['mod', 'Command'],
 ]);
@@ -114,19 +117,11 @@ function useIsMac(): boolean {
 }
 
 function getKeyDisplay(key: string, isMac: boolean): string {
-  return (
-    (isMac ? appleKeyDisplay.get(key) : undefined) ??
-    keyDisplay.get(key) ??
-    key.toUpperCase()
-  );
+  return (isMac ? appleKeyDisplay : keyDisplay).get(key) ?? key.toUpperCase();
 }
 
 function getKeyLabel(key: string, isMac: boolean): string {
-  return (
-    (isMac ? appleKeyLabel.get(key) : undefined) ??
-    keyLabel.get(key) ??
-    key.toUpperCase()
-  );
+  return (isMac ? appleKeyLabel : keyLabel).get(key) ?? key.toUpperCase();
 }
 
 /**

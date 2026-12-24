@@ -42,17 +42,6 @@ describe('Kbd', () => {
     expect(screen.getByText('K')).toBeInTheDocument();
   });
 
-  it('renders mod as command on Mac platforms', () => {
-    Object.defineProperty(navigator, 'platform', {
-      configurable: true,
-      value: 'MacIntel',
-    });
-
-    render(<Kbd keys="mod" />);
-
-    expect(screen.getByText('⌘')).toBeInTheDocument();
-  });
-
   describe('client-hints platform detection', () => {
     afterEach(() => {
       vi.unstubAllGlobals();
@@ -92,10 +81,12 @@ describe('Kbd', () => {
   });
 
   it.each([
+    ['mod', 'MacIntel', '⌘', 'Command'],
     ['ctrl', 'MacIntel', '⌃', 'Control'],
     ['alt', 'MacIntel', '⌥', 'Alt'],
     ['shift', 'MacIntel', '⇧', 'Shift'],
     ['meta', 'MacIntel', '⌘', 'Command'],
+    ['mod', 'Win32', 'Ctrl', 'Control'],
     ['ctrl', 'Win32', 'Ctrl', 'Control'],
     ['alt', 'Win32', 'Alt', 'Alt'],
     ['shift', 'Win32', 'Shift', 'Shift'],
@@ -149,17 +140,6 @@ describe('Kbd', () => {
     expect(
       screen.getByRole('img', {name: 'Control+Shift+K'}),
     ).toBeInTheDocument();
-  });
-
-  it('exposes Command in the accessible name for mod on Mac', () => {
-    Object.defineProperty(navigator, 'platform', {
-      configurable: true,
-      value: 'MacIntel',
-    });
-
-    render(<Kbd keys="mod+k" />);
-
-    expect(screen.getByRole('img', {name: 'Command+K'})).toBeInTheDocument();
   });
 
   it('exposes Control in the accessible name for mod on non-Mac', () => {
@@ -230,18 +210,6 @@ describe('Kbd', () => {
 
     const arrows = screen.getAllByText('↑');
     expect(arrows).toHaveLength(2);
-  });
-
-  it('renders mod as Ctrl on explicitly non-Mac platforms', () => {
-    Object.defineProperty(navigator, 'platform', {
-      configurable: true,
-      value: 'Win32',
-    });
-
-    render(<Kbd keys="mod" />);
-
-    expect(screen.getByText('Ctrl')).toBeInTheDocument();
-    expect(screen.getByRole('img', {name: 'Control'})).toBeInTheDocument();
   });
 
   it('forwards className, style, data-testid, and ref', () => {
