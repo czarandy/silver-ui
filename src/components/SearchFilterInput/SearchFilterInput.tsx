@@ -331,7 +331,9 @@ export function SearchFilterInput({
     ) => {
       if (change.type === 'remove') {
         const index = change.item.auxiliaryData?.filterIndex;
-        if (index != null) {
+        if (index != null && filters[index].isReadOnly !== true) {
+          // An open editor's filter may be gone or at a new index.
+          setPopoverState({type: 'idle'});
           onChange(
             filters.filter((_, i) => i !== index),
             'remove',
@@ -342,7 +344,6 @@ export function SearchFilterInput({
       }
 
       if (change.type === 'remove-all') {
-        // An open editor may point at a filter that is going away.
         setPopoverState({type: 'idle'});
         onChange(
           filters.filter(filter => filter.isReadOnly === true),
@@ -575,6 +576,8 @@ export function SearchFilterInput({
           }
           handleRef={tagsInputRef}
           hasAutoFocus={hasAutoFocus}
+          // An empty field still passes `hasClear`, so TagsInput can reserve space
+          // for the button.
           hasClear={
             hasClear &&
             !isReadOnly &&
