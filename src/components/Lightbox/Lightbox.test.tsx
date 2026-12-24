@@ -1,4 +1,4 @@
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {useState} from 'react';
 import {
@@ -185,9 +185,10 @@ describe('Lightbox', () => {
       />,
     );
 
-    expect(
-      screen.queryByRole('button', {name: 'Previous'}),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'Previous'})).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     fireEvent.keyDown(screen.getByRole('dialog'), {key: 'ArrowLeft'});
     expect(onIndexChange).not.toHaveBeenCalled();
 
@@ -207,9 +208,10 @@ describe('Lightbox', () => {
       />,
     );
 
-    expect(
-      screen.queryByRole('button', {name: 'Next'}),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'Next'})).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     await user.click(screen.getByRole('button', {name: 'Previous'}));
     expect(onIndexChange).toHaveBeenLastCalledWith(1);
   });
@@ -348,6 +350,28 @@ describe('Lightbox', () => {
       });
     });
 
+    it('announces nothing when an open gallery is emptied or refilled', async () => {
+      const {rerender} = render(
+        <Lightbox index={2} isOpen media={media} onOpenChange={() => {}} />,
+      );
+      for (const nextMedia of [[], media]) {
+        rerender(
+          <Lightbox
+            index={2}
+            isOpen
+            media={nextMedia}
+            onOpenChange={() => {}}
+          />,
+        );
+        // Announcements land after a short delay.
+        await act(
+          async () =>
+            new Promise<void>(resolve => void setTimeout(resolve, 200)),
+        );
+        expect(screen.queryByText(/\d of \d/)).not.toBeInTheDocument();
+      }
+    });
+
     it('clears the announcement when closed and does not announce on reopen', async () => {
       const user = userEvent.setup();
 
@@ -455,6 +479,68 @@ describe('Lightbox', () => {
     fireEvent.pointerMove(window, {clientX: 20, clientY: 10});
 
     expect(image).toHaveStyle({transform: 'scale(2) translate(10px, 5px)'});
+  });
+
+  it('keeps keyboard navigation working after reaching the last item', async () => {
+    const user = userEvent.setup();
+    render(
+      <Lightbox
+        defaultIndex={1}
+        isOpen
+        media={media}
+        onOpenChange={() => {}}
+      />,
+    );
+
+    const next = screen.getByRole('button', {name: 'Next'});
+    await user.click(next);
+    expect(screen.getByAltText('Third image')).toBeInTheDocument();
+    expect(next).toHaveFocus();
+
+    await user.keyboard('{ArrowLeft}');
+    expect(screen.getByAltText('Second image')).toBeInTheDocument();
+  });
+
+  it('does not pan with a secondary button', () => {
+    render(
+      <Lightbox hasZoom isOpen media={media[0]} onOpenChange={() => {}} />,
+    );
+    const image = screen.getByAltText('First image');
+    const viewport = getMediaViewport(image);
+    fireEvent.doubleClick(viewport);
+    fireEvent.pointerDown(viewport, {button: 2, clientX: 0, clientY: 0});
+    fireEvent.pointerMove(window, {clientX: 30, clientY: 40});
+
+    expect(image).toHaveStyle({transform: 'scale(2) translate(0px, 0px)'});
+  });
+
+  it('stops panning when the pointer is cancelled', () => {
+    render(
+      <Lightbox hasZoom isOpen media={media[0]} onOpenChange={() => {}} />,
+    );
+    const image = screen.getByAltText('First image');
+    const viewport = getMediaViewport(image);
+    fireEvent.doubleClick(viewport);
+    fireEvent.pointerDown(viewport, {clientX: 0, clientY: 0});
+    fireEvent.pointerCancel(window);
+    fireEvent.pointerMove(window, {clientX: 30, clientY: 40});
+
+    expect(image).toHaveStyle({transform: 'scale(2) translate(0px, 0px)'});
+  });
+
+  it.each([
+    ['zoom is turned off', {hasZoom: false, media: media[0]}],
+    ['the source changes', {hasZoom: true, media: {...media[0], src: '/b'}}],
+  ])('resets zoom when %s', (_, nextProps) => {
+    const {rerender} = render(
+      <Lightbox hasZoom isOpen media={media[0]} onOpenChange={() => {}} />,
+    );
+    const image = screen.getByAltText('First image');
+    fireEvent.doubleClick(getMediaViewport(image));
+    expect(image.style.transform).toContain('scale(2)');
+
+    rerender(<Lightbox isOpen onOpenChange={() => {}} {...nextProps} />);
+    expect(image.style.transform).toHaveLength(0);
   });
 
   it('resets zoom and pan when navigating', () => {
