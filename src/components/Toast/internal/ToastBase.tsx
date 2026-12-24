@@ -87,6 +87,11 @@ const assertiveTypes: Partial<Record<ToastType, true>> = {
 
 interface ToastBaseProps extends ToastProps {
   /**
+   * Called when the focused control was removed and focus is now outside the
+   * toast, which fires no blur event.
+   */
+  onFocusLost?: () => void;
+  /**
    * Changing this restarts the auto-hide timer, as `ToastViewport` does when
    * a toast is updated in place.
    * @default 0
@@ -108,6 +113,7 @@ export function ToastBase({
   isExiting = false,
   isPaused = false,
   onDismiss: onDismissFromProps,
+  onFocusLost,
   ref,
   revision = 0,
   style,
@@ -198,7 +204,8 @@ export function ToastBase({
 
   // Removing the focused element fires no blur React can see, so focus would
   // fall to the body, for instance when an update drops the control the user
-  // was on. Keep it in the toast, on the dismiss button.
+  // was on. Keep it in the toast, on the dismiss button, unless something else
+  // has already taken it.
   useIsomorphicLayoutEffect(() => {
     const lastFocused = lastFocusedRef.current;
     const root = rootRef.current;
@@ -209,6 +216,9 @@ export function ToastBase({
     const {activeElement, body} = root.ownerDocument;
     if (activeElement == null || activeElement === body) {
       dismissButtonRef.current?.focus({preventScroll: true});
+    } else if (!root.contains(activeElement)) {
+      removePauseReason('focus');
+      onFocusLost?.();
     }
   });
 

@@ -1,6 +1,13 @@
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {useEffect, useRef, useState} from 'react';
+import {
+  createRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
 import {
   afterEach,
   beforeAll,
@@ -118,6 +125,66 @@ function SameTickDismissFixture({
       }}
     />
   );
+}
+
+function MoveFocusFixture(): React.JSX.Element {
+  const toast = useToast();
+  const [isEditing, setIsEditing] = useState(false);
+  const show = (): void => {
+    toast({
+      autoHideDuration: 2000,
+      body: 'Item deleted',
+      endContent: (
+        <Button
+          label="Edit"
+          onClick={() => {
+            toast({autoHideDuration: 2000, body: 'Editing', uniqueID: 'item'});
+            setIsEditing(true);
+          }}
+        />
+      ),
+      uniqueID: 'item',
+    });
+  };
+  return (
+    <>
+      <Button label="Show" onClick={show} />
+      {/* eslint-disable-next-line jsx-a11y-x/no-autofocus -- moves focus in the commit that removes the toast's button */}
+      {isEditing ? <input aria-label="Name" autoFocus /> : null}
+    </>
+  );
+}
+
+function MoveFocusFromToastFixture({
+  onDismiss,
+}: {
+  onDismiss: () => void;
+}): React.JSX.Element {
+  const [isEditing, setIsEditing] = useState(false);
+  return (
+    <>
+      {/* eslint-disable-next-line jsx-a11y-x/no-autofocus -- moves focus in the commit that removes the toast's button */}
+      {isEditing ? <input aria-label="Name" autoFocus /> : null}
+      <Toast
+        autoHideDuration={2000}
+        body="Item deleted"
+        endContent={
+          isEditing ? null : (
+            <Button label="Edit" onClick={() => setIsEditing(true)} />
+          )
+        }
+        isAutoHide
+        onDismiss={onDismiss}
+        type="info"
+      />
+    </>
+  );
+}
+
+function ToastFnFixture({toastRef}: {toastRef: Ref<ShowToastFn>}): null {
+  const toast = useToast();
+  useImperativeHandle(toastRef, () => toast, [toast]);
+  return null;
 }
 
 function DismissFnFixture({
@@ -702,6 +769,87 @@ describe('Toast', () => {
 
     expect(onHide).toHaveBeenCalledExactlyOnceWith('manual');
     expect(screen.queryByText('Short-lived')).not.toBeInTheDocument();
+  });
+
+  it('resumes auto-hide when its focused control is removed as focus moves elsewhere', async () => {
+    vi.useFakeTimers();
+    const onDismiss = vi.fn();
+    render(<MoveFocusFromToastFixture onDismiss={onDismiss} />);
+
+    const edit = screen.getByRole('button', {name: 'Edit'});
+    act(() => edit.focus());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(onDismiss).not.toHaveBeenCalled();
+
+    fireEvent.click(edit);
+    expect(screen.getByRole('textbox', {name: 'Name'})).toHaveFocus();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    expect(onDismiss).toHaveBeenCalledExactlyOnceWith('auto');
+  });
+
+  it.each([
+    {expected: 'resumes', focused: 'dismissed', name: 'First'},
+    {expected: 'keeps pausing', focused: 'other', name: 'Second'},
+  ])(
+    '$expected the other toasts when one is dismissed with the $focused one focused',
+    async ({focused, name}) => {
+      vi.useFakeTimers();
+      const toastRef = createRef<ShowToastFn>();
+      render(
+        <ToastViewport isTopLayer={false}>
+          <ToastFnFixture toastRef={toastRef} />
+        </ToastViewport>,
+      );
+      let dismissFirst: ToastDismissFn | undefined;
+      act(() => {
+        dismissFirst = toastRef.current?.({
+          body: 'First',
+          endContent: <Button label="First action" />,
+          isAutoHide: false,
+        });
+        toastRef.current?.({
+          autoHideDuration: 2000,
+          body: 'Second',
+          endContent: <Button label="Second action" />,
+        });
+      });
+      act(() => screen.getByRole('button', {name: `${name} action`}).focus());
+
+      act(() => dismissFirst?.());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+
+      expect(screen.queryByText('First')).not.toBeInTheDocument();
+      expect(screen.queryAllByText('Second')).toHaveLength(
+        focused === 'dismissed' ? 0 : 1,
+      );
+    },
+  );
+
+  it('resumes the viewport when a focused control is removed as focus moves elsewhere', async () => {
+    vi.useFakeTimers();
+    render(
+      <ToastViewport isTopLayer={false}>
+        <MoveFocusFixture />
+      </ToastViewport>,
+    );
+    fireEvent.click(screen.getByRole('button', {name: 'Show'}));
+
+    const edit = screen.getByRole('button', {name: 'Edit'});
+    act(() => edit.focus());
+    fireEvent.click(edit);
+    expect(screen.getByRole('textbox', {name: 'Name'})).toHaveFocus();
+    expect(screen.getByText('Editing')).toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2500);
+    });
+    expect(screen.queryByText('Editing')).not.toBeInTheDocument();
   });
 
   it('auto-dismisses info toasts by default', async () => {

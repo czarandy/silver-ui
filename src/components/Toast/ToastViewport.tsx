@@ -264,6 +264,7 @@ export function ToastViewport({
   const [toasts, setToasts] = useState<ViewportToast[]>([]);
   const [exitingIds, setExitingIds] = useState<Set<string>>(() => new Set());
   const [isFocusWithinViewport, setIsFocusWithinViewport] = useState(false);
+  const focusedToastIdRef = useRef<string | null>(null);
   const toastsRef = useRef(toasts);
   // Each shown toast's revision, by id.
   const shownToastsRef = useRef<ReadonlyMap<string, number>>(new Map());
@@ -367,6 +368,10 @@ export function ToastViewport({
       }
       const {id} = entry;
       setExitingIds(previous => new Set(previous).add(id));
+      // Removing the toast fires no blur, which would leave the rest paused.
+      if (focusedToastIdRef.current === id) {
+        setIsFocusWithinViewport(false);
+      }
       const timeout = globalThis.setTimeout(() => {
         exitTimeoutsRef.current.delete(id);
         setExitingIds(previous => {
@@ -492,7 +497,10 @@ export function ToastViewport({
       )}
       data-testid={dataTestId}
       onBlurCapture={handleBlurCapture}
-      onFocusCapture={() => setIsFocusWithinViewport(true)}
+      onFocusCapture={() => {
+        focusedToastIdRef.current = null;
+        setIsFocusWithinViewport(true);
+      }}
       popover={isTopLayer ? 'manual' : undefined}
       ref={mergedRef}
       role="region"
@@ -508,7 +516,10 @@ export function ToastViewport({
               styles.wrapper,
               exitingIds.has(entry.id) ? styles.wrapperExiting : undefined,
             )}
-            key={entry.id}>
+            key={entry.id}
+            onFocusCapture={() => {
+              focusedToastIdRef.current = entry.id;
+            }}>
             <div className={styles.wrapperInner}>
               <ToastBase
                 autoHideDuration={entry.options.autoHideDuration ?? 5000}
@@ -518,6 +529,12 @@ export function ToastViewport({
                 isExiting={exitingIds.has(entry.id)}
                 isPaused={isFocusWithinViewport}
                 onDismiss={reason => removeToast(entry.id, reason)}
+                onFocusLost={() =>
+                  setIsFocusWithinViewport(
+                    viewportRef.current?.contains(document.activeElement) ===
+                      true,
+                  )
+                }
                 revision={entry.revision}
                 type={type}
               />
