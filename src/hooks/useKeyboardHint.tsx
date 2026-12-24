@@ -107,6 +107,16 @@ function releaseVisibleHint(token: object): void {
 }
 
 /**
+ * Whether `element` sits in a menu, popover, or dialog nested in `container`.
+ * Layers render inline, so DOM containment alone cannot tell. The arrow keys the
+ * hint advertises do not apply there, and it cannot be anchored there either.
+ */
+function isInNestedLayer(container: Element, element: Element): boolean {
+  const layerSelector = '[popover], dialog';
+  return element.closest(layerSelector) !== container.closest(layerSelector);
+}
+
+/**
  * Shows an ephemeral "← → to navigate" hint the first time a roving-tabindex
  * widget receives keyboard focus, teaching sighted keyboard users that arrow
  * keys move within the group. Tab lands on a single item and the arrow keys are
@@ -140,6 +150,7 @@ const useKeyboardHint = ({
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isDismissedRef = useRef(false);
   const isVisibleRef = useRef(false);
+  const itemRef = useRef<HTMLElement | null>(null);
   const tokenRef = useRef<object>({});
 
   const clearDismissTimeout = useCallback(() => {
@@ -180,6 +191,20 @@ const useKeyboardHint = ({
     }
   }, [dismiss, isEnabled]);
 
+  // React fires no blur when the focused item is removed from the DOM.
+  useEffect(() => {
+    if (!layer.isOpen) {
+      return undefined;
+    }
+    const observer = new MutationObserver(() => {
+      if (itemRef.current?.isConnected === false) {
+        dismiss();
+      }
+    });
+    observer.observe(document, {childList: true, subtree: true});
+    return () => observer.disconnect();
+  }, [dismiss, layer.isOpen]);
+
   const onFocus = useCallback(
     (event: FocusEvent<HTMLElement>) => {
       if (isDismissedRef.current || !isEnabled) {
@@ -198,7 +223,12 @@ const useKeyboardHint = ({
         return;
       }
 
+      if (isInNestedLayer(event.currentTarget, event.target)) {
+        return;
+      }
+
       claimVisibleHint(tokenRef.current, dismiss);
+      itemRef.current = event.target;
       layer.ref(event.target);
       layer.show();
       isVisibleRef.current = true;
@@ -217,10 +247,12 @@ const useKeyboardHint = ({
       }
       if (
         event.relatedTarget instanceof HTMLElement &&
-        event.currentTarget.contains(event.relatedTarget)
+        event.currentTarget.contains(event.relatedTarget) &&
+        !isInNestedLayer(event.currentTarget, event.relatedTarget)
       ) {
         // Focus stayed inside; follow it so the hint keeps pointing at the item
         // the user is actually on.
+        itemRef.current = event.relatedTarget;
         layer.ref(event.relatedTarget);
         return;
       }
