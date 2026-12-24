@@ -519,6 +519,14 @@ describe('SearchFilterInput', () => {
     await user.keyboard('{Backspace}');
 
     expect(onChange).not.toHaveBeenCalled();
+    // Announcements are written on the next frame.
+    await act(
+      async () =>
+        new Promise<void>(resolve => {
+          requestAnimationFrame(() => resolve());
+        }),
+    );
+    expect(screen.queryByText(/^Removed/)).not.toBeInTheDocument();
   });
 
   it('closes an open filter editor when a filter is removed', async () => {

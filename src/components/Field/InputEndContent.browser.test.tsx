@@ -1,4 +1,4 @@
-import {act, render, screen, waitFor} from '@testing-library/react';
+import {act, render, screen} from '@testing-library/react';
 import {useState} from 'react';
 import {describe, expect, it} from 'vitest';
 import {userEvent} from 'vitest/browser';
@@ -130,7 +130,15 @@ describe('InputEndContent', () => {
       const control = screen.getByLabelText('Value', {
         selector: 'button, input',
       });
-      await waitFor(() => expect(control).toHaveFocus());
+      // TagsInput focuses on the next frame, which can take over a second to
+      // come in CI, so wait for a frame rather than for a fixed time.
+      await act(
+        async () =>
+          new Promise<void>(resolve => {
+            requestAnimationFrame(() => resolve());
+          }),
+      );
+      expect(control).toHaveFocus();
     },
   );
 });

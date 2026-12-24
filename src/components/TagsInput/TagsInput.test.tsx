@@ -397,6 +397,79 @@ describe('TagsInput', () => {
     );
   });
 
+  describe('getIsItemRemovable', () => {
+    const getIsItemRemovable = (item: SearchableItem) => item.id !== 'ada';
+
+    it('keeps the tag on Backspace without announcing a removal', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <TagsInput
+          getIsItemRemovable={getIsItemRemovable}
+          label="Team"
+          onChange={onChange}
+          searchSource={emptySource}
+          value={[items[1], items[0]]}
+        />,
+      );
+
+      expect(
+        screen.queryByRole('button', {name: 'Remove Ada Lovelace'}),
+      ).not.toBeInTheDocument();
+      await user.click(screen.getByRole('combobox', {name: 'Team'}));
+      await user.keyboard('{Backspace}');
+
+      // Announcements are written on the next frame.
+      await act(
+        async () =>
+          new Promise<void>(resolve => {
+            requestAnimationFrame(() => resolve());
+          }),
+      );
+      expect(onChange).not.toHaveBeenCalled();
+      expect(screen.queryByText(/^Removed/)).not.toBeInTheDocument();
+    });
+
+    it('clears only the removable tags', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <TagsInput
+          getIsItemRemovable={getIsItemRemovable}
+          hasClear
+          label="Team"
+          onChange={onChange}
+          searchSource={emptySource}
+          value={items}
+        />,
+      );
+
+      await user.click(screen.getByRole('button', {name: 'Clear Team'}));
+
+      expect(onChange).toHaveBeenCalledExactlyOnceWith([items[0]], {
+        items: [items[1], items[2]],
+        type: 'remove-all',
+      });
+    });
+
+    it('hides Clear when no tag is removable', () => {
+      render(
+        <TagsInput
+          getIsItemRemovable={getIsItemRemovable}
+          hasClear
+          label="Team"
+          onChange={() => {}}
+          searchSource={emptySource}
+          value={[items[0]]}
+        />,
+      );
+
+      expect(
+        screen.queryByRole('button', {name: 'Clear Team'}),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   it('clears all tags with clear button', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

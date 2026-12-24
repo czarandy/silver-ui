@@ -331,7 +331,7 @@ export function SearchFilterInput({
     ) => {
       if (change.type === 'remove') {
         const index = change.item.auxiliaryData?.filterIndex;
-        if (index != null && filters[index].isReadOnly !== true) {
+        if (index != null) {
           // An open editor's filter may be gone or at a new index.
           setPopoverState({type: 'idle'});
           onChange(
@@ -418,6 +418,11 @@ export function SearchFilterInput({
       },
       type: 'editing',
     });
+  };
+
+  const getIsItemRemovable = (item: SearchFilterInputItem) => {
+    const index = item.auxiliaryData?.filterIndex;
+    return index == null || filters[index].isReadOnly !== true;
   };
 
   const renderTag = (item: SearchFilterInputItem, onRemove: () => void) => {
@@ -574,16 +579,10 @@ export function SearchFilterInput({
               </>
             )
           }
+          getIsItemRemovable={getIsItemRemovable}
           handleRef={tagsInputRef}
           hasAutoFocus={hasAutoFocus}
-          // An empty field still passes `hasClear`, so TagsInput can reserve space
-          // for the button.
-          hasClear={
-            hasClear &&
-            !isReadOnly &&
-            (filters.length === 0 ||
-              filters.some(filter => filter.isReadOnly !== true))
-          }
+          hasClear={hasClear}
           hasEntriesOnFocus
           isDisabled={isDisabled}
           isLabelHidden={isLabelHidden}
