@@ -383,6 +383,7 @@ export {
   type DropdownMenuOption,
   type DropdownMenuProps,
   type DropdownMenuSection,
+  type DropdownMenuTriggerProps,
 } from 'components/DropdownMenu';
 export {
   ContextMenu,
@@ -595,6 +596,7 @@ export {
   Popover,
   usePopover,
   type PopoverProps,
+  type PopoverTriggerProps,
   type UsePopoverOptions,
   type UsePopoverReturn,
 } from 'components/Popover';

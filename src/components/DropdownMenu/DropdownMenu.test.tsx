@@ -11,10 +11,12 @@ import {Edit, Trash2} from 'lucide-react';
 import {createRef, useState} from 'react';
 import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {Avatar} from 'components/Avatar';
+import {Button} from 'components/Button';
 import {Divider} from 'components/Divider';
 import {
   DropdownMenu,
   type DropdownMenuButtonProps,
+  type DropdownMenuTriggerProps,
 } from 'components/DropdownMenu/DropdownMenu';
 import {DropdownMenuItem} from 'components/DropdownMenu/DropdownMenuItem';
 import {assertNonNull} from 'internal/testHelpers';
@@ -1143,6 +1145,176 @@ describe('DropdownMenu', () => {
     );
 
     consoleError.mockRestore();
+  });
+});
+
+describe('DropdownMenu trigger', () => {
+  const items = [{label: 'Profile'}, {label: 'Sign out'}];
+
+  function renderAvatarTrigger(
+    props: DropdownMenuTriggerProps,
+  ): React.JSX.Element {
+    return (
+      <button type="button" {...props}>
+        <Avatar name="Ada Lovelace" />
+      </button>
+    );
+  }
+
+  // Popover ignores a reopen until the frame after it closes.
+  async function dismissGuardCleared(): Promise<void> {
+    await act(async () => {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    });
+  }
+
+  it('wires ARIA onto the control and names the menu after it', async () => {
+    const user = userEvent.setup();
+    render(<DropdownMenu items={items} trigger={renderAvatarTrigger} />);
+
+    const trigger = screen.getByRole('button', {name: 'Ada Lovelace'});
+    expect(screen.getAllByRole('button')).toEqual([trigger]);
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(trigger);
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const menu = screen.getByRole('menu', {
+      hidden: true,
+      name: 'Ada Lovelace',
+    });
+    expect(menu).toHaveAttribute('aria-labelledby', trigger.id);
+    expect(trigger).toHaveAttribute('aria-controls');
+
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('returns focus to the control when an item is picked or Tab is pressed', async () => {
+    const user = userEvent.setup();
+    render(<DropdownMenu items={items} trigger={renderAvatarTrigger} />);
+    const trigger = screen.getByRole('button', {name: 'Ada Lovelace'});
+    const getItem = () =>
+      screen.getByRole('menuitem', {hidden: true, name: 'Profile'});
+
+    await user.click(trigger);
+    await waitFor(() => expect(getItem()).toHaveFocus());
+    await user.keyboard('{Enter}');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+
+    await dismissGuardCleared();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(getItem()).toHaveFocus());
+    await user.keyboard('{Tab}');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('moves focus into an open menu on ArrowDown', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu
+        hasAutoFocus={false}
+        items={items}
+        trigger={renderAvatarTrigger}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', {name: 'Ada Lovelace'}));
+    await user.keyboard('{ArrowDown}');
+    expect(
+      screen.getByRole('menuitem', {hidden: true, name: 'Profile'}),
+    ).toHaveFocus();
+  });
+
+  it('opens from a silver-ui Button', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu
+        items={items}
+        trigger={props => <Button {...props} icon={Edit} label="Account" />}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', {name: 'Account'});
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen.getByRole('menu', {hidden: true, name: 'Account'}),
+    ).toBeInTheDocument();
+  });
+
+  it('applies the top-level onClick, ref and data-testid to the control', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    const ref = vi.fn();
+    const menu = (
+      <DropdownMenu
+        data-testid="account"
+        items={items}
+        onClick={onClick}
+        ref={ref}
+        trigger={props => renderAvatarTrigger(props)}
+      />
+    );
+    render(menu);
+
+    const trigger = screen.getByTestId('account');
+    await user.click(trigger);
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    // Opening re-rendered the trigger without detaching the ref.
+    expect(ref.mock.calls).toEqual([[trigger]]);
+  });
+
+  it('follows isMenuOpen while controlled', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    const {rerender} = render(
+      <DropdownMenu
+        isMenuOpen={false}
+        items={items}
+        onOpenChange={onOpenChange}
+        trigger={renderAvatarTrigger}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', {name: 'Ada Lovelace'});
+    await user.click(trigger);
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    await dismissGuardCleared();
+    rerender(
+      <DropdownMenu
+        isMenuOpen
+        items={items}
+        onOpenChange={onOpenChange}
+        trigger={renderAvatarTrigger}
+      />,
+    );
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('warns when button and trigger are both provided and uses trigger', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <DropdownMenu
+        button={{label: 'Ignored'}}
+        items={items}
+        trigger={renderAvatarTrigger}
+      />,
+    );
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('both `button` and `trigger` were provided'),
+    );
+    expect(
+      screen.queryByRole('button', {name: 'Ignored'}),
+    ).not.toBeInTheDocument();
+    warn.mockRestore();
   });
 });
 

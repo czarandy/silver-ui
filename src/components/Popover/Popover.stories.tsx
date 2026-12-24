@@ -255,6 +255,22 @@ export const Disabled: Story = {
   ),
 };
 
+export const FunctionTrigger: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Pass a function to render the trigger without a wrapper element. Spread the props it receives, including `ref`, onto one focusable control.',
+      },
+    },
+  },
+  args: {
+    content: popoverContent,
+    padding: 3,
+    children: triggerProps => <Button {...triggerProps} label="Open details" />,
+  },
+};
+
 export const NoCloseButton: Story = {
   render: args => (
     <Popover

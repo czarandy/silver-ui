@@ -34,6 +34,10 @@ export interface UsePopoverOptions {
    */
   anchorRef?: RefObject<HTMLElement | null>;
   /**
+   * Id of the element that names the popover content, such as its trigger.
+   */
+  'aria-labelledby'?: string;
+  /**
    * Accessible label for the close button rendered when `hasCloseButton` is
    * `true`. Defaults to `'Close popover'`.
    */
@@ -164,6 +168,7 @@ const styles = {
 
 export function usePopover({
   anchorRef,
+  'aria-labelledby': ariaLabelledby,
   onShow,
   onHide,
   isDismissable = true,
@@ -332,7 +337,8 @@ export function usePopover({
         <div
           aria-label={hasLabel ? label : undefined}
           aria-labelledby={
-            isTitled && !hasLabel ? dialogContextValue.titleId : undefined
+            ariaLabelledby ??
+            (isTitled && !hasLabel ? dialogContextValue.titleId : undefined)
           }
           className={hasSurface ? styles.surface : undefined}
           ref={contentRef}
@@ -366,6 +372,7 @@ export function usePopover({
       );
     },
     [
+      ariaLabelledby,
       closeButtonLabel,
       contentRef,
       dialogContextValue,
