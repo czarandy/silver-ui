@@ -6,11 +6,11 @@ import {
   useId,
   useMemo,
   useRef,
-  useState,
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
   type Ref,
+  type RefCallback,
 } from 'react';
 import {Button, type ButtonProps, type ButtonSize} from 'components/Button';
 import {DropdownMenuContext} from 'components/DropdownMenu/DropdownMenuContext';
@@ -24,10 +24,13 @@ import {
 } from 'components/DropdownMenu/menuUtils';
 import type {DropdownMenuOption} from 'components/DropdownMenu/types';
 import {Icon} from 'components/Icon';
-import {Popover, type PopoverTriggerProps} from 'components/Popover';
+import {usePopover, type UsePopoverReturn} from 'components/Popover';
+import {useControlledPopover} from 'components/Popover/useControlledPopover';
 import useMergeRefs from 'hooks/useMergeRefs';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+import {layerPlacementGapRecipe} from 'internal/layerPlacementGap.recipe';
 import type {LayerAlignment, LayerPlacement} from 'internal/useLayer';
+import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
 
 export type {
@@ -55,11 +58,13 @@ export type DropdownMenuButtonProps = DistributiveOmit<
   'data-testid'?: never;
 };
 
+type MenuAriaTriggerProps = UsePopoverReturn['triggerProps'];
+
 /**
  * Props for the control rendered by `trigger`. Spread all of them, including
  * `ref` and `id`, onto one focusable control, such as a `<button>`.
  */
-export interface DropdownMenuTriggerProps extends PopoverTriggerProps {
+export interface DropdownMenuTriggerProps extends MenuAriaTriggerProps {
   /**
    * DropdownMenu's own `data-testid`, when set.
    */
@@ -68,6 +73,19 @@ export interface DropdownMenuTriggerProps extends PopoverTriggerProps {
    * Names the menu after the control through `aria-labelledby`.
    */
   id: string;
+  /**
+   * Toggles the menu.
+   */
+  onClick: () => void;
+  /**
+   * Opens the menu with Enter and Space on a control that is not a native
+   * button, and moves focus into an open menu with ArrowDown.
+   */
+  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+  /**
+   * Positions the menu on the control.
+   */
+  ref: RefCallback<HTMLElement>;
 }
 
 export interface DropdownMenuProps {
@@ -154,34 +172,11 @@ export interface DropdownMenuProps {
 
 const styles = {
   menu: menuListRecipe(),
+  // Keeps the button at its natural size in a stretching flex or grid parent.
+  buttonWrapper: css({display: 'inline-flex'}),
 } as const;
 
 const defaultButton: DropdownMenuButtonProps = {label: 'Menu'};
-
-interface CustomTriggerProps extends DropdownMenuTriggerProps {
-  menuTriggerRef: Ref<HTMLElement>;
-  render: (props: DropdownMenuTriggerProps) => ReactNode;
-}
-
-/**
- * Calls the `trigger` render prop. A component so that the merged ref stays
- * stable across renders.
- */
-function CustomTrigger({
-  'data-testid': dataTestId,
-  menuTriggerRef,
-  ref,
-  render,
-  ...triggerProps
-}: CustomTriggerProps): ReactNode {
-  const mergedRef = useMergeRefs(ref, menuTriggerRef);
-  return render({
-    ...triggerProps,
-    // Left out when unset so that spreading keeps the control's own test ID.
-    ...(dataTestId == null ? null : {'data-testid': dataTestId}),
-    ref: mergedRef,
-  });
-}
 
 /**
  * Menu of grouped actions, opened from a button or a custom `trigger`.
@@ -206,13 +201,12 @@ export function DropdownMenu({
   style,
   trigger,
 }: DropdownMenuProps): React.JSX.Element {
-  const button = buttonProp ?? defaultButton;
-  const triggerId = useId();
-  const [internalOpen, setInternalOpen] = useState(false);
+  const button =
+    trigger == null && buttonProp != null ? buttonProp : defaultButton;
+  const generatedId = useId();
+  const triggerId = button.id ?? generatedId;
   const isControlled = isMenuOpen !== undefined;
-  const isOpen = isControlled ? isMenuOpen : internalOpen;
-  const menuSize: ButtonSize =
-    (trigger == null ? button.size : undefined) ?? 'md';
+  const menuSize: ButtonSize = button.size ?? 'md';
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLElement>(null);
 
@@ -233,13 +227,25 @@ export function DropdownMenu({
     }
   }
 
+  const popover = usePopover({
+    'aria-labelledby': triggerId,
+    getInitialFocus: getInitialMenuItem,
+    hasAutoFocus,
+    hasCloseButton: false,
+    onHide: () => onOpenChange?.(false),
+    onShow: () => onOpenChange?.(true),
+    role: 'menu',
+  });
+  useControlledPopover(popover, isMenuOpen);
+
+  const {hide: hidePopover} = popover;
   const hide = useCallback(() => {
     if (isControlled) {
       onOpenChange?.(false);
     } else {
-      setInternalOpen(false);
+      hidePopover();
     }
-  }, [isControlled, onOpenChange]);
+  }, [hidePopover, isControlled, onOpenChange]);
 
   const handleMenuKeyDown = useMenuKeyboard(menuRef, hide, triggerRef);
 
@@ -256,82 +262,84 @@ export function DropdownMenu({
     [items, children],
   );
 
-  const mergedRef = useMergeRefs(ref, triggerRef);
+  const mergedRef = useMergeRefs(ref, triggerRef, popover.triggerRef);
 
-  const focusMenuOnArrowDown = (event: KeyboardEvent<HTMLElement>): void => {
-    if (!event.defaultPrevented && isOpen && event.key === 'ArrowDown') {
+  const handleTriggerKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    // Keys pressed in a control nested in the trigger belong to that control.
+    if (event.defaultPrevented || event.target !== event.currentTarget) {
+      return;
+    }
+
+    if (event.key === 'ArrowDown' && popover.isOpen) {
       event.preventDefault();
       getInitialMenuItem(menuRef.current)?.focus();
+    } else if (
+      (event.key === 'Enter' || event.key === ' ') &&
+      // Native buttons already turn these keys into clicks.
+      event.currentTarget.tagName !== 'BUTTON'
+    ) {
+      event.preventDefault();
+      event.currentTarget.click();
     }
   };
 
+  const triggerProps: DropdownMenuTriggerProps = {
+    ...popover.triggerProps,
+    // Left out when unset so that spreading keeps the control's own test ID.
+    ...(dataTestId == null ? null : {'data-testid': dataTestId}),
+    id: triggerId,
+    onClick: () => {
+      popover.toggle();
+      onClick?.();
+    },
+    onKeyDown: handleTriggerKeyDown,
+    ref: mergedRef,
+  };
+
   return (
-    <Popover
-      alignment={alignment}
-      aria-labelledby={trigger == null ? undefined : triggerId}
-      content={
-        <DropdownMenuContext value={contextValue}>
-          {/* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- keyboard handler captures events for the parent role="menu" element */}
-          <div
-            className={cx(styles.menu, className)}
-            onClickCapture={guardMenuClick}
-            onKeyDown={handleMenuKeyDown}
-            ref={menuRef}
-            tabIndex={-1}>
-            {menuNode}
-          </div>
-        </DropdownMenuContext>
-      }
-      getInitialFocus={getInitialMenuItem}
-      hasAutoFocus={hasAutoFocus}
-      hasCloseButton={false}
-      isOpen={isOpen}
-      offsetX={offsetX}
-      offsetY={offsetY}
-      onOpenChange={(isNextOpen: boolean): void => {
-        if (isControlled) {
-          onOpenChange?.(isNextOpen);
-        } else {
-          setInternalOpen(isNextOpen);
-        }
-      }}
-      placement={placement}
-      role="menu"
-      style={{width: formatMenuWidth(menuWidth), ...style}}>
+    <>
       {trigger == null ? (
-        <Button
-          {...button}
-          data-testid={dataTestId}
-          endContent={
-            hasChevron ? <Icon icon={ChevronDown} size="sm" /> : undefined
-          }
-          onClick={onClick}
-          onKeyDown={event => {
-            button.onKeyDown?.(event);
-            focusMenuOnArrowDown(event);
-          }}
-          ref={mergedRef}
-        />
-      ) : (
-        popoverTriggerProps => (
-          <CustomTrigger
-            {...popoverTriggerProps}
+        <div className={styles.buttonWrapper}>
+          <Button
+            {...button}
+            {...triggerProps}
             data-testid={dataTestId}
-            id={triggerId}
-            menuTriggerRef={mergedRef}
-            onClick={() => {
-              onClick?.();
-              popoverTriggerProps.onClick();
-            }}
+            endContent={
+              hasChevron ? <Icon icon={ChevronDown} size="sm" /> : undefined
+            }
             onKeyDown={event => {
-              popoverTriggerProps.onKeyDown(event);
-              focusMenuOnArrowDown(event);
+              button.onKeyDown?.(event);
+              handleTriggerKeyDown(event);
             }}
-            render={trigger}
           />
-        )
+        </div>
+      ) : (
+        trigger(triggerProps)
       )}
-    </Popover>
+      {popover.render(
+        <div style={{width: formatMenuWidth(menuWidth), ...style}}>
+          <DropdownMenuContext value={contextValue}>
+            {/* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- keyboard handler captures events for the parent role="menu" element */}
+            <div
+              className={cx(styles.menu, className)}
+              onClickCapture={guardMenuClick}
+              onKeyDown={handleMenuKeyDown}
+              ref={menuRef}
+              tabIndex={-1}>
+              {menuNode}
+            </div>
+          </DropdownMenuContext>
+        </div>,
+        {
+          alignment,
+          className: layerPlacementGapRecipe({placement}),
+          offsetX,
+          offsetY,
+          placement,
+          style: {minWidth: 'anchor-size(width)'},
+        },
+      )}
+    </>
   );
 }
 

@@ -1318,6 +1318,40 @@ describe('DropdownMenu trigger', () => {
   });
 });
 
+it('names the menu after the default button, keeping its id', () => {
+  render(
+    <DropdownMenu
+      button={{id: 'actions', label: 'Actions'}}
+      isMenuOpen
+      items={[{label: 'Edit'}]}
+    />,
+  );
+
+  expect(screen.getByRole('button', {name: 'Actions'})).toHaveAttribute(
+    'id',
+    'actions',
+  );
+  expect(
+    screen.getByRole('menu', {hidden: true, name: 'Actions'}),
+  ).toBeInTheDocument();
+});
+
+it('reports open changes while uncontrolled', async () => {
+  const user = userEvent.setup();
+  const onOpenChange = vi.fn();
+  render(
+    <DropdownMenu
+      button={{label: 'Actions'}}
+      items={[{label: 'Edit'}]}
+      onOpenChange={onOpenChange}
+    />,
+  );
+
+  await user.click(screen.getByRole('button', {name: 'Actions'}));
+  await user.click(screen.getByRole('menuitem', {hidden: true, name: 'Edit'}));
+  expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+});
+
 describe('DropdownMenu empty values', () => {
   it('renders an empty section title as if it were omitted', async () => {
     const user = userEvent.setup();

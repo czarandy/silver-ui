@@ -4,13 +4,12 @@ import {
   useCallback,
   useRef,
   type CSSProperties,
-  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type Ref,
-  type RefCallback,
   type RefObject,
 } from 'react';
-import {usePopover, type UsePopoverReturn} from 'components/Popover/usePopover';
+import {useControlledPopover} from 'components/Popover/useControlledPopover';
+import {usePopover} from 'components/Popover/usePopover';
 import useMergeRefs from 'hooks/useMergeRefs';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {layerPlacementGapRecipe} from 'internal/layerPlacementGap.recipe';
@@ -21,27 +20,6 @@ import type {LayerAlignment, LayerPlacement} from 'internal/useLayer';
 import {css} from 'styled-system/css';
 import {token} from 'styled-system/tokens';
 import {cx} from 'utils/cx';
-
-type PopoverAriaTriggerProps = UsePopoverReturn['triggerProps'];
-
-/**
- * Props that make a control open a popover. Spread all of them, including
- * `ref`, onto one focusable control.
- */
-export interface PopoverTriggerProps extends PopoverAriaTriggerProps {
-  /**
-   * Toggles the popover.
-   */
-  onClick: () => void;
-  /**
-   * Makes Enter and Space click a control that is not a native button.
-   */
-  onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
-  /**
-   * Positions the popover on the control.
-   */
-  ref: RefCallback<HTMLElement>;
-}
 
 export interface PopoverProps {
   /**
@@ -55,15 +33,9 @@ export interface PopoverProps {
    */
   anchorRef?: RefObject<HTMLElement | null>;
   /**
-   * Id of the element that names the popover, such as its trigger.
+   * Trigger content. Must contain a `<button>` or `[role="button"]`.
    */
-  'aria-labelledby'?: string;
-  /**
-   * Trigger content. Must contain a `<button>` or `[role="button"]`, or be a
-   * function that spreads the props it receives onto the trigger. A function's
-   * result is rendered without a wrapper element.
-   */
-  children?: ReactNode | ((triggerProps: PopoverTriggerProps) => ReactNode);
+  children?: ReactNode;
   /**
    * Additional CSS class names applied to the popover content.
    */
@@ -194,26 +166,11 @@ function findTriggerButton(element: HTMLElement): HTMLElement | null {
   return element.querySelector<HTMLElement>(BUTTON_SELECTOR);
 }
 
-function clickOnEnterOrSpace(event: ReactKeyboardEvent<HTMLElement>): void {
-  const {currentTarget, key, target} = event;
-  if (
-    // Keys pressed in a nested control belong to that control.
-    target === currentTarget &&
-    // Native buttons already turn these keys into clicks.
-    currentTarget.tagName !== 'BUTTON' &&
-    (key === 'Enter' || key === ' ')
-  ) {
-    event.preventDefault();
-    currentTarget.click();
-  }
-}
-
 /**
  * A click-triggered floating dialog anchored to a trigger element.
  */
 export function Popover({
   anchorRef,
-  'aria-labelledby': ariaLabelledby,
   children,
   content,
   placement = 'below',
@@ -240,20 +197,9 @@ export function Popover({
   'data-testid': dataTestId,
 }: PopoverProps): React.JSX.Element {
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const isControlled = isOpen !== undefined;
-  const isRenderFunction = typeof children === 'function';
 
-  const {
-    hide: hidePopover,
-    isOpen: isPopoverOpen,
-    render: renderPopover,
-    show: showPopover,
-    toggle: togglePopover,
-    triggerProps,
-    triggerRef,
-  } = usePopover({
+  const popover = usePopover({
     anchorRef,
-    'aria-labelledby': ariaLabelledby,
     closeButtonLabel,
     hasAutoFocus,
     getInitialFocus,
@@ -266,6 +212,13 @@ export function Popover({
     onShow: () => onOpenChange?.(true),
     role,
   });
+
+  const {
+    render: renderPopover,
+    toggle: togglePopover,
+    triggerProps,
+    triggerRef,
+  } = popover;
 
   const mergedWrapperRef = useMergeRefs(wrapperRef, triggerRef);
 
@@ -326,11 +279,6 @@ export function Popover({
   );
 
   useIsomorphicLayoutEffect(() => {
-    // A render function wires its trigger through props instead.
-    if (isRenderFunction) {
-      return;
-    }
-
     const anchor = anchorRef?.current ?? wrapperRef.current;
     if (anchor == null) {
       return;
@@ -342,20 +290,9 @@ export function Popover({
     }
 
     return attachTrigger(trigger);
-  }, [anchorRef, attachTrigger, isEnabled, isRenderFunction]);
+  }, [anchorRef, attachTrigger, isEnabled]);
 
-  useIsomorphicLayoutEffect(() => {
-    if (!isControlled) {
-      return;
-    }
-
-    if (isOpen === true && !isPopoverOpen) {
-      showPopover();
-    } else if (isOpen === false) {
-      // Also cancels a show that is still waiting for its anchor.
-      hidePopover();
-    }
-  }, [hidePopover, isControlled, isOpen, isPopoverOpen, showPopover]);
+  useControlledPopover(popover, isOpen);
 
   const widthStyle = width == null ? undefined : {width: toPixelSize(width)};
 
@@ -381,20 +318,6 @@ export function Popover({
       style: {minWidth: 'anchor-size(width)'},
     },
   );
-
-  if (typeof children === 'function') {
-    return (
-      <>
-        {children({
-          ...triggerProps,
-          onClick: handleTriggerClick,
-          onKeyDown: clickOnEnterOrSpace,
-          ref: triggerRef,
-        })}
-        {popoverContent}
-      </>
-    );
-  }
 
   if (anchorRef != null && !isNonEmptyReactNode(children)) {
     return <>{popoverContent}</>;

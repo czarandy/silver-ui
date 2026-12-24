@@ -1,8 +1,4 @@
-export {
-  Popover,
-  type PopoverProps,
-  type PopoverTriggerProps,
-} from 'components/Popover/Popover';
+export {Popover, type PopoverProps} from 'components/Popover/Popover';
 export {
   usePopover,
   type LayerAlignment,

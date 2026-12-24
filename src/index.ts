@@ -596,7 +596,6 @@ export {
   Popover,
   usePopover,
   type PopoverProps,
-  type PopoverTriggerProps,
   type UsePopoverOptions,
   type UsePopoverReturn,
 } from 'components/Popover';

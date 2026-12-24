@@ -938,49 +938,6 @@ describe('Popover', () => {
     expect(screen.getByRole('menu', {hidden: true})).toBeInTheDocument();
   });
 
-  it('hands trigger props to a function child without wrapping it', () => {
-    render(
-      <Popover
-        aria-labelledby="row"
-        content="Details"
-        hasAutoFocus={false}
-        hasCloseButton={false}>
-        {props => (
-          <div {...props} id="row" role="button" tabIndex={0}>
-            Row
-            <button type="button">Nested</button>
-          </div>
-        )}
-      </Popover>,
-    );
-
-    const row = screen.getByRole('button', {name: /Row/});
-    // eslint-disable-next-line testing-library/no-node-access -- the absence of a wrapper has no accessible signal
-    expect(row.nextElementSibling).toBe(getPopoverElement());
-    expect(row).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(row).toHaveAttribute('aria-expanded', 'false');
-    expect(getStyleProperty(row, 'anchorName')).not.toBe('');
-    expect(getStyleProperty(getPopoverElement(), 'positionAnchor')).toBe(
-      getStyleProperty(row, 'anchorName'),
-    );
-
-    fireEvent.keyDown(row, {key: 'Enter'});
-    expect(row).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('dialog', {hidden: true})).toHaveAttribute(
-      'aria-labelledby',
-      'row',
-    );
-
-    // Keys pressed in a nested control are left to that control.
-    fireEvent.keyDown(screen.getByRole('button', {name: 'Nested'}), {
-      key: ' ',
-    });
-    expect(row).toHaveAttribute('aria-expanded', 'true');
-
-    fireEvent.keyDown(row, {key: ' '});
-    expect(row).toHaveAttribute('aria-expanded', 'false');
-  });
-
   it('applies padding to the content', () => {
     render(
       <Popover
