@@ -101,6 +101,25 @@ function IgnoreFixture(): React.JSX.Element {
   );
 }
 
+function SameTickDismissFixture({
+  onHide,
+}: Pick<ToastOptions, 'onHide'>): React.JSX.Element {
+  const toast = useToast();
+  return (
+    <Button
+      label="Show and dismiss"
+      onClick={() => {
+        const dismiss = toast({
+          body: 'Short-lived',
+          isAutoHide: false,
+          onHide,
+        });
+        dismiss();
+      }}
+    />
+  );
+}
+
 function DismissFnFixture({
   onHide,
 }: Pick<ToastOptions, 'onHide'>): React.JSX.Element {
@@ -665,6 +684,24 @@ describe('Toast', () => {
       expect(first).toHaveBeenCalledTimes(1);
       expect(second).not.toHaveBeenCalled();
     });
+  });
+
+  it('dismisses a toast in the same tick it was shown', async () => {
+    vi.useFakeTimers();
+    const onHide = vi.fn();
+    render(
+      <ToastViewport>
+        <SameTickDismissFixture onHide={onHide} />
+      </ToastViewport>,
+    );
+
+    fireEvent.click(screen.getByRole('button', {name: 'Show and dismiss'}));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+
+    expect(onHide).toHaveBeenCalledExactlyOnceWith('manual');
+    expect(screen.queryByText('Short-lived')).not.toBeInTheDocument();
   });
 
   it('auto-dismisses info toasts by default', async () => {

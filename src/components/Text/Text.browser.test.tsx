@@ -1,4 +1,4 @@
-import {act, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen} from '@testing-library/react';
 import type {RefCallback} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {Heading} from 'components/Text/Heading';
@@ -259,6 +259,76 @@ describe.each(['Text', 'Heading'] as const)(
       expect(ref).toHaveBeenCalledOnce();
       expect(cleanup).not.toHaveBeenCalled();
     });
+    it('keeps the tooltip and its description when the element changes', async () => {
+      const example = (isChanged: boolean) => (
+        <div style={{width: 160}}>
+          <span id="hint">Hint</span>
+          {kind === 'Text' ? (
+            <Text
+              aria-describedby="hint"
+              as={isChanged ? 'p' : 'span'}
+              data-testid="truncated"
+              maxLines={1}>
+              {firstText}
+            </Text>
+          ) : (
+            <Heading
+              aria-describedby="hint"
+              data-testid="truncated"
+              level={isChanged ? 3 : 2}
+              maxLines={1}>
+              {firstText}
+            </Heading>
+          )}
+        </div>
+      );
+      const {rerender} = render(example(false));
+      const original = screen.getByTestId('truncated');
+      rerender(example(true));
+      const element = screen.getByTestId('truncated');
+      expect(element).not.toBe(original);
+
+      await flushMeasurements();
+      await expect
+        .poll(() => screen.queryByRole('tooltip', {hidden: true}))
+        .not.toBeNull();
+      const tooltip = screen.getByRole('tooltip', {hidden: true});
+      expect(element).toHaveAttribute('aria-describedby', `hint ${tooltip.id}`);
+
+      fireEvent.mouseEnter(element);
+      await expect.poll(() => tooltip.matches(':popover-open')).toBe(true);
+    });
+
+    it('keeps the tooltip description when aria-describedby changes', () => {
+      const example = (describedBy: string) =>
+        kind === 'Text' ? (
+          <Text
+            aria-describedby={describedBy}
+            data-testid="truncated"
+            maxLines={1}>
+            Label
+          </Text>
+        ) : (
+          <Heading
+            aria-describedby={describedBy}
+            data-testid="truncated"
+            level={2}
+            maxLines={1}>
+            Label
+          </Heading>
+        );
+      const {rerender} = render(example('first'));
+      const element = screen.getByTestId('truncated');
+      const tooltipID = element.getAttribute('aria-describedby')?.split(' ')[1];
+      expect(tooltipID).toBeTruthy();
+
+      rerender(example('second'));
+      expect(element).toHaveAttribute(
+        'aria-describedby',
+        `second ${tooltipID}`,
+      );
+    });
+
     it('updates tooltip content and overflow without reattaching the consumer ref', async () => {
       const cleanup = vi.fn();
       const ref = vi.fn<RefCallback<HTMLElement>>(() => cleanup);
