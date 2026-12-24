@@ -70,7 +70,6 @@ export type UseSelectListboxOptions<TOption extends SelectListboxOptionData> = {
   hasEntriesOnFocus?: boolean;
   hasSearch?: boolean;
   isDisabled?: boolean;
-  isHighlightClearedOnCommit?: boolean;
   isLoading?: boolean;
   isListboxClosedOnCommit?: boolean;
   isQueryClearedOnCommit?: boolean;
@@ -134,7 +133,6 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
   hasEntriesOnFocus = false,
   hasSearch = false,
   isDisabled = false,
-  isHighlightClearedOnCommit = true,
   isLoading = false,
   isListboxClosedOnCommit = false,
   isQueryClearedOnCommit = false,
@@ -267,7 +265,6 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
     onOpenChange: requestOpenChange,
     options: visibleSelectableOptions,
     selectedValues,
-    shouldClearOnCommit: isHighlightClearedOnCommit,
   });
 
   const handleTypeahead = useTypeahead<TOption>({

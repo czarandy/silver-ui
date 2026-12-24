@@ -438,3 +438,49 @@ describe('focus on dismiss', () => {
     );
   });
 });
+
+describe.each(['Select', 'MultiSelect'])('%s highlight on open', kind => {
+  const options = Array.from({length: 60}, (_, index) => `Option ${index + 1}`);
+
+  function renderField(value: string | null, onChange = vi.fn()): void {
+    const common = {label: 'Field', onChange, options};
+    render(
+      kind === 'Select' ? (
+        <Select {...common} value={value} />
+      ) : (
+        <MultiSelect {...common} value={value == null ? [] : [value]} />
+      ),
+    );
+  }
+
+  it('does not commit while the Enter that opened the list is held', async () => {
+    const onChange = vi.fn();
+    renderField(null, onChange);
+    const trigger = screen.getByRole('combobox', {name: 'Field'});
+    act(() => trigger.focus());
+    await act(async () => {
+      await browserUser.keyboard('{Enter>4/}');
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(onChange).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await browserUser.keyboard('{Enter}');
+    });
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it('scrolls the selected option into view', async () => {
+    renderField('Option 50');
+    const trigger = screen.getByRole('combobox', {name: 'Field'});
+    await act(async () => {
+      await browserUser.click(trigger);
+    });
+    const list = screen.getByRole('listbox').getBoundingClientRect();
+    const option = screen
+      .getByRole('option', {name: 'Option 50'})
+      .getBoundingClientRect();
+    expect(option.top).toBeGreaterThanOrEqual(list.top - 1);
+    expect(option.bottom).toBeLessThanOrEqual(list.bottom + 1);
+  });
+});

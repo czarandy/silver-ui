@@ -444,7 +444,6 @@ export function MultiSelect({
     hasSearch,
     isDisabled,
     getTypeaheadActiveValue: () => typeaheadValueRef.current,
-    isHighlightClearedOnCommit: false,
     isLoading,
     isReadOnly,
     isOpen,

@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useMemo,
   useState,
   type Dispatch,
@@ -10,6 +11,7 @@ import {
 } from 'react';
 import {resolveListboxKeyAction} from 'internal/listboxKeyboard';
 import {scrollOptionIntoView} from 'internal/scrollOptionIntoView';
+import useLatest from 'internal/useLatest';
 
 export type ListboxNavigationOption = {
   isDisabled?: boolean;
@@ -17,7 +19,6 @@ export type ListboxNavigationOption = {
 };
 
 export type UseListboxNavigationOptions = {
-  shouldClearOnCommit?: boolean;
   inputId: string;
   isDisabled?: boolean;
   /**
@@ -51,7 +52,6 @@ export function useListboxNavigation({
   onOpenChange,
   options,
   selectedValues,
-  shouldClearOnCommit = true,
 }: UseListboxNavigationOptions): UseListboxNavigationResult {
   const [storedHighlightedValue, setStoredHighlightedValue] = useState<
     string | null
@@ -125,6 +125,14 @@ export function useListboxNavigation({
     }
   }
 
+  // Only on open: later moves scroll themselves, and hovering must not scroll.
+  const latestActiveDescendantId = useLatest(activeDescendantId);
+  useEffect(() => {
+    if (isOpen) {
+      scrollOptionIntoView(latestActiveDescendantId.current);
+    }
+  }, [isOpen, latestActiveDescendantId]);
+
   const getNextHighlight = useCallback(
     (currentValue: string | null, direction: 1 | -1): string | null => {
       if (enabledOptions.length === 0) {
@@ -183,9 +191,9 @@ export function useListboxNavigation({
             return;
           }
           event.preventDefault();
-          onCommit(highlightedValue);
-          if (shouldClearOnCommit) {
-            setStoredHighlightedValue(null);
+          // Holding the Enter that opened the listbox must not also commit.
+          if (!event.repeat) {
+            onCommit(highlightedValue);
           }
           return;
         }
@@ -201,7 +209,6 @@ export function useListboxNavigation({
       onCommit,
       onOpenChange,
       scrollHighlightIntoView,
-      shouldClearOnCommit,
     ],
   );
 
