@@ -78,7 +78,7 @@ export interface TagsInputHandle {
  * `createItem`. `createItem` can return `null` to decline the typed text, for
  * example when it is too long: the suggestion is then left out of the menu, so
  * it cannot be selected and the text stays in the input. The default builder
- * produces `{id, label}` (both set to the raw text):
+ * produces `{id, label}` (both set to the trimmed text):
  *
  * - When that shape satisfies `T` (e.g. the default `SearchableItem`),
  *   `createItem` is optional and `hasCreate` is a plain boolean toggle.
@@ -92,16 +92,18 @@ export type TagsInputCreateProps<T extends SearchableItem> = {
 } extends T
   ? {
       /**
-       * Whether users can create a tag from free text.
+       * Whether users can create a tag from free text. "Create …" is not
+       * offered for text that would duplicate a listed or selected tag.
        * @default false
        */
       hasCreate?: boolean;
       /**
-       * Builds the committed item from the typed text. Optional for this item
-       * type because the default builder — `rawValue => ({id: rawValue, label:
-       * rawValue})` — already produces a valid item. Return `null` to decline
-       * the text: no "Create …" suggestion is offered for it and the typed
-       * text stays in the input. Called while rendering, so keep it pure.
+       * Builds the committed item from the typed text, trimmed. Optional for
+       * this item type because the default builder — `rawValue => ({id:
+       * rawValue, label: rawValue})` — already produces a valid item. Return
+       * `null` to decline the text: no "Create …" suggestion is offered for it
+       * and the typed text stays in the input. Called while rendering, so keep
+       * it pure.
        */
       createItem?: (rawValue: string) => T | null;
     }
@@ -115,15 +117,16 @@ export type TagsInputCreateProps<T extends SearchableItem> = {
       }
     | {
         /**
-         * Whether users can create a tag from free text.
+         * Whether users can create a tag from free text. "Create …" is not
+         * offered for text that would duplicate a listed or selected tag.
          */
         hasCreate: true;
         /**
-         * Builds the committed item from the typed text. Required for this
-         * item type because it has fields the default `{id, label}` builder
-         * cannot supply. Return `null` to decline the text: no "Create …"
-         * suggestion is offered for it and the typed text stays in the input.
-         * Called while rendering, so keep it pure.
+         * Builds the committed item from the typed text, trimmed. Required for
+         * this item type because it has fields the default `{id, label}`
+         * builder cannot supply. Return `null` to decline the text: no
+         * "Create …" suggestion is offered for it and the typed text stays in
+         * the input. Called while rendering, so keep it pure.
          */
         createItem: (rawValue: string) => T | null;
       };
@@ -456,34 +459,44 @@ export function TagsInput<T extends SearchableItem>({
     [],
   );
 
+  const isDuplicate = useCallback(
+    (item: T): boolean =>
+      valueRef.current.some(
+        selected =>
+          selected.id === item.id ||
+          selected.label.toLowerCase() === item.label.toLowerCase(),
+      ),
+    [],
+  );
+
   // The "Create …" suggestion for the typed text, unless creation is off, the
   // text is blank or declined, or it would duplicate a listed or selected item.
   const getCreateSuggestions = useCallback(
     (searchQuery: string, results: T[]): T[] => {
-      const trimmedQuery = searchQuery.trim();
-      if (!hasCreate || trimmedQuery === '' || isAtMaxRef.current) {
+      const text = searchQuery.trim();
+      if (!hasCreate || text === '' || isAtMaxRef.current) {
         return [];
       }
       const existing = [...valueRef.current, ...results].some(
-        item => item.label.toLowerCase() === trimmedQuery.toLowerCase(),
+        item => item.label.toLowerCase() === text.toLowerCase(),
       );
       if (existing) {
         return [];
       }
-      const createdItem = buildCreatedItem(searchQuery);
-      if (createdItem == null || selectedIDsRef.current.has(createdItem.id)) {
+      const createdItem = buildCreatedItem(text);
+      if (createdItem == null || isDuplicate(createdItem)) {
         return [];
       }
       return [
         // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
         {
-          id: `${CREATABLE_ID_PREFIX}${searchQuery}`,
-          label: `Create "${searchQuery}"`,
-          auxiliaryData: {value: searchQuery},
+          id: `${CREATABLE_ID_PREFIX}${text}`,
+          label: `Create "${text}"`,
+          auxiliaryData: {value: text},
         } as T,
       ];
     },
-    [buildCreatedItem, hasCreate],
+    [buildCreatedItem, hasCreate, isDuplicate],
   );
 
   // Runs on every render: leaves selected tags out of the results and, once the
@@ -559,7 +572,7 @@ export function TagsInput<T extends SearchableItem>({
     }
     setQueryValue('');
     onQueryChangeRef.current?.('');
-    if (selectedIDsRef.current.has(createdItem.id)) {
+    if (isDuplicate(createdItem)) {
       return;
     }
     onChangeRef.current([...valueRef.current, createdItem], {
@@ -567,7 +580,7 @@ export function TagsInput<T extends SearchableItem>({
       type: 'create',
     });
     announce(`Added ${createdItem.label}`);
-  }, [announce]);
+  }, [announce, isDuplicate]);
 
   const handleBlur = useCallback(
     (event: FocusEvent<HTMLDivElement>) => {
@@ -719,10 +732,7 @@ export function TagsInput<T extends SearchableItem>({
             const createdItem = buildCreatedItem(rawValue);
             // No suggestion is offered for declined text or a selected item, so
             // this only guards a `createItem` that changed its answer since.
-            if (
-              createdItem == null ||
-              selectedIDsRef.current.has(createdItem.id)
-            ) {
+            if (createdItem == null || isDuplicate(createdItem)) {
               return;
             }
             onChangeRef.current([...valueRef.current, createdItem], {

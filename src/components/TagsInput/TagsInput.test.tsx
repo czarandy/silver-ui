@@ -749,12 +749,35 @@ describe('TagsInput', () => {
     expect(call[1].item.id).toBe('new-tag');
   });
 
+  it('creates a tag from the text without its outer spaces', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <TagsInput
+        hasCreate
+        label="Tags"
+        onChange={onChange}
+        searchSource={emptySource}
+        value={[]}
+      />,
+    );
+
+    await user.type(screen.getByRole('combobox', {name: 'Tags'}), ' foo ');
+    await user.click(screen.getByText('Create "foo"'));
+
+    const item = {id: 'foo', label: 'foo'};
+    expect(onChange).toHaveBeenCalledExactlyOnceWith([item], {
+      item,
+      type: 'create',
+    });
+  });
+
   describe('creating a tag that is already selected', () => {
     async function typeQuery(
       query: string,
       props: Pick<
         React.ComponentProps<typeof TagsInput>,
-        'createItem' | 'searchSource' | 'value'
+        'createItem' | 'createItemOnBlur' | 'searchSource' | 'value'
       >,
     ) {
       const user = userEvent.setup();
@@ -792,6 +815,31 @@ describe('TagsInput', () => {
       });
 
       expect(screen.queryByText(/^Create/)).not.toBeInTheDocument();
+    });
+
+    it('adds nothing on Enter and keeps the text', async () => {
+      const onChange = await typeQuery('foo', {
+        searchSource: emptySource,
+        value: [{id: 'foo', label: 'foo'}],
+      });
+      const input = screen.getByRole('combobox', {name: 'Tags'});
+      fireEvent.keyDown(input, {key: 'Enter'});
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(input).toHaveValue('foo');
+    });
+
+    it('adds nothing on blur when the label is selected, and clears the text', async () => {
+      const onChange = await typeQuery('ada lovelace', {
+        createItemOnBlur: label => ({id: label, label}),
+        searchSource: emptySource,
+        value: [items[0]],
+      });
+      const input = screen.getByRole('combobox', {name: 'Tags'});
+      act(() => input.blur());
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(input).toHaveValue('');
     });
 
     it('adds nothing if createItem returns a selected id on commit', async () => {
