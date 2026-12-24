@@ -158,7 +158,9 @@ export function Lightbox({
       : Math.min(Math.max(index, 0), mediaItems.length - 1);
   const currentItem =
     mediaItems.length === 0 ? undefined : mediaItems[currentIndex];
-  const hasMedia = currentItem != null;
+  // The closed dialog stays mounted but hidden, which doesn't pause media, so
+  // unmount the media to stop playback.
+  const isMediaShown = isOpen && currentItem != null;
   const isGallery = mediaItems.length > 1;
   const mediaType = currentItem?.type ?? 'image';
   const isLoading = currentItem?.isLoading === true || currentItem?.src == null;
@@ -232,7 +234,7 @@ export function Lightbox({
   }, [currentIndex, currentItem?.src, isOpen]);
 
   useEffect(() => {
-    if (!isGallery) {
+    if (!isOpen || !isGallery) {
       return;
     }
 
@@ -252,7 +254,7 @@ export function Lightbox({
       const image = new Image();
       image.src = item.src;
     }
-  }, [currentIndex, isGallery, mediaItems]);
+  }, [currentIndex, isGallery, isOpen, mediaItems]);
 
   useIsomorphicLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -359,7 +361,7 @@ export function Lightbox({
               />
             </div>
           ) : null}
-          {hasMedia ? (
+          {isMediaShown ? (
             <div className={classes.mediaGroup}>
               {/* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- media viewport supports image zoom/pan gestures */}
               <div
