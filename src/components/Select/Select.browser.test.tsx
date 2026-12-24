@@ -1,6 +1,7 @@
-import {render, screen, waitFor} from '@testing-library/react';
+import {act, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {describe, expect, it, vi} from 'vitest';
+import {userEvent as browserUser} from 'vitest/browser';
 import {MultiSelect} from 'components/MultiSelect';
 import {Select} from 'components/Select/Select';
 import {Tooltip} from 'components/Tooltip';
@@ -157,4 +158,329 @@ describe('disabledReason', () => {
       expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     },
   );
+});
+
+describe('trigger focus', () => {
+  it.each(['Select', 'MultiSelect'] as const)(
+    'keeps %s operable by keyboard after clicking its chevron',
+    async component => {
+      const onChange = vi.fn();
+      const props = {
+        hasEntriesOnFocus: true,
+        label: 'Fruit',
+        onChange,
+        options: ['Apple', 'Banana'],
+      };
+      render(
+        component === 'Select' ? (
+          <Select {...props} value={null} />
+        ) : (
+          <MultiSelect {...props} value={[]} />
+        ),
+      );
+
+      const trigger = screen.getByRole('combobox', {name: 'Fruit'});
+      // eslint-disable-next-line testing-library/no-node-access -- the decorative chevron is outside the combobox button
+      const chevron = trigger.nextElementSibling!;
+      await act(async () => {
+        await browserUser.click(chevron);
+      });
+      expect(
+        screen.getByRole('listbox', {name: 'Fruit options'}),
+      ).toBeVisible();
+      expect(trigger).toHaveFocus();
+
+      expect(trigger.matches(':focus-visible')).toBe(false);
+      const apple = screen.getByRole('option', {name: 'Apple'});
+      const banana = screen.getByRole('option', {name: 'Banana'});
+      expect(trigger).toHaveAttribute('aria-activedescendant', apple.id);
+      await act(async () => {
+        await browserUser.keyboard('{ArrowDown}');
+      });
+      expect(trigger).toHaveAttribute('aria-activedescendant', banana.id);
+      await act(async () => {
+        await browserUser.keyboard('{Enter}');
+        if (component === 'MultiSelect') {
+          await browserUser.keyboard('{Escape}');
+        }
+      });
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange.mock.calls[0][0]).toEqual(
+        component === 'Select' ? 'Banana' : ['Banana'],
+      );
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(trigger).toHaveFocus();
+    },
+  );
+
+  it('restores focus after picking an option in a searchable Select opened from its padding', async () => {
+    const onChange = vi.fn();
+    render(
+      <div tabIndex={-1}>
+        <Select
+          hasEntriesOnFocus
+          hasSearch
+          label="Fruit"
+          onChange={onChange}
+          options={['Apple', 'Banana']}
+          value={null}
+        />
+      </div>,
+    );
+
+    const trigger = screen.getByRole('combobox', {name: 'Fruit'});
+    // eslint-disable-next-line testing-library/no-node-access -- measure the padding of the visual trigger
+    const wrapper = trigger.parentElement!;
+    const {height, left, top} = wrapper.getBoundingClientRect();
+    const position = {x: 4, y: height / 2};
+    expect(document.elementFromPoint(left + position.x, top + position.y)).toBe(
+      wrapper,
+    );
+    await act(async () => {
+      await browserUser.click(wrapper, {position});
+    });
+    await waitFor(() =>
+      expect(screen.getByLabelText('Search Fruit')).toHaveFocus(),
+    );
+
+    const banana = screen.getByRole('option', {name: 'Banana'});
+    await act(async () => {
+      await browserUser.click(banana);
+    });
+    expect(onChange).toHaveBeenCalledWith(
+      'Banana',
+      expect.objectContaining({value: 'Banana'}),
+    );
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+});
+
+describe('focus on dismiss', () => {
+  const common = {
+    label: 'Fruit',
+    options: ['Apple', 'Banana'],
+    onChange: vi.fn(),
+  };
+  async function click(...args: Parameters<typeof browserUser.click>) {
+    await act(async () => {
+      await browserUser.click(...args);
+    });
+  }
+  async function press(keys: string) {
+    await act(async () => {
+      await browserUser.keyboard(keys);
+    });
+  }
+  async function clickChevron(label = 'Fruit') {
+    const trigger = screen.getByRole('combobox', {name: label});
+    // eslint-disable-next-line testing-library/no-node-access -- the chevron is a decorative sibling
+    await click(trigger.nextElementSibling!);
+    await waitFor(() =>
+      expect(screen.getByLabelText('Search ' + label)).toHaveFocus(),
+    );
+    return trigger;
+  }
+  describe.each(['Select', 'MultiSelect'])('%s', kind => {
+    it.each(['textbox', 'button'])(
+      'leaves focus on an outside %s',
+      async role => {
+        render(
+          <div style={{display: 'flex', gap: 40}}>
+            {kind === 'Select' ? (
+              <Select {...common} hasSearch value={null} />
+            ) : (
+              <MultiSelect {...common} hasSearch value={[]} />
+            )}
+            {role === 'textbox' ? (
+              <input aria-label="Next" />
+            ) : (
+              // WebKit does not focus native buttons on mouse press by default.
+              <button
+                onMouseDown={event => {
+                  event.preventDefault();
+                  event.currentTarget.focus();
+                }}
+                type="button">
+                Next
+              </button>
+            )}
+          </div>,
+        );
+        const trigger = await clickChevron();
+        const other = screen.getByRole(role, {name: 'Next'});
+        await click(other);
+        await waitFor(() =>
+          expect(trigger).toHaveAttribute('aria-expanded', 'false'),
+        );
+        expect(other).toHaveFocus();
+      },
+    );
+    it.each([true, false])(
+      'opens again on focus after light dismiss with search=%s',
+      async hasSearch => {
+        const props = {...common, hasEntriesOnFocus: true, hasSearch};
+        render(
+          <div style={{display: 'flex', gap: 40}}>
+            <input aria-label="Before" />
+            {kind === 'Select' ? (
+              <Select {...props} value={null} />
+            ) : (
+              <MultiSelect {...props} value={[]} />
+            )}
+          </div>,
+        );
+        const trigger = screen.getByRole('combobox');
+        await click(trigger);
+        await waitFor(() =>
+          expect(trigger).toHaveAttribute('aria-expanded', 'true'),
+        );
+        const keyboardTarget = () =>
+          hasSearch ? screen.getByLabelText('Search Fruit') : trigger;
+        await waitFor(() => expect(keyboardTarget()).toHaveFocus());
+        // A prior Escape disarms focus opening until focus leaves the field.
+        await press('{Escape}');
+        await waitFor(() => expect(trigger).toHaveFocus());
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        await click(trigger);
+        await waitFor(() =>
+          expect(trigger).toHaveAttribute('aria-expanded', 'true'),
+        );
+        await waitFor(() => expect(keyboardTarget()).toHaveFocus());
+        const before = screen.getByRole('textbox', {name: 'Before'});
+        await click(before, {delay: 100});
+        await waitFor(() =>
+          expect(trigger).toHaveAttribute('aria-expanded', 'false'),
+        );
+        expect(before).toHaveFocus();
+        // Let the native dismissal guard expire before the next gesture.
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        // Focus directly: WebKit on macOS skips buttons when tabbing.
+        act(() => trigger.focus());
+        await waitFor(() =>
+          expect(trigger).toHaveAttribute('aria-expanded', 'true'),
+        );
+      },
+    );
+    it.each(['mouse', 'keyboard'])(
+      'returns focus without opening on %s clear',
+      async method => {
+        render(
+          kind === 'Select' ? (
+            <Select {...common} hasClear hasEntriesOnFocus value="Apple" />
+          ) : (
+            <MultiSelect
+              {...common}
+              hasClear
+              hasEntriesOnFocus
+              value={['Apple']}
+            />
+          ),
+        );
+        const clear = screen.getByRole('button', {name: 'Clear Fruit'});
+        if (method === 'mouse') {
+          await click(clear, {delay: 100});
+        } else {
+          act(() => clear.focus());
+          await press('{Enter}');
+        }
+        expect(screen.getByRole('combobox')).toHaveAttribute(
+          'aria-expanded',
+          'false',
+        );
+        expect(screen.getByRole('combobox')).toHaveFocus();
+      },
+    );
+  });
+  it('keeps focus in a second Select and restores it on Escape', async () => {
+    render(
+      <div style={{display: 'flex', gap: 40}}>
+        <Select {...common} hasSearch value={null} />
+        <Select {...common} hasSearch label="Other" value={null} />
+      </div>,
+    );
+    const first = await clickChevron();
+    const second = await clickChevron('Other');
+    expect(first).toHaveAttribute('aria-expanded', 'false');
+    await press('{Escape}');
+    await waitFor(() => expect(second).toHaveFocus());
+  });
+  it('opens once when the label forwards a click', async () => {
+    render(<Select {...common} hasEntriesOnFocus value={null} />);
+    await click(screen.getByText('Fruit'));
+    expect(screen.getByRole('combobox')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  });
+  it('keeps arrow navigation on the MultiSelect trigger after Select all', async () => {
+    render(<MultiSelect {...common} hasSelectAll value={[]} />);
+    const trigger = screen.getByRole('combobox');
+    await click(trigger);
+    await click(screen.getByRole('option', {name: 'Select all'}));
+    expect(trigger).toHaveFocus();
+    await press('{ArrowDown}');
+    expect(trigger).toHaveAttribute(
+      'aria-activedescendant',
+      screen.getByRole('option', {name: 'Banana'}).id,
+    );
+  });
+  it('keeps the MultiSelect keyboard target after clicking an option', async () => {
+    render(<MultiSelect {...common} value={[]} />);
+    const input = screen.getByRole('combobox');
+    await click(input);
+    await click(screen.getByRole('option', {name: 'Apple'}));
+    await press('{ArrowDown}');
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute(
+      'aria-activedescendant',
+      screen.getByRole('option', {name: 'Banana'}).id,
+    );
+  });
+});
+
+describe.each(['Select', 'MultiSelect'])('%s highlight on open', kind => {
+  const options = Array.from({length: 60}, (_, index) => `Option ${index + 1}`);
+
+  function renderField(value: string | null, onChange = vi.fn()): void {
+    const common = {label: 'Field', onChange, options};
+    render(
+      kind === 'Select' ? (
+        <Select {...common} value={value} />
+      ) : (
+        <MultiSelect {...common} value={value == null ? [] : [value]} />
+      ),
+    );
+  }
+
+  it('does not commit while the Enter that opened the list is held', async () => {
+    const onChange = vi.fn();
+    renderField(null, onChange);
+    const trigger = screen.getByRole('combobox', {name: 'Field'});
+    act(() => trigger.focus());
+    await act(async () => {
+      await browserUser.keyboard('{Enter>4/}');
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(onChange).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await browserUser.keyboard('{Enter}');
+    });
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it('scrolls the selected option into view', async () => {
+    renderField('Option 50');
+    const trigger = screen.getByRole('combobox', {name: 'Field'});
+    await act(async () => {
+      await browserUser.click(trigger);
+    });
+    const list = screen.getByRole('listbox').getBoundingClientRect();
+    const option = screen
+      .getByRole('option', {name: 'Option 50'})
+      .getBoundingClientRect();
+    expect(option.top).toBeGreaterThanOrEqual(list.top - 1);
+    expect(option.bottom).toBeLessThanOrEqual(list.bottom + 1);
+  });
 });

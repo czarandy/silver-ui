@@ -1,6 +1,5 @@
 'use client';
 
-import {X} from 'lucide-react';
 import {
   useId,
   useRef,
@@ -13,7 +12,6 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import {Button} from 'components/Button';
 import {
   Field,
   getNecessity,
@@ -22,15 +20,11 @@ import {
   type InputStatus,
 } from 'components/Field';
 import {inputRecipe, inputStyles} from 'components/Field/inputStyles';
-import {
-  getDescribedBy,
-  getStatusIcon,
-  getStatusMessageID,
-} from 'components/Field/inputUtils';
+import {getDescribedBy, getStatusMessageID} from 'components/Field/inputUtils';
+import {InputEndContent} from 'components/Field/internal/InputEndContent';
 import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {useInputGroup} from 'components/InputGroup';
-import {Spinner} from 'components/Spinner';
 import useMergeRefs from 'hooks/useMergeRefs';
 import {useResolvedSize} from 'internal/SizeContext';
 import {isComposingEvent} from 'internal/isComposingEvent';
@@ -85,7 +79,8 @@ export type TextInputProps = {
    */
   description?: ReactNode;
   /**
-   * Content rendered after the input, before the status icon.
+   * Content rendered after the input, before the spinner, status icon and
+   * Clear button. Tab reaches focusable end content before Clear.
    */
   endContent?: ReactNode;
   /**
@@ -329,31 +324,23 @@ export function TextInput({
         type={type}
         value={value}
       />
-      {hasClear && value !== '' && !isDisabled && !isReadOnly ? (
-        <Button
-          className={
-            !isNonEmptyReactNode(endContent) && !isLoading && status == null
-              ? inputStyles.clearButton
-              : undefined
-          }
-          icon={X}
-          isIconOnly
-          label={`Clear ${label}`}
-          onClick={() => {
-            onChange('', null);
-            inputRef.current?.focus();
-          }}
-          size="sm"
-          variant="ghost"
-        />
-      ) : null}
-      {endContent}
-      {isLoading ? <Spinner size="sm" /> : null}
-      {status != null ? (
-        <span className={inputStyles.iconSlot}>
-          {getStatusIcon(status.type)}
-        </span>
-      ) : null}
+      <InputEndContent
+        clear={
+          hasClear === true && !isDisabled && !isReadOnly
+            ? {
+                label,
+                isVisible: value !== '',
+                onClick: () => {
+                  onChange('', null);
+                  inputRef.current?.focus();
+                },
+              }
+            : undefined
+        }
+        endContent={endContent}
+        isLoading={isLoading}
+        status={status}
+      />
     </div>
   );
 

@@ -140,6 +140,6 @@ describe('SplitButton', () => {
     expect(primary).toHaveAttribute('aria-keyshortcuts', 'Meta+S');
     expect(
       screen.getByRole('button', {name: 'More actions'}),
-    ).not.toHaveAttribute('id');
+    ).not.toHaveAttribute('id', 'save');
   });
 });

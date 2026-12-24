@@ -101,7 +101,7 @@ describe('CheckboxInput hit area', () => {
               box.left + position.x,
               box.top + position.y,
             ) === input,
-          ).toBe(state === 'isReadOnly');
+          ).toBe(true);
           await userEvent.click(wrapper, {position, force: true});
           expect(input).not.toBeChecked();
           expect(onChange).not.toHaveBeenCalled();

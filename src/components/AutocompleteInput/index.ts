@@ -1,8 +1,4 @@
 export {
-  BaseAutocompleteInput,
-  type BaseAutocompleteInputProps,
-} from 'components/AutocompleteInput/BaseAutocompleteInput';
-export {
   AutocompleteInput,
   type AutocompleteInputProps,
 } from 'components/AutocompleteInput/AutocompleteInput';
@@ -29,4 +25,3 @@ export type {
   SearchSourceQueryOptions,
   StandardSearchableItem,
 } from 'components/AutocompleteInput/types';
-export type {SearchResultsContext} from 'components/AutocompleteInput/useSearchSourceResults';

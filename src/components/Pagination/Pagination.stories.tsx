@@ -1,5 +1,5 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {useState} from 'react';
+import {useState, useSyncExternalStore} from 'react';
 import {Pagination} from 'components/Pagination/Pagination';
 
 const meta = {
@@ -126,6 +126,34 @@ export const Controlled: Story = {
         </div>
         <Pagination onChange={setPage} page={page} totalPages={totalPages} />
       </div>
+    );
+  },
+};
+
+const subscribeToNothing = () => () => {};
+
+export const PageLinks: Story = {
+  render: function PageLinks() {
+    // The links navigate, so the current page comes from the URL. The docs site
+    // also renders stories on the server, where there is no URL to read.
+    const search = useSyncExternalStore(
+      subscribeToNothing,
+      () => window.location.search,
+      () => '',
+    );
+    const page = Number(new URLSearchParams(search).get('page') ?? 1);
+    return (
+      <Pagination
+        getPageHref={targetPage => {
+          // Keep Storybook's own query parameters so the story reloads.
+          const params = new URLSearchParams(search);
+          params.set('page', String(targetPage));
+          return `?${params.toString()}`;
+        }}
+        onChange={() => {}}
+        page={page}
+        totalPages={10}
+      />
     );
   },
 };

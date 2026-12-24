@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -10,11 +11,15 @@ import {Edit, Trash2} from 'lucide-react';
 import {createRef, useState} from 'react';
 import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {Avatar} from 'components/Avatar';
+import {Button} from 'components/Button';
+import {Clickable} from 'components/Clickable';
 import {Divider} from 'components/Divider';
 import {
   DropdownMenu,
   type DropdownMenuButtonProps,
+  type DropdownMenuTriggerProps,
 } from 'components/DropdownMenu/DropdownMenu';
+import {useDropdownMenuContext} from 'components/DropdownMenu/DropdownMenuContext';
 import {DropdownMenuItem} from 'components/DropdownMenu/DropdownMenuItem';
 import {assertNonNull} from 'internal/testHelpers';
 
@@ -301,6 +306,22 @@ describe('DropdownMenu', () => {
       fireEvent.keyDown(item('Apple'), {key: 'c', ctrlKey: true});
 
       expect(item('Apple')).toHaveFocus();
+    });
+
+    it('treats AltGraph characters as typeahead but not other Ctrl+Alt chords', async () => {
+      const item = await openMenu();
+
+      item('Apple').focus();
+      fireEvent.keyDown(item('Apple'), {key: 'c', altKey: true, ctrlKey: true});
+      expect(item('Apple')).toHaveFocus();
+
+      fireEvent.keyDown(item('Apple'), {
+        key: 'c',
+        altKey: true,
+        ctrlKey: true,
+        modifierAltGraph: true,
+      });
+      expect(item('Cherry')).toHaveFocus();
     });
 
     it('closes the menu and focuses the trigger on Tab', async () => {
@@ -855,6 +876,58 @@ describe('DropdownMenu', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [undefined, 'menuitem'],
+    ['checkbox', 'menuitemcheckbox'],
+    ['radio', 'menuitemradio'],
+  ] as const)(
+    'forwards DOM props to the row when selectionMode is %s',
+    async (selectionMode, role) => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
+      const onFocus = vi.fn();
+      const onKeyDown = vi.fn();
+      const onMouseEnter = vi.fn();
+      const onOpenChange = vi.fn();
+
+      render(
+        <DropdownMenu
+          button={{label: 'Actions'}}
+          isMenuOpen
+          onOpenChange={onOpenChange}>
+          <DropdownMenuItem
+            data-tracking-id="edit"
+            hasCloseOnSelect
+            id="edit-item"
+            label="Edit"
+            onClick={onClick}
+            onFocus={onFocus}
+            onKeyDown={onKeyDown}
+            onMouseEnter={onMouseEnter}
+            selectionMode={selectionMode}
+            tooltip="Edit this item."
+          />
+        </DropdownMenu>,
+      );
+
+      const item = screen.getByRole(role, {hidden: true, name: 'Edit'});
+      expect(item).toHaveAttribute('data-tracking-id', 'edit');
+      expect(item).toHaveAttribute('id', 'edit-item');
+
+      fireEvent.mouseEnter(item);
+      expect(onMouseEnter).toHaveBeenCalledOnce();
+
+      act(() => item.focus());
+      expect(onFocus).toHaveBeenCalled();
+
+      // The menu's own keyboard handling still activates and closes.
+      await user.keyboard('{Enter}');
+      expect(onKeyDown).toHaveBeenCalledOnce();
+      expect(onClick).toHaveBeenCalledOnce();
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    },
+  );
+
   it('renders tooltip content for data-driven items', () => {
     render(
       <DropdownMenu
@@ -1075,6 +1148,273 @@ describe('DropdownMenu', () => {
 
     consoleError.mockRestore();
   });
+});
+
+describe('DropdownMenu trigger', () => {
+  const items = [{label: 'Profile'}, {label: 'Sign out'}];
+
+  function renderAvatarTrigger(
+    props: DropdownMenuTriggerProps,
+  ): React.JSX.Element {
+    return (
+      <button type="button" {...props}>
+        <Avatar name="Ada Lovelace" />
+      </button>
+    );
+  }
+
+  // Popover ignores a reopen until the frame after it closes.
+  async function dismissGuardCleared(): Promise<void> {
+    await act(async () => {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    });
+  }
+
+  it('wires ARIA onto the control and names the menu after it', async () => {
+    const user = userEvent.setup();
+    render(<DropdownMenu items={items} trigger={renderAvatarTrigger} />);
+
+    const trigger = screen.getByRole('button', {name: 'Ada Lovelace'});
+    expect(screen.getAllByRole('button')).toEqual([trigger]);
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(trigger);
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const menu = screen.getByRole('menu', {
+      hidden: true,
+      name: 'Ada Lovelace',
+    });
+    expect(menu).toHaveAttribute('aria-labelledby', trigger.id);
+    expect(trigger).toHaveAttribute('aria-controls');
+
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('returns focus to the control when an item is picked or Tab is pressed', async () => {
+    const user = userEvent.setup();
+    render(<DropdownMenu items={items} trigger={renderAvatarTrigger} />);
+    const trigger = screen.getByRole('button', {name: 'Ada Lovelace'});
+    const getItem = () =>
+      screen.getByRole('menuitem', {hidden: true, name: 'Profile'});
+
+    await user.click(trigger);
+    await waitFor(() => expect(getItem()).toHaveFocus());
+    await user.keyboard('{Enter}');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+
+    await dismissGuardCleared();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(getItem()).toHaveFocus());
+    await user.keyboard('{Tab}');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('moves focus into an open menu on ArrowDown', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu
+        hasAutoFocus={false}
+        items={items}
+        trigger={renderAvatarTrigger}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', {name: 'Ada Lovelace'}));
+    await user.keyboard('{ArrowDown}');
+    expect(
+      screen.getByRole('menuitem', {hidden: true, name: 'Profile'}),
+    ).toHaveFocus();
+  });
+
+  it('opens from a silver-ui Button', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu
+        items={items}
+        trigger={props => <Button {...props} icon={Edit} label="Account" />}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', {name: 'Account'});
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen.getByRole('menu', {hidden: true, name: 'Account'}),
+    ).toBeInTheDocument();
+  });
+
+  it('opens from a Clickable, which announces and names the menu', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu
+        hasAutoFocus={false}
+        items={items}
+        trigger={props => (
+          <Clickable {...props} label="Account">
+            <Avatar name="Ada Lovelace" />
+          </Clickable>
+        )}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', {name: 'Account'});
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger).toHaveAttribute('aria-controls');
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen.getByRole('menu', {hidden: true, name: 'Account'}),
+    ).toBeInTheDocument();
+    await user.keyboard('{ArrowDown}');
+    expect(
+      screen.getByRole('menuitem', {hidden: true, name: 'Profile'}),
+    ).toHaveFocus();
+  });
+
+  it('applies the top-level onClick, ref and data-testid to the control', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    const ref = vi.fn();
+    const menu = (
+      <DropdownMenu
+        data-testid="account"
+        items={items}
+        onClick={onClick}
+        ref={ref}
+        trigger={props => renderAvatarTrigger(props)}
+      />
+    );
+    render(menu);
+
+    const trigger = screen.getByTestId('account');
+    await user.click(trigger);
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    // Opening re-rendered the trigger without detaching the ref.
+    expect(ref.mock.calls).toEqual([[trigger]]);
+  });
+
+  it('follows isMenuOpen while controlled', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    const {rerender} = render(
+      <DropdownMenu
+        isMenuOpen={false}
+        items={items}
+        onOpenChange={onOpenChange}
+        trigger={renderAvatarTrigger}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', {name: 'Ada Lovelace'});
+    await user.click(trigger);
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    await dismissGuardCleared();
+    rerender(
+      <DropdownMenu
+        isMenuOpen
+        items={items}
+        onOpenChange={onOpenChange}
+        trigger={renderAvatarTrigger}
+      />,
+    );
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('warns when button and trigger are both provided and uses trigger', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <DropdownMenu
+        button={{label: 'Ignored'}}
+        items={items}
+        trigger={renderAvatarTrigger}
+      />,
+    );
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('both `button` and `trigger` were provided'),
+    );
+    expect(
+      screen.queryByRole('button', {name: 'Ignored'}),
+    ).not.toBeInTheDocument();
+    warn.mockRestore();
+  });
+});
+
+it('names the menu after the default button, keeping its id', () => {
+  render(
+    <DropdownMenu
+      button={{id: 'actions', label: 'Actions'}}
+      isMenuOpen
+      items={[{label: 'Edit'}]}
+    />,
+  );
+
+  expect(screen.getByRole('button', {name: 'Actions'})).toHaveAttribute(
+    'id',
+    'actions',
+  );
+  expect(
+    screen.getByRole('menu', {hidden: true, name: 'Actions'}),
+  ).toBeInTheDocument();
+});
+
+it('does not open from a disabled button that stays focusable', async () => {
+  const user = userEvent.setup();
+  render(
+    <DropdownMenu
+      button={{isDisabled: true, label: 'Actions', tooltip: 'No access'}}
+      items={[{label: 'Edit'}]}
+    />,
+  );
+
+  const trigger = screen.getByRole('button', {name: 'Actions'});
+  expect(trigger).toHaveAttribute('aria-disabled', 'true');
+  await user.click(trigger);
+  expect(trigger).toHaveAttribute('aria-expanded', 'false');
+});
+
+it('does not re-render unchanged items when it re-renders', async () => {
+  const user = userEvent.setup();
+  const onRender = vi.fn();
+  function Probe(): React.JSX.Element {
+    useDropdownMenuContext();
+    onRender();
+    return <DropdownMenuItem label="Edit" />;
+  }
+  const children = <Probe />;
+  const {rerender} = render(
+    <DropdownMenu button={{label: 'Actions'}}>{children}</DropdownMenu>,
+  );
+  await user.click(screen.getByRole('button', {name: 'Actions'}));
+  onRender.mockClear();
+
+  rerender(<DropdownMenu button={{label: 'Options'}}>{children}</DropdownMenu>);
+  expect(screen.getByRole('button', {name: 'Options'})).toBeInTheDocument();
+  expect(onRender).not.toHaveBeenCalled();
+});
+
+it('reports open changes while uncontrolled', async () => {
+  const user = userEvent.setup();
+  const onOpenChange = vi.fn();
+  render(
+    <DropdownMenu
+      button={{label: 'Actions'}}
+      items={[{label: 'Edit'}]}
+      onOpenChange={onOpenChange}
+    />,
+  );
+
+  await user.click(screen.getByRole('button', {name: 'Actions'}));
+  await user.click(screen.getByRole('menuitem', {hidden: true, name: 'Edit'}));
+  expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
 });
 
 describe('DropdownMenu empty values', () => {

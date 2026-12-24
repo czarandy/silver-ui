@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {inputRecipe} from 'components/Field/inputStyles';
 import {SearchFilterInput} from 'components/SearchFilterInput/SearchFilterInput';
+import {SearchFilterInputTag} from 'components/SearchFilterInput/SearchFilterInputTag';
 import {formatFilterValue} from 'components/SearchFilterInput/formatFilterValue';
 import type {
   EnumItem,
@@ -14,6 +15,7 @@ import {
 } from 'components/SearchFilterInput/useSearchFilterInputConfig';
 import {tagRecipe} from 'components/Tag/Tag.recipe';
 import {SizeContext} from 'internal/SizeContext';
+import {Temporal} from 'internal/temporal';
 import {assertNonNull, createResizeObserverStub} from 'internal/testHelpers';
 
 const STATUSES: ReadonlyArray<EnumItem> = [
@@ -62,6 +64,98 @@ const emptyOperatorConfig = {
 } as const satisfies SearchFilterInputConfig;
 
 describe('SearchFilterInput', () => {
+  it.each([
+    ['built-in', undefined],
+    ['explicit', {string: {Tag: SearchFilterInputTag}}],
+  ] as const)(
+    'uses the same label budget for the %s tag and removal announcement',
+    async (_, components) => {
+      const user = userEvent.setup();
+      const field = {
+        key: 'name',
+        label: '👨‍👩‍👧‍👦',
+        operators: [{key: 'contains', label: '🇰🇷', value: {type: 'string'}}],
+      } as const;
+      render(
+        <SearchFilterInput
+          components={components}
+          config={{name: 'Test', fields: [field]}}
+          filters={[
+            {
+              field: 'name',
+              operator: 'contains',
+              value: {type: 'string', value: 'abcdefghijkl'},
+            },
+          ]}
+          maxTagLength={13}
+          onChange={() => {}}
+        />,
+      );
+      expect(screen.getByText('abcdefghij...')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', {name: 'Remove 👨‍👩‍👧‍👦 🇰🇷'}));
+      expect(
+        await screen.findByText('Removed 👨‍👩‍👧‍👦 🇰🇷 abcdefghij...'),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('formats date tags in the input timezone', () => {
+    const {config: dateConfig} = createSearchFilterInputConfig([
+      {key: 'created', label: 'Created', type: 'date'},
+    ] as const);
+    const unixSeconds =
+      Temporal.Instant.from('2026-01-15T12:00:00Z').epochMilliseconds / 1000;
+    const view = (timezoneID: string) => (
+      <SearchFilterInput
+        config={dateConfig}
+        filters={[
+          {
+            field: 'created',
+            operator: 'after',
+            value: {type: 'date_absolute', unixSeconds},
+          },
+        ]}
+        onChange={() => {}}
+        timezoneID={timezoneID}
+      />
+    );
+    const tagValue = () => screen.getByText(/2026/).textContent;
+
+    // 21:00 in Tokyo and 04:00 in Los Angeles. Ignoring timezoneID would show
+    // the same local time for both.
+    const {rerender} = render(view('Asia/Tokyo'));
+    const tokyo = tagValue();
+    rerender(view('America/Los_Angeles'));
+    expect(tagValue()).not.toBe(tokyo);
+  });
+
+  it('renders a plain removable tag for an operator missing from the config', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SearchFilterInput
+        config={config}
+        filters={[
+          {
+            field: 'name',
+            operator: 'removed_operator',
+            value: {
+              type: 'entity_list',
+              value: [{id: 'ada', label: 'Ada', photo: 'ada.png'}],
+            },
+          },
+        ]}
+        onChange={onChange}
+      />,
+    );
+
+    expect(
+      screen.queryByRole('presentation', {hidden: true}),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: 'Remove Name'}));
+    expect(onChange).toHaveBeenCalledWith([], 'remove', 0);
+  });
+
   it('inherits the ambient size', () => {
     render(
       <SizeContext value="lg">
@@ -280,6 +374,23 @@ describe('SearchFilterInput', () => {
     expect(screen.getByTestId('filter-input')).toBeInTheDocument();
   });
 
+  it('forwards arbitrary data attributes to the data-testid element', () => {
+    render(
+      <SearchFilterInput
+        config={config}
+        data-testid="filter-input"
+        data-tracking-id="custom"
+        filters={[]}
+        onChange={() => {}}
+      />,
+    );
+
+    expect(screen.getByTestId('filter-input')).toHaveAttribute(
+      'data-tracking-id',
+      'custom',
+    );
+  });
+
   it('forwards ref', () => {
     const ref = vi.fn<(el: HTMLDivElement | null) => void>();
 
@@ -293,6 +404,163 @@ describe('SearchFilterInput', () => {
     );
 
     expect(ref).toHaveBeenCalledWith(expect.any(HTMLDivElement));
+  });
+
+  const nameFilter = {
+    field: 'name',
+    operator: 'contains',
+    value: {type: 'string', value: 'Ada'},
+  } as const;
+  const readOnlyFilter = {
+    field: 'age',
+    isReadOnly: true,
+    operator: 'greater_than',
+    value: {type: 'integer', value: 30},
+  } as const;
+
+  describe('Clear', () => {
+    it('removes every filter except the read-only ones', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <SearchFilterInput
+          config={config}
+          filters={[nameFilter, readOnlyFilter, emptyFilter]}
+          onChange={onChange}
+        />,
+      );
+
+      await user.click(screen.getByRole('button', {name: 'Clear Search'}));
+
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(
+        [readOnlyFilter],
+        'clear',
+        -1,
+      );
+    });
+
+    it('focuses the input when only read-only filters remain', async () => {
+      const user = userEvent.setup();
+      const {rerender} = render(
+        <SearchFilterInput
+          config={config}
+          filters={[nameFilter, readOnlyFilter]}
+          onChange={next =>
+            rerender(
+              <SearchFilterInput
+                config={config}
+                filters={next}
+                onChange={() => {}}
+              />,
+            )
+          }
+        />,
+      );
+
+      act(() => screen.getByRole('button', {name: 'Clear Search'}).focus());
+      await user.keyboard('{Enter}');
+
+      expect(
+        screen.queryByRole('button', {name: 'Clear Search'}),
+      ).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByRole('combobox', {name: 'Search'})).toHaveFocus(),
+      );
+    });
+
+    it('is hidden when every filter is read-only', () => {
+      render(
+        <SearchFilterInput
+          config={config}
+          filters={[readOnlyFilter]}
+          onChange={() => {}}
+        />,
+      );
+
+      expect(
+        screen.queryByRole('button', {name: 'Clear Search'}),
+      ).not.toBeInTheDocument();
+    });
+
+    it('closes an open filter editor', async () => {
+      const user = userEvent.setup();
+      render(
+        <SearchFilterInput
+          config={config}
+          filters={[nameFilter]}
+          onChange={() => {}}
+        />,
+      );
+
+      await user.click(screen.getByText('Ada'));
+      expect(
+        screen.getByRole('button', {hidden: true, name: 'Apply'}),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole('button', {name: 'Clear Search'}));
+
+      expect(
+        screen.queryByRole('button', {hidden: true, name: 'Apply'}),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps a read-only filter when Backspace is pressed', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SearchFilterInput
+        config={config}
+        filters={[nameFilter, readOnlyFilter]}
+        onChange={onChange}
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox', {name: 'Search'}));
+    await user.keyboard('{Backspace}');
+
+    expect(onChange).not.toHaveBeenCalled();
+    // Announcements are written on the next frame.
+    await act(
+      async () =>
+        new Promise<void>(resolve => {
+          requestAnimationFrame(() => resolve());
+        }),
+    );
+    expect(screen.queryByText(/^Removed/)).not.toBeInTheDocument();
+  });
+
+  it('closes an open filter editor when a filter is removed', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SearchFilterInput
+        config={config}
+        filters={[emptyFilter, nameFilter]}
+        onChange={onChange}
+      />,
+    );
+
+    await user.click(screen.getByText('Ada'));
+    expect(
+      screen.getByRole('button', {hidden: true, name: 'Apply'}),
+    ).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', {name: /^Remove Name/})[0]);
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith([nameFilter], 'remove', 0);
+    expect(
+      screen.queryByRole('button', {hidden: true, name: 'Apply'}),
+    ).not.toBeInTheDocument();
+  });
+
+  it('reserves no space for Clear when empty', () => {
+    render(
+      <SearchFilterInput config={config} filters={[]} onChange={() => {}} />,
+    );
+
+    // By role alone: a hidden button has no accessible name to match.
+    expect(
+      screen.queryByRole('button', {hidden: true}),
+    ).not.toBeInTheDocument();
   });
 
   it('renders error status message', () => {
@@ -1269,6 +1537,53 @@ describe('formatFilterValue', () => {
   if (containsOp == null || isOp == null || equalsOp == null) {
     throw new Error('Test setup: expected operators not found in config');
   }
+
+  it.each(['👍🏽', '👨‍👩‍👧‍👦', '🇰🇷', 'e\u0301', '한'])(
+    'keeps %s intact at the truncation boundary',
+    character => {
+      expect(
+        formatFilterValue(
+          {type: 'string'},
+          {type: 'string', value: character + 'ab'},
+          2,
+        ),
+      ).toBe(character + '...');
+    },
+  );
+
+  it('shows list entries that exactly fit the label', () => {
+    expect(
+      formatFilterValue(
+        {type: 'string_list'},
+        {type: 'string_list', value: ['🇰🇷', 'B']},
+        4,
+      ),
+    ).toBe('🇰🇷, B');
+  });
+
+  it('measures enum labels after resolving the stored values', () => {
+    const operator = {
+      type: 'enum_list',
+      values: [{value: 'flag', label: '🇰🇷'}],
+    } as const;
+    const filter = {type: 'enum_list', value: ['flag', 'B']} as const;
+    expect(formatFilterValue(operator, filter, 4)).toBe('🇰🇷, B');
+    expect(formatFilterValue(operator, filter, 3)).toBe('2 items');
+  });
+
+  it('counts joined entity labels in graphemes', () => {
+    const filter = {
+      type: 'entity_list',
+      value: [
+        {id: '1', label: '👍🏽'},
+        {id: '2', label: 'B'},
+      ],
+    } as const;
+    expect(formatFilterValue({type: 'entity_list'}, filter, 4)).toBe('👍🏽, B');
+    expect(formatFilterValue({type: 'entity_list'}, filter, 3)).toBe(
+      '2 entities',
+    );
+  });
 
   it('formats string values', () => {
     expect(

@@ -225,7 +225,7 @@ mode details, scoped theming examples, and per-instance overrides.
 - **Clickable / ClickableContainer** — turns content into a button or link target, including surfaces with nested controls
 - **CopyButton** — clipboard action with copied-state feedback and accessible announcements
 - **ContextMenu** — right-click context menu
-- **DropdownMenu** — button-triggered dropdown menu
+- **DropdownMenu** — dropdown menu opened from a button or custom trigger
 - **SegmentedControl** — mutually exclusive option selector
 - **SplitButton** — primary action paired with a dropdown menu of related actions
 - **ToggleButton** — button with pressed/unpressed state
@@ -234,6 +234,7 @@ mode details, scoped theming examples, and per-instance overrides.
 ### Forms
 
 - **AutocompleteInput** — searchable autocomplete input (combobox)
+- **BadgeSelect** — colored badge that opens a single-select list for editing a status or priority inline
 - **CheckboxGroup** — controlled checkbox group for multi-value selection
 - **CheckboxInput** — checkbox with label and description
 - **ColorSwatchPicker** — swatch picker for the named theme palette

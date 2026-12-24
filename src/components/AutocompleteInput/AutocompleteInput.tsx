@@ -1,6 +1,5 @@
 'use client';
 
-import {X} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -18,7 +17,6 @@ import type {
   SearchableItem,
   SearchSource,
 } from 'components/AutocompleteInput/types';
-import {Button} from 'components/Button';
 import {
   Field,
   getNecessity,
@@ -28,6 +26,7 @@ import {
 } from 'components/Field';
 import {inputRecipe, inputStyles} from 'components/Field/inputStyles';
 import {getDescribedBy, getStatusMessageID} from 'components/Field/inputUtils';
+import {InputEndContent} from 'components/Field/internal/InputEndContent';
 import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {useInputGroup} from 'components/InputGroup';
@@ -44,6 +43,10 @@ import {cx} from 'utils/cx';
 
 export type AutocompleteInputProps<T extends SearchableItem = SearchableItem> =
   {
+    /**
+     * Custom data attributes applied to the input wrapper.
+     */
+    [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
     /**
      * Additional CSS class names applied to the input wrapper.
      */
@@ -238,6 +241,7 @@ export function AutocompleteInput<T extends SearchableItem>({
   status,
   style,
   value,
+  ...dataAttributes
 }: AutocompleteInputProps<T>): React.JSX.Element {
   const inputGroup = useInputGroup();
   const fieldset = useFieldset();
@@ -315,6 +319,7 @@ export function AutocompleteInput<T extends SearchableItem>({
   const wrapper = (
     // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- wrapper delegates focus to the inner input; keyboard users interact with the input directly
     <div
+      {...dataAttributes}
       className={cx(
         inputRecipe({
           size,
@@ -388,22 +393,23 @@ export function AutocompleteInput<T extends SearchableItem>({
         size={size}
         value={value}
       />
-      {hasClear && value != null && !isDisabled && !isReadOnly ? (
-        <Button
-          className={inputStyles.clearButton}
-          icon={X}
-          isIconOnly
-          label={`Clear ${label}`}
-          onClick={event => {
-            event.stopPropagation();
-            setIsEditing(false);
-            onChange(null);
-            inputRef.current?.focus();
-          }}
-          size="sm"
-          variant="ghost"
-        />
-      ) : null}
+      <InputEndContent
+        clear={
+          hasClear && !isDisabled && !isReadOnly
+            ? {
+                label,
+                isVisible: value != null,
+                onClick: event => {
+                  event.stopPropagation();
+                  setIsEditing(false);
+                  onChange(null);
+                  inputRef.current?.focus();
+                },
+              }
+            : undefined
+        }
+        status={status}
+      />
     </div>
   );
 

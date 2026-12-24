@@ -8,7 +8,6 @@ import {
   type AutocompleteInputProps,
 } from 'components/AutocompleteInput/AutocompleteInput';
 import {AutocompleteInputItem} from 'components/AutocompleteInput/AutocompleteInputItem';
-import {BaseAutocompleteInput} from 'components/AutocompleteInput/BaseAutocompleteInput';
 import {
   combineSearchSources,
   createLocalSearchSource,
@@ -429,25 +428,6 @@ export const WithDescriptionAndTooltip: Story = {
   render: (args: AutocompleteInputProps) => (
     <AutocompleteInputStory {...args} />
   ),
-};
-
-export const BaseAutocompleteInputStandalone: Story = {
-  render: () => {
-    const [value, setValue] = useState<SearchableItem | null>(null);
-    const [query, setQuery] = useState('');
-    const source = useMemo(() => createStaticSearchSource(people), []);
-    return (
-      <BaseAutocompleteInput
-        hasEntriesOnFocus
-        onChange={setValue}
-        onQueryChange={setQuery}
-        placeholder="Search people"
-        query={query}
-        searchSource={source}
-        value={value}
-      />
-    );
-  },
 };
 
 export const LargeItemList: Story = {

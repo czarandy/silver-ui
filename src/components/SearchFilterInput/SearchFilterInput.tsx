@@ -17,7 +17,11 @@ import type {InputStatus} from 'components/Field';
 import type {IconComponent} from 'components/Icon';
 import {Popover} from 'components/Popover';
 import {SearchFilterInputEditPopover} from 'components/SearchFilterInput/SearchFilterInputEditPopover';
-import {formatFilterValue} from 'components/SearchFilterInput/formatFilterValue';
+import {SearchFilterInputTag} from 'components/SearchFilterInput/SearchFilterInputTag';
+import {
+  formatFilterValue,
+  getValueMaxLength,
+} from 'components/SearchFilterInput/formatFilterValue';
 import {useInternalSearchFilterInputConfig} from 'components/SearchFilterInput/internalConfig';
 import type {
   PartialFilter,
@@ -44,6 +48,10 @@ import {css} from 'styled-system/css';
 export type SearchFilterInputSize = ComponentSize;
 
 export interface SearchFilterInputProps {
+  /**
+   * Custom data attributes applied to the input wrapper.
+   */
+  [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
   /**
    * Additional CSS class names applied to the input wrapper.
    */
@@ -78,7 +86,8 @@ export interface SearchFilterInputProps {
    */
   hasAutoFocus?: boolean;
   /**
-   * Whether to show a clear button.
+   * Whether to show a clear button. It keeps read-only filters, and is hidden
+   * when there is nothing else to clear.
    * @default true
    */
   hasClear?: boolean;
@@ -117,7 +126,8 @@ export interface SearchFilterInputProps {
    */
   onBlur?: (event: FocusEvent<HTMLDivElement>) => void;
   /**
-   * Called when filters change.
+   * Called when filters change. `index` is the affected filter's position, or
+   * -1 for `'clear'`.
    */
   onChange: (
     filters: ReadonlyArray<SearchFilterInputFilter>,
@@ -183,13 +193,6 @@ type PopoverState =
   | {filterIndex: number; partialFilter: PartialFilter; type: 'editing'};
 
 const styles = {
-  entityPhoto: css({
-    width: '16px',
-    height: '16px',
-    borderRadius: 'full',
-    objectFit: 'cover',
-    flexShrink: 0,
-  }),
   root: css({
     w: 'full',
   }),
@@ -198,9 +201,6 @@ const styles = {
   }),
   resultCount: css({
     whiteSpace: 'nowrap',
-  }),
-  value: css({
-    fontWeight: 'bold',
   }),
 } as const;
 
@@ -236,6 +236,7 @@ export function SearchFilterInput({
   style,
   tagOverflowBehavior,
   timezoneID,
+  ...dataAttributes
 }: SearchFilterInputProps): React.JSX.Element {
   const size = useResolvedSize(sizeProp);
   const config = useInternalSearchFilterInputConfig(configFromProps);
@@ -264,7 +265,11 @@ export function SearchFilterInput({
             : formatFilterValue(
                 operator.value,
                 filter.value,
-                maxTagLength,
+                getValueMaxLength(
+                  maxTagLength,
+                  field?.label ?? '',
+                  operator.label,
+                ),
                 timezoneID,
               );
         return {
@@ -327,12 +332,24 @@ export function SearchFilterInput({
       if (change.type === 'remove') {
         const index = change.item.auxiliaryData?.filterIndex;
         if (index != null) {
+          // An open editor's filter may be gone or at a new index.
+          setPopoverState({type: 'idle'});
           onChange(
             filters.filter((_, i) => i !== index),
             'remove',
             index,
           );
         }
+        return;
+      }
+
+      if (change.type === 'remove-all') {
+        setPopoverState({type: 'idle'});
+        onChange(
+          filters.filter(filter => filter.isReadOnly === true),
+          'clear',
+          -1,
+        );
         return;
       }
 
@@ -403,6 +420,11 @@ export function SearchFilterInput({
     });
   };
 
+  const getIsItemRemovable = (item: SearchFilterInputItem) => {
+    const index = item.auxiliaryData?.filterIndex;
+    return index == null || filters[index].isReadOnly !== true;
+  };
+
   const renderTag = (item: SearchFilterInputItem, onRemove: () => void) => {
     const auxiliaryData = item.auxiliaryData;
     const filterIndex = auxiliaryData?.filterIndex ?? -1;
@@ -417,17 +439,12 @@ export function SearchFilterInput({
         : config.getOperator(auxiliaryData.fieldKey, auxiliaryData.operatorKey);
     const canInteract =
       !isReadOnly && !isDisabled && filter?.isReadOnly !== true;
-    const TagOverride =
-      operator == null ? undefined : components?.[operator.value.type]?.Tag;
 
-    if (
-      TagOverride != null &&
-      filter != null &&
-      field != null &&
-      operator != null
-    ) {
+    if (filter != null && field != null && operator != null) {
+      const TagComponent =
+        components?.[operator.value.type]?.Tag ?? SearchFilterInputTag;
       return (
-        <TagOverride
+        <TagComponent
           config={configFromProps}
           field={field}
           filter={filter}
@@ -436,38 +453,14 @@ export function SearchFilterInput({
           onClick={canInteract ? () => handleTagClick(filterIndex) : undefined}
           onRemove={canInteract ? onRemove : undefined}
           operator={operator}
+          size={size}
+          timezoneID={timezoneID}
         />
       );
     }
 
-    const value =
-      operator != null && filter != null
-        ? formatFilterValue(
-            operator.value,
-            filter.value,
-            Math.max(
-              maxTagLength - (field?.label.length ?? 0) - operator.label.length,
-              10,
-            ),
-            timezoneID,
-          )
-        : '';
-    const entityPhoto =
-      filter?.value.type === 'entity_list'
-        ? (() => {
-            const entities = filter.value.value;
-            return entities.length === 1 && entities[0].photo != null
-              ? entities[0].photo
-              : undefined;
-          })()
-        : undefined;
     return (
       <Tag
-        endContent={
-          value === '' ? undefined : (
-            <span className={styles.value}>{value}</span>
-          )
-        }
         isDisabled={isDisabled}
         label={`${field?.label ?? ''} ${operator?.label ?? ''}`.trim()}
         onClick={
@@ -480,11 +473,6 @@ export function SearchFilterInput({
         }
         onRemove={canInteract ? onRemove : undefined}
         size={size}
-        startContent={
-          entityPhoto != null ? (
-            <img alt="" className={styles.entityPhoto} src={entityPhoto} />
-          ) : undefined
-        }
       />
     );
   };
@@ -578,17 +566,23 @@ export function SearchFilterInput({
     <>
       <div className={styles.root} ref={rootRef}>
         <TagsInput
+          {...dataAttributes}
           className={className}
           data-testid={dataTestId}
           endContent={
-            <>
-              {resultCountNode}
-              {endContent}
-            </>
+            resultCountNode == null ? (
+              endContent
+            ) : (
+              <>
+                {resultCountNode}
+                {endContent}
+              </>
+            )
           }
+          getIsItemRemovable={getIsItemRemovable}
           handleRef={tagsInputRef}
           hasAutoFocus={hasAutoFocus}
-          hasClear={hasClear && !isReadOnly}
+          hasClear={hasClear}
           hasEntriesOnFocus
           isDisabled={isDisabled}
           isLabelHidden={isLabelHidden}

@@ -40,7 +40,8 @@ export interface ListItemProps {
    */
   href?: string;
   /**
-   * Whether the item is disabled.
+   * Whether the item is disabled. Controls in `endContent` stay operable;
+   * disable them individually if needed.
    * @default false
    */
   isDisabled?: boolean;

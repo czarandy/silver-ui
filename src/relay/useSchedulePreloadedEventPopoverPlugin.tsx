@@ -62,9 +62,8 @@ export interface UseSchedulePreloadedEventPopoverPluginOptions<
   TAuxiliaryData = unknown,
 > extends PreloadedContentOptions {
   /**
-   * When `true`, popover content receives the standard visually hidden close
-   * affordance and Dialog context, so a nested `LayoutHeader` appends its
-   * automatic close button.
+   * When enabled, adds a visually hidden close button and lets a
+   * LayoutHeader in the content render its close button.
    *
    * @default false
    */

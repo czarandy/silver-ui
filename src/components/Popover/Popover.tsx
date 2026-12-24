@@ -2,14 +2,15 @@
 
 import {
   useCallback,
-  useEffect,
   useRef,
   type CSSProperties,
   type ReactNode,
   type Ref,
   type RefObject,
 } from 'react';
+import {useControlledPopover} from 'components/Popover/useControlledPopover';
 import {usePopover} from 'components/Popover/usePopover';
+import useMergeRefs from 'hooks/useMergeRefs';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {layerPlacementGapRecipe} from 'internal/layerPlacementGap.recipe';
 import type {SpacingToken} from 'internal/spacingTokens';
@@ -62,7 +63,9 @@ export interface PopoverProps {
    */
   hasAutoFocus?: boolean;
   /**
-   * Whether to include a keyboard-accessible close button.
+   * Whether to include a keyboard-accessible close button. In a dialog,
+   * this also enables the LayoutHeader close action and marks its title
+   * as a dialog focus target. Initial focus follows getInitialFocus.
    * @default true
    */
   hasCloseButton?: boolean;
@@ -96,7 +99,9 @@ export interface PopoverProps {
    */
   isOpen?: boolean;
   /**
-   * Accessible label for the popover dialog.
+   * Accessible label for the popover dialog. When omitted or blank, the
+   * dialog uses its LayoutHeader title if present. Provide a label when
+   * hasCloseButton is false or there is no header.
    */
   label?: string;
   /**
@@ -192,17 +197,9 @@ export function Popover({
   'data-testid': dataTestId,
 }: PopoverProps): React.JSX.Element {
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const isControlled = isOpen !== undefined;
 
-  const {
-    hide: hidePopover,
-    isOpen: isPopoverOpen,
-    render: renderPopover,
-    show: showPopover,
-    toggle: togglePopover,
-    triggerProps,
-    triggerRef,
-  } = usePopover({
+  const popover = usePopover({
+    anchorRef,
     closeButtonLabel,
     hasAutoFocus,
     getInitialFocus,
@@ -215,6 +212,15 @@ export function Popover({
     onShow: () => onOpenChange?.(true),
     role,
   });
+
+  const {
+    render: renderPopover,
+    toggle: togglePopover,
+    triggerProps,
+    triggerRef,
+  } = popover;
+
+  const mergedWrapperRef = useMergeRefs(wrapperRef, triggerRef);
 
   const handleTriggerClick = useCallback(() => {
     if (!isEnabled) {
@@ -272,29 +278,6 @@ export function Popover({
     [handleTriggerClick, handleTriggerKeyDown, triggerProps],
   );
 
-  // Keep the CSS anchor association independent from the interaction props.
-  // Opening changes `aria-expanded` and refreshes the listener effect below,
-  // but the anchor must remain attached to the same live element throughout.
-  //
-  // This is a passive effect on purpose. React attaches a host element's ref
-  // only after its descendants' layout effects have run, so when `anchorRef`
-  // points at an ancestor of this Popover (AutocompleteInput and TagsInput
-  // anchor to their wrapper) the ref is still null during the layout phase of
-  // the mount commit. With the stable deps below that early return would be
-  // permanent and the layer would render unanchored at the viewport origin.
-  // By the passive phase every ref in the commit has been attached.
-  useEffect(() => {
-    const anchor = anchorRef?.current ?? wrapperRef.current;
-    if (anchor == null) {
-      return;
-    }
-
-    triggerRef(anchor);
-    return () => {
-      triggerRef(null);
-    };
-  }, [anchorRef, triggerRef]);
-
   useIsomorphicLayoutEffect(() => {
     const anchor = anchorRef?.current ?? wrapperRef.current;
     if (anchor == null) {
@@ -309,17 +292,7 @@ export function Popover({
     return attachTrigger(trigger);
   }, [anchorRef, attachTrigger, isEnabled]);
 
-  useIsomorphicLayoutEffect(() => {
-    if (!isControlled) {
-      return;
-    }
-
-    if (isOpen === true && !isPopoverOpen) {
-      showPopover();
-    } else if (isOpen === false && isPopoverOpen) {
-      hidePopover();
-    }
-  }, [hidePopover, isControlled, isOpen, isPopoverOpen, showPopover]);
+  useControlledPopover(popover, isOpen);
 
   const widthStyle = width == null ? undefined : {width: toPixelSize(width)};
 
@@ -352,7 +325,7 @@ export function Popover({
 
   return (
     <>
-      <div className={styles.anchor} ref={wrapperRef}>
+      <div className={styles.anchor} ref={mergedWrapperRef}>
         {children}
       </div>
       {popoverContent}

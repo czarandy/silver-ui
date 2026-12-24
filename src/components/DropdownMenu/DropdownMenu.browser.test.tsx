@@ -273,3 +273,37 @@ it('skips hidden items when opening, navigating and searching', async () => {
   await press('{Home}s');
   expect(screen.getByRole('menuitem', {name: 'Second'})).toHaveFocus();
 });
+
+it('toggles from a custom trigger and returns focus to it', async () => {
+  render(
+    <DropdownMenu
+      items={[{label: 'Profile'}, {label: 'Sign out'}]}
+      trigger={props => (
+        <div {...props} role="button" tabIndex={0}>
+          Ada Lovelace
+        </div>
+      )}
+    />,
+  );
+  const trigger = screen.getByRole('button', {name: 'Ada Lovelace'});
+
+  trigger.focus();
+  await press(' ');
+  const menu = await screen.findByRole('menu', {name: 'Ada Lovelace'});
+  expect(menu.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    trigger.getBoundingClientRect().bottom,
+  );
+  await waitFor(() =>
+    expect(screen.getByRole('menuitem', {name: 'Profile'})).toHaveFocus(),
+  );
+  await press('{Escape}');
+  expect(menu).not.toBeVisible();
+  expect(trigger).toHaveFocus();
+
+  await click(trigger);
+  expect(menu).toBeVisible();
+  // Light dismiss closes the menu first; the same click must not reopen it.
+  await click(trigger);
+  expect(menu).not.toBeVisible();
+  expect(trigger).toHaveAttribute('aria-expanded', 'false');
+});

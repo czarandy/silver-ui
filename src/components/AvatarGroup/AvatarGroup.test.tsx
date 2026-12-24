@@ -42,7 +42,7 @@ describe('AvatarGroup', () => {
     );
   });
 
-  it('renders overflow as a static indicator', () => {
+  it('renders static overflow as a labelled image', () => {
     render(
       <AvatarGroup>
         <Avatar name="Ada Lovelace" />
@@ -50,7 +50,7 @@ describe('AvatarGroup', () => {
       </AvatarGroup>,
     );
 
-    expect(screen.getByLabelText('3 more')).toHaveTextContent('+3');
+    expect(screen.getByRole('img', {name: '3 more'})).toHaveTextContent('+3');
   });
 
   it('renders overflow as a button when onClick is provided', async () => {
@@ -72,6 +72,34 @@ describe('AvatarGroup', () => {
     render(<AvatarGroupOverflow count={8}>More</AvatarGroupOverflow>);
 
     expect(screen.getByLabelText('8 more')).toHaveTextContent('More');
+  });
+
+  it('lets a caller aria-label override the default overflow button name', () => {
+    render(
+      <AvatarGroupOverflow
+        aria-label="Show 5 more collaborators"
+        count={5}
+        onClick={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', {name: 'Show 5 more collaborators'}),
+    ).toBeInTheDocument();
+  });
+
+  it('lets a caller aria-label override the default static overflow name', () => {
+    render(
+      <AvatarGroupOverflow
+        aria-label="5 more collaborators"
+        count={5}
+        data-testid="overflow"
+      />,
+    );
+
+    expect(screen.getByTestId('overflow')).toHaveAccessibleName(
+      '5 more collaborators',
+    );
   });
 
   it('renders nothing when overflow count is zero', () => {
@@ -176,7 +204,7 @@ describe('AvatarGroup', () => {
       <AvatarGroupOverflow count={3} data-testid="overflow" role="button" />,
     );
 
-    expect(screen.getByTestId('overflow')).toHaveAttribute('role', 'status');
+    expect(screen.getByTestId('overflow')).toHaveAttribute('role', 'img');
   });
 
   it('applies group size to overflow indicator dimensions', () => {

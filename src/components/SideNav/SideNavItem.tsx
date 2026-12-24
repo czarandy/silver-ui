@@ -12,6 +12,7 @@ import {sideNavItemRecipe} from 'components/SideNav/SideNavItem.recipe';
 import {Tooltip} from 'components/Tooltip';
 import {ActionElement} from 'internal/ActionElement';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+import {isPlainNavigationClick} from 'internal/navigationClick';
 import {cx} from 'utils/cx';
 
 export interface SideNavItemProps {
@@ -61,7 +62,8 @@ export interface SideNavItemProps {
    */
   isDefaultExpanded?: boolean;
   /**
-   * Whether the item is disabled.
+   * Whether the item is disabled. Controls in `endContent` stay operable;
+   * disable them individually if needed.
    * @default false
    */
   isDisabled?: boolean;
@@ -75,7 +77,8 @@ export interface SideNavItemProps {
    */
   label: string;
   /**
-   * Click handler for the item.
+   * Click handler for the item. Calling `preventDefault()` also keeps the
+   * mobile drawer open.
    */
   onClick?: MouseEventHandler<HTMLElement>;
   /**
@@ -141,7 +144,10 @@ export function SideNavItem({
     onClick?.(event);
     // Dismiss the mobile drawer after navigating, but only when it is actually
     // open so non-mobile render modes don't fire a no-op close on every click.
-    if (isMobileNavOpen) {
+    // Item also reports clicks on the row around its link, which don't navigate.
+    const isOutsideLink =
+      href != null && (event.target as Element).closest('a') == null;
+    if (isMobileNavOpen && !isOutsideLink && isPlainNavigationClick(event)) {
       closeMobileNav();
     }
   };
@@ -245,7 +251,7 @@ export function SideNavItem({
             className={cx(classes.item, className)}
             data-testid={dataTestId}
             endContent={endContent}
-            href={isDisabled ? undefined : href}
+            href={href}
             isDisabled={isDisabled}
             label={label}
             linkComponent={as}
@@ -283,7 +289,7 @@ export function SideNavItem({
           className={cx(classes.item, className)}
           data-testid={dataTestId}
           endContent={endContent}
-          href={isDisabled ? undefined : href}
+          href={href}
           isDisabled={isDisabled}
           label={label}
           linkComponent={as}

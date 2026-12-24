@@ -383,6 +383,7 @@ export {
   type DropdownMenuOption,
   type DropdownMenuProps,
   type DropdownMenuSection,
+  type DropdownMenuTriggerProps,
 } from 'components/DropdownMenu';
 export {
   ContextMenu,
@@ -409,6 +410,12 @@ export {
   type BadgeSize,
   type BadgeStatusColor,
 } from 'components/Badge';
+export {
+  BadgeSelect,
+  type BadgeSelectOptionData,
+  type BadgeSelectOptionDefinition,
+  type BadgeSelectProps,
+} from 'components/BadgeSelect';
 export {
   Card,
   type CardColor,
@@ -711,7 +718,6 @@ export {
 } from 'components/MultiSelect';
 export {Tag, type TagColor, type TagProps, type TagSize} from 'components/Tag';
 export {
-  BaseAutocompleteInput,
   combineSearchSources,
   createLocalSearchSource,
   createPreloadedSearchSource,
@@ -719,7 +725,6 @@ export {
   createStaticSearchSource,
   AutocompleteInput,
   AutocompleteInputItem,
-  type BaseAutocompleteInputProps,
   type CreateLocalSearchSourceOptions,
   type CreateRemoteSearchSourceOptions,
   type CreateStaticSearchSourceOptions,
@@ -727,7 +732,6 @@ export {
   type LocalSearchSource,
   type SearchableItem,
   type SearchResults,
-  type SearchResultsContext,
   type SearchSource,
   type SearchSourceQueryOptions,
   type StandardSearchableItem,

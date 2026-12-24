@@ -21,6 +21,10 @@ import {cx} from 'utils/cx';
 
 export interface ToastProps {
   /**
+   * Custom data attributes applied to the toast.
+   */
+  [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
+  /**
    * Auto-dismiss duration in milliseconds.
    */
   autoHideDuration: number;
@@ -104,6 +108,7 @@ export function ToastBase({
   revision = 0,
   style,
   type,
+  ...dataAttributes
 }: ToastBaseProps): React.JSX.Element {
   const rootRef = useRef<HTMLDivElement>(null);
   const dismissButtonRef = useRef<HTMLElement>(null);
@@ -226,6 +231,7 @@ export function ToastBase({
 
   return (
     <div
+      {...dataAttributes}
       aria-atomic="true"
       aria-live={assertiveTypes[type] ? 'assertive' : 'polite'}
       className={cx(classes.root, className)}

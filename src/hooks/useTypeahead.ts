@@ -16,6 +16,12 @@ export const TYPEAHEAD_TIMEOUT_MS = 500;
 export interface TypeaheadKeyboardEvent {
   altKey: boolean;
   ctrlKey: boolean;
+  /**
+   * `KeyboardEvent.getModifierState`. Lets the hook tell a real AltGr key from
+   * an ordinary Ctrl+Alt shortcut; React's synthetic event and the DOM event
+   * both provide it.
+   */
+  getModifierState?: (key: 'AltGraph') => boolean;
   key: string;
   metaKey: boolean;
   preventDefault: () => void;
@@ -63,8 +69,13 @@ export type TypeaheadKeyDownHandler = (
 ) => boolean;
 
 function isTypeaheadKey(event: TypeaheadKeyboardEvent): boolean {
+  // Windows reports AltGr as Ctrl+Alt, but so does every Ctrl+Alt shortcut.
+  // Ask the platform which one it is instead of guessing from the modifiers.
+  const isAltGraph = event.getModifierState?.('AltGraph') ?? false;
   return (
-    event.key.length === 1 && !event.altKey && !event.ctrlKey && !event.metaKey
+    event.key.length === 1 &&
+    !event.metaKey &&
+    (!(event.altKey || event.ctrlKey) || isAltGraph)
   );
 }
 

@@ -38,6 +38,10 @@ export interface SearchSourceResultsState<T extends SearchableItem> {
    */
   hasSearched: boolean;
   /**
+   * Whether `transformResults` left out everything the source delivered.
+   */
+  isEmptied: boolean;
+  /**
    * Whether more results may still arrive for the query.
    */
   isLoading: boolean;
@@ -55,10 +59,6 @@ export interface SearchSourceResultsCommit<
    * as when remote results join local ones.
    */
   isSameQuery: boolean;
-  /**
-   * The results committed before these.
-   */
-  previousResults: T[];
 }
 
 export interface UseSearchSourceResultsOptions<T extends SearchableItem> {
@@ -75,7 +75,8 @@ export interface UseSearchSourceResultsOptions<T extends SearchableItem> {
    */
   searchSource: SearchSource<T>;
   /**
-   * Adjusts each delivery's items before they are capped at `maxMenuItems`.
+   * Adjusts the delivered items before they are capped at `maxMenuItems`. Runs
+   * on every render, so the results can follow what else has changed.
    */
   transformResults?: (items: T[], context: SearchResultsContext) => T[];
 }
@@ -92,11 +93,9 @@ export interface SearchSourceResults<
    */
   clear: () => void;
   /**
-   * Query the source, aborting the previous query. With `isDeferred` the
-   * query waits a microtask and is skipped if anything cancels, clears or
-   * queries first.
+   * Query the source, aborting the previous query.
    */
-  fetch: (query: string, options?: {isDeferred?: boolean}) => void;
+  fetch: (query: string) => void;
   /**
    * Whether the last query for `query` was aborted before it finished
    * loading, so its results may be incomplete.
@@ -108,8 +107,20 @@ export interface SearchSourceResults<
   preload: () => void;
 }
 
-function emptyState<T extends SearchableItem>(): SearchSourceResultsState<T> {
-  return {hasError: false, hasSearched: false, isLoading: false, results: []};
+// The latest delivery, before `transformResults` and `maxMenuItems`.
+interface Delivery<T extends SearchableItem> {
+  context: SearchResultsContext;
+  // Unlike the context's, turns false when the query is canceled.
+  isLoading: boolean;
+  items: T[];
+}
+
+function emptyDelivery<T extends SearchableItem>(): Delivery<T> {
+  return {
+    context: {hasError: false, isLoading: false, isPartial: false, query: ''},
+    isLoading: false,
+    items: [],
+  };
 }
 
 /**
@@ -122,53 +133,52 @@ export function useSearchSourceResults<T extends SearchableItem>({
   searchSource,
   transformResults,
 }: UseSearchSourceResultsOptions<T>): SearchSourceResults<T> {
-  const [state, setState] = useState(emptyState<T>);
+  const [delivery, setDelivery] = useState(emptyDelivery<T>);
   const onCommitRef = useLatest(onCommit);
   const controllerRef = useRef<AbortController | null>(null);
-  // Bumped by every fetch, cancel and clear, so deferred fetches can tell
-  // whether anything happened since they were scheduled.
-  const versionRef = useRef(0);
   const isAwaitingRef = useRef(false);
   const queryRef = useRef<string | null>(null);
   const abandonedQueryRef = useRef<string | null>(null);
   const committedControllerRef = useRef<AbortController | null>(null);
-  const committedResultsRef = useRef<T[]>([]);
 
-  const commit = useCallback(
-    (
-      query: string,
-      delivery: SearchResults<T>,
-      controller: AbortController,
-    ) => {
-      const context: SearchResultsContext = {
-        hasError: delivery.error !== undefined,
-        isLoading: delivery.isLoading,
-        isPartial: delivery.isPartial === true,
-        query,
-      };
-      const items =
-        transformResults == null
-          ? delivery.items
-          : transformResults(delivery.items, context);
-      const nextState: SearchSourceResultsState<T> = {
+  const getResults = useCallback(
+    ({context, isLoading, items}: Delivery<T>): SearchSourceResultsState<T> => {
+      const results = (
+        transformResults == null ? items : transformResults(items, context)
+      ).slice(0, maxMenuItems);
+      return {
         hasError: context.hasError,
-        hasSearched: !context.isLoading && !context.isPartial && query !== '',
-        isLoading: context.isLoading,
-        results: items.slice(0, maxMenuItems),
+        hasSearched:
+          !context.isLoading && !context.isPartial && context.query !== '',
+        isEmptied: items.length > 0 && results.length === 0,
+        isLoading,
+        results,
       };
-      const previousResults = committedResultsRef.current;
-      const isSameQuery = committedControllerRef.current === controller;
-      committedControllerRef.current = controller;
-      committedResultsRef.current = nextState.results;
-      isAwaitingRef.current = delivery.isLoading;
-      setState(nextState);
-      onCommitRef.current({...nextState, isSameQuery, previousResults});
     },
     [maxMenuItems, transformResults],
   );
 
+  const commit = useCallback(
+    (
+      query: string,
+      {error, isLoading, isPartial = false, items}: SearchResults<T>,
+      controller: AbortController,
+    ) => {
+      const nextDelivery: Delivery<T> = {
+        context: {hasError: error !== undefined, isLoading, isPartial, query},
+        isLoading,
+        items,
+      };
+      const isSameQuery = committedControllerRef.current === controller;
+      committedControllerRef.current = controller;
+      isAwaitingRef.current = isLoading;
+      setDelivery(nextDelivery);
+      onCommitRef.current({...getResults(nextDelivery), isSameQuery});
+    },
+    [getResults],
+  );
+
   const abort = useCallback(() => {
-    versionRef.current++;
     const controller = controllerRef.current;
     if (controller == null) {
       return;
@@ -183,7 +193,7 @@ export function useSearchSourceResults<T extends SearchableItem>({
 
   const cancel = useCallback(() => {
     abort();
-    setState(previous =>
+    setDelivery(previous =>
       previous.isLoading ? {...previous, isLoading: false} : previous,
     );
   }, [abort]);
@@ -191,21 +201,11 @@ export function useSearchSourceResults<T extends SearchableItem>({
   const clear = useCallback(() => {
     abort();
     abandonedQueryRef.current = null;
-    committedResultsRef.current = [];
-    setState(emptyState<T>());
+    setDelivery(emptyDelivery<T>());
   }, [abort]);
 
   const fetch = useCallback(
-    (query: string, {isDeferred = false}: {isDeferred?: boolean} = {}) => {
-      if (isDeferred) {
-        const version = versionRef.current;
-        queueMicrotask(() => {
-          if (versionRef.current === version) {
-            fetch(query);
-          }
-        });
-        return;
-      }
+    (query: string) => {
       abort();
       const controller = new AbortController();
       controllerRef.current = controller;
@@ -246,5 +246,12 @@ export function useSearchSourceResults<T extends SearchableItem>({
     };
   }, [cancel, searchSource]);
 
-  return {...state, cancel, clear, fetch, isQueryAbandoned, preload};
+  return {
+    ...getResults(delivery),
+    cancel,
+    clear,
+    fetch,
+    isQueryAbandoned,
+    preload,
+  };
 }

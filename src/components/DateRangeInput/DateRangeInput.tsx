@@ -1,6 +1,6 @@
 'use client';
 
-import {CalendarIcon, X} from 'lucide-react';
+import {CalendarIcon} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -13,7 +13,6 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import {Button} from 'components/Button';
 import {Calendar} from 'components/Calendar';
 import {dateRangeInputRecipe} from 'components/DateRangeInput/DateRangeInput.recipe';
 import {
@@ -23,16 +22,12 @@ import {
   type InputSize,
   type InputStatus,
 } from 'components/Field';
-import {inputRecipe, inputStyles} from 'components/Field/inputStyles';
-import {
-  getDescribedBy,
-  getStatusIcon,
-  getStatusMessageID,
-} from 'components/Field/inputUtils';
+import {inputRecipe} from 'components/Field/inputStyles';
+import {getDescribedBy, getStatusMessageID} from 'components/Field/inputUtils';
+import {InputEndContent} from 'components/Field/internal/InputEndContent';
 import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {Popover} from 'components/Popover';
-import {Spinner} from 'components/Spinner';
 import useMergeRefs from 'hooks/useMergeRefs';
 import type {DateRange} from 'internal/dateTypes';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
@@ -334,51 +329,49 @@ export function DateRangeInput({
             {displayValue === '' ? placeholder : displayValue}
           </span>
         </button>
-        {hasClear &&
-        value != null &&
-        !isDisabled &&
-        !isReadOnly &&
-        !isLoading ? (
-          <Button
-            className={status == null ? inputStyles.clearButton : undefined}
-            icon={X}
-            isIconOnly
-            label={`Clear ${label}`}
-            onClick={event => {
-              event.stopPropagation();
-              onChange(null);
-            }}
-            size="sm"
-            variant="ghost"
-          />
-        ) : null}
-        {isLoading ? <Spinner size="sm" /> : null}
-        {status != null ? (
-          <span className={inputStyles.iconSlot}>
-            {getStatusIcon(status.type)}
-          </span>
-        ) : null}
+        <InputEndContent
+          clear={
+            hasClear === true && !isDisabled && !isReadOnly
+              ? {
+                  label,
+                  isVisible: value != null && !isLoading,
+                  onClick: event => {
+                    event.stopPropagation();
+                    onChange(null);
+                    buttonRef.current?.focus();
+                  },
+                }
+              : undefined
+          }
+          isLoading={isLoading}
+          status={status}
+        />
       </div>
       <Popover
         anchorRef={triggerRef}
         content={
-          <Calendar
-            getIsDateDisabled={getIsDateDisabled}
-            max={max}
-            maxRangeSpan={maxRangeSpan}
-            min={min}
-            minRangeSpan={minRangeSpan}
-            mode="range"
-            numberOfMonths={numberOfMonths}
-            onChange={nextValue => {
-              if (!isReadOnly) {
-                onChange(nextValue);
-              }
-              setIsOpen(false);
-            }}
-            value={value ?? undefined}
-            viewDate={value?.start}
-          />
+          isOpen ? (
+            <Calendar
+              getIsDateDisabled={getIsDateDisabled}
+              max={max}
+              maxRangeSpan={maxRangeSpan}
+              min={min}
+              minRangeSpan={minRangeSpan}
+              mode="range"
+              numberOfMonths={numberOfMonths}
+              onChange={nextValue => {
+                if (!isReadOnly) {
+                  onChange(nextValue);
+                }
+                setIsOpen(false);
+              }}
+              value={value ?? undefined}
+              viewDate={value?.start}
+            />
+          ) : null
+        }
+        getInitialFocus={container =>
+          container.querySelector<HTMLElement>('[data-date][tabindex="0"]')
         }
         hasAutoFocus
         id={popoverId}

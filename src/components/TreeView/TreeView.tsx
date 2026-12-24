@@ -265,7 +265,10 @@ export function TreeView({
       return;
     }
     if (focusableItems.length === 0) {
-      clearTreeFocus();
+      // A disabled row can still hold focus until an enabled row is available.
+      if (activeElement === body || activeElement == null) {
+        clearTreeFocus();
+      }
       return;
     }
 

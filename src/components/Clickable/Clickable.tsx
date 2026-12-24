@@ -1,7 +1,9 @@
 'use client';
 
 import type {
+  AriaAttributes,
   CSSProperties,
+  KeyboardEventHandler,
   MouseEvent,
   MouseEventHandler,
   ReactNode,
@@ -78,10 +80,30 @@ export interface ClickableBaseProps {
 
 export interface ClickableProps extends ClickableBaseProps {
   /**
+   * Id of the element the action controls, such as a menu it opens.
+   */
+  'aria-controls'?: AriaAttributes['aria-controls'];
+  /**
+   * Whether the element the action controls is expanded.
+   */
+  'aria-expanded'?: AriaAttributes['aria-expanded'];
+  /**
+   * Kind of popup the action opens.
+   */
+  'aria-haspopup'?: AriaAttributes['aria-haspopup'];
+  /**
    * Custom link component used when `href` is provided. This overrides the
    * component configured by `LinkProvider` for this instance.
    */
   as?: LinkComponent;
+  /**
+   * HTML `id` applied to the root element.
+   */
+  id?: string;
+  /**
+   * Keyboard event handler for the button or link.
+   */
+  onKeyDown?: KeyboardEventHandler<HTMLElement>;
   /**
    * Ref forwarded to the rendered button, link, or static span.
    */
@@ -99,16 +121,21 @@ export interface ClickableProps extends ClickableBaseProps {
  * interactive descendants.
  */
 export function Clickable({
+  'aria-controls': ariaControls,
+  'aria-expanded': ariaExpanded,
+  'aria-haspopup': ariaHaspopup,
   as,
   children,
   className,
   'data-testid': dataTestId,
   disabledReason,
   href,
+  id,
   isDisabled = false,
   isReadOnly = false,
   label,
   onClick,
+  onKeyDown,
   ref,
   rel,
   style,
@@ -136,6 +163,7 @@ export function Clickable({
       <span
         className={rootClassName}
         data-testid={dataTestId}
+        id={id}
         ref={ref}
         style={style}>
         {content}
@@ -154,14 +182,19 @@ export function Clickable({
 
   const element = (
     <ActionElement
+      aria-controls={ariaControls}
       aria-disabled={isActionDisabled || undefined}
+      aria-expanded={ariaExpanded}
+      aria-haspopup={ariaHaspopup}
       aria-label={label}
       as={renderAsLink ? as : undefined}
       className={rootClassName}
       data-testid={dataTestId}
       href={renderAsLink ? href : undefined}
+      id={id}
       isLink={renderAsLink}
       onClick={handleClick}
+      onKeyDown={onKeyDown}
       ref={ref}
       rel={renderAsLink ? linkRel : undefined}
       style={style}

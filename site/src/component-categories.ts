@@ -46,6 +46,7 @@ export const componentCategories: Record<string, readonly string[]> = {
   ],
   Forms: [
     'AutocompleteInput',
+    'BadgeSelect',
     'CheckboxGroup',
     'CheckboxInput',
     'ColorSwatchPicker',

@@ -11,6 +11,7 @@ import {VisuallyHidden} from 'components/VisuallyHidden';
 import {ActionElement} from 'internal/ActionElement';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {getAriaLabel, useRel} from 'internal/linkAccessibility';
+import {isPlainNavigationClick} from 'internal/navigationClick';
 import {cx} from 'utils/cx';
 
 export interface TopNavItemProps {
@@ -59,7 +60,8 @@ export interface TopNavItemProps {
    */
   label: string;
   /**
-   * Click handler called when the item is clicked.
+   * Click handler called when the item is clicked. Calling `preventDefault()`
+   * also keeps the mobile drawer open.
    */
   onClick?: MouseEventHandler<HTMLElement>;
   /**
@@ -126,7 +128,7 @@ export function TopNavItem({
 
     onClick?.(event);
 
-    if (isDrawer) {
+    if (isDrawer && isPlainNavigationClick(event)) {
       closeMobileNav();
     }
   };

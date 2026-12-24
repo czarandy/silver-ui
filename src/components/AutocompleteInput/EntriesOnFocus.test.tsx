@@ -1,4 +1,4 @@
-import {act, fireEvent, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {useState} from 'react';
 import {beforeAll, describe, expect, it, vi} from 'vitest';
@@ -164,9 +164,13 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       expect(
         await screen.findByRole('option', {name: 'Grace Hopper', hidden: true}),
       ).toBeInTheDocument();
-      expect(
-        screen.queryByRole('status', {name: 'Loading'}),
-      ).not.toBeInTheDocument();
+      // The suggestions are already listed while loading, so finding one does not
+      // mean the load has finished.
+      await waitFor(() => {
+        expect(
+          screen.queryByRole('status', {name: 'Loading'}),
+        ).not.toBeInTheDocument();
+      });
     });
 
     it('shows preloaded suggestions without waiting for the debounce', async () => {

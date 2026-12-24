@@ -76,6 +76,7 @@ export interface HeadingProps extends NativeHeadingProps {
   level: HeadingLevel;
   /**
    * Maximum number of visible lines before truncation. 0 disables truncation.
+   * Set `display="inline"` on any `Link` inside so it truncates with the text.
    * @default 0
    */
   maxLines?: number;
@@ -177,7 +178,9 @@ function TruncatedHeading({
   ...props
 }: HeadingProps): JSX.Element {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const truncation = useTruncation({maxLines});
+  const truncation = useTruncation({
+    maxLines: truncateTooltip === false ? 0 : maxLines,
+  });
   const resolvedWordBreak = wordBreak ?? 'break-word';
   const isTooltipEnabled = truncateTooltip !== false && truncation.isTruncated;
 

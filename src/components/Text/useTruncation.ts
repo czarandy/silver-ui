@@ -36,26 +36,40 @@ const initialState: TruncationState = {
   fullText: '',
 };
 
-function getContentHeight(element: HTMLElement): number {
-  if (typeof document === 'undefined') {
-    return element.scrollHeight;
-  }
-
-  try {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    return range.getBoundingClientRect().height;
-  } catch {
-    return element.scrollHeight;
-  }
-}
-
 function hasOverflow(element: HTMLElement, maxLines: number): boolean {
   if (maxLines === 1) {
     return element.scrollWidth > element.offsetWidth;
   }
 
-  return getContentHeight(element) > element.offsetHeight;
+  // Text rects exclude padding on nested elements. A glyph can extend
+  // past its line box, but the center of a hidden line lies below the clip.
+  const range = element.ownerDocument.createRange();
+  if (typeof range.getClientRects !== 'function') {
+    return element.scrollHeight > element.clientHeight;
+  }
+  const style = getComputedStyle(element);
+  const box = element.getBoundingClientRect();
+  // Rects are in viewport pixels, so scale the CSS insets to match under a
+  // transform.
+  const scale =
+    element.offsetHeight > 0 ? box.height / element.offsetHeight : 1;
+  const bottom =
+    box.bottom -
+    (parseFloat(style.borderBottomWidth) + parseFloat(style.paddingBottom)) *
+      scale;
+  const walker = element.ownerDocument.createTreeWalker(
+    element,
+    NodeFilter.SHOW_TEXT,
+  );
+  for (let node = walker.nextNode(); node != null; node = walker.nextNode()) {
+    range.selectNodeContents(node);
+    for (const rect of range.getClientRects()) {
+      if (rect.height > 0 && rect.top + rect.height / 2 >= bottom) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 function getTruncationState(
@@ -156,29 +170,31 @@ export function useTruncation({
     [disconnectObserver, scheduleUpdate],
   );
 
+  // Toggling measurement must not detach the consumer's ref.
   const ref = useCallback<RefCallback<HTMLElement>>(
-    (nextElement: HTMLElement | null) => {
+    nextElement => {
+      disconnectObserver();
       elementRef.current = nextElement;
-      observeElement(nextElement, maxLines);
-      scheduleUpdate(nextElement, maxLines);
     },
-    [maxLines, observeElement, scheduleUpdate],
+    [disconnectObserver],
   );
 
-  useIsomorphicLayoutEffect(() => {
-    const element = elementRef.current;
-    observeElement(element, maxLines);
-
-    return () => {
+  useIsomorphicLayoutEffect(
+    () => () => {
       cancelPendingFrame();
       disconnectObserver();
-    };
-  }, [cancelPendingFrame, disconnectObserver, maxLines, observeElement]);
+    },
+    [cancelPendingFrame, disconnectObserver, maxLines],
+  );
 
-  // Text changes can alter overflow without resizing the element. Measure
-  // after each render rather than relying on the ref being detached/attached.
+  // Text can change without a resize. Reuse the observer until the node
+  // or line limit changes, and remeasure after each render.
   useIsomorphicLayoutEffect(() => {
-    scheduleUpdate(elementRef.current, maxLines);
+    const element = elementRef.current;
+    if (observerRef.current == null) {
+      observeElement(element, maxLines);
+    }
+    scheduleUpdate(element, maxLines);
   });
 
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);

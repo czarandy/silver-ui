@@ -93,6 +93,24 @@ describe('Select', () => {
     expect(observedAnchorNames[0]).toMatch(/^--silver-layer-/);
   });
 
+  it('forwards arbitrary data attributes to the data-testid element', () => {
+    render(
+      <Select
+        data-testid="fruit"
+        data-tracking-id="custom"
+        label="Fruit"
+        onChange={() => {}}
+        options={['Apple', 'Banana']}
+        value="Apple"
+      />,
+    );
+
+    expect(screen.getByTestId('fruit')).toHaveAttribute(
+      'data-tracking-id',
+      'custom',
+    );
+  });
+
   it('uses the default cursor when read-only', () => {
     render(
       <Select
@@ -1533,6 +1551,25 @@ describe('SelectOption', () => {
 
     fireEvent.focus(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('opens once when a tap delivers mouse events a frame after pointerdown', async () => {
+    render(
+      <Select
+        hasEntriesOnFocus
+        label="Fruit"
+        onChange={vi.fn()}
+        options={['Apple']}
+        value={null}
+      />,
+    );
+    const trigger = screen.getByRole('combobox');
+    fireEvent.pointerDown(trigger, {pointerType: 'touch'});
+    await nextAnimationFrame();
+    fireEvent.mouseDown(trigger);
+    act(() => trigger.focus());
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('toggles on pointer clicks with hasEntriesOnFocus', async () => {

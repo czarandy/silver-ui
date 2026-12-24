@@ -31,10 +31,15 @@ export const tagsInputRecipe = sva({
       minW: '10',
       flex: '1 1 40px',
     },
+    // One unbreakable unit, so its parts never wrap apart, held at the end edge
+    // even when the input is hidden and nothing else fills the row.
     endContent: {
       display: 'inline-flex',
       alignItems: 'center',
+      gap: '2',
       flexShrink: 0,
+      marginInlineStart: 'auto',
+      _empty: {display: 'none'},
     },
     overflowText: {
       flexShrink: 0,

@@ -21,6 +21,7 @@ export const itemRecipe = sva({
     'interactiveContent',
     'content',
     'textContent',
+    'text',
     'startContent',
     'endContent',
     'endContentInline',
@@ -100,8 +101,6 @@ export const itemRecipe = sva({
           transitionProperty: 'background-color',
           transitionDuration: 'fast',
           transitionTimingFunction: 'default',
-          _hover: {bg: 'bg.subtle'},
-          _active: {bg: 'bg.hover'},
           // Identify the action by its content, even when a link adapter wraps
           // the anchor or does not forward its className.
           '& :focus-visible:has(> [data-item-action-content])': {
@@ -128,27 +127,14 @@ export const itemRecipe = sva({
       true: {root: {bg: 'bg.subtle'}},
       false: {},
     },
-    // The disabled wrapper dims everything inside it via opacity (which
-    // compounds through the tree), so the dimming lives only on the content
-    // wrappers — applying it to nested slots like endContent would double-dim.
+    // Dims only the item's own content. Controls in the other slots stay
+    // operable and own their disabled state, so they must not look disabled.
     isDisabled: {
       true: {
-        content: {opacity: 0.5},
-        interactiveContent: {opacity: 0.5},
+        root: {cursor: 'not-allowed'},
+        startContent: {opacity: 0.5},
+        text: {opacity: 0.5},
       },
-      false: {},
-    },
-    // Marker variant; whether a parent owns the role gates the disabled root
-    // styling, which lives in compoundVariants below.
-    hasParentRole: {
-      true: {},
-      false: {},
-    },
-    // Marker variant; when the item renders its own interactive element the end
-    // content is hoisted out of it, which also takes it outside the wrapper
-    // carrying the disabled dimming. The compound variant below restores it.
-    hasHoistedEndContent: {
-      true: {},
       false: {},
     },
     // The end content moves to its own line, at the trailing edge, when the
@@ -166,20 +152,13 @@ export const itemRecipe = sva({
   },
   compoundVariants: [
     {
-      isDisabled: true,
-      hasParentRole: false,
+      isInteractive: true,
+      isDisabled: false,
       css: {
         root: {
-          cursor: 'not-allowed',
-          pointerEvents: 'none',
+          _hover: {bg: 'bg.subtle'},
+          _active: {bg: 'bg.hover'},
         },
-      },
-    },
-    {
-      isDisabled: true,
-      hasHoistedEndContent: true,
-      css: {
-        endContent: {opacity: 0.5},
       },
     },
   ],
@@ -190,8 +169,6 @@ export const itemRecipe = sva({
     isHighlighted: false,
     isSelected: false,
     isDisabled: false,
-    hasParentRole: false,
-    hasHoistedEndContent: false,
     hasWrappingEndContent: false,
   },
 });
