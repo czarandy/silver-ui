@@ -1672,7 +1672,6 @@ describe('Table plugins', () => {
 
     const docsRow = findRow('Documents');
     expect(docsRow).toBeDefined();
-    expect((docsRow as HTMLElement).className).toContain('cursor_pointer');
 
     await user.click(
       within(docsRow as HTMLElement).getByRole('cell', {name: 'Documents'}),
@@ -1700,9 +1699,6 @@ describe('Table plugins', () => {
 
     // Leaf rows are not clickable.
     const readmeRow = findRow('Readme.md');
-    expect((readmeRow as HTMLElement).className).not.toContain(
-      'cursor_pointer',
-    );
     await user.click(
       within(readmeRow as HTMLElement).getByRole('cell', {name: 'Readme.md'}),
     );
@@ -1751,6 +1747,60 @@ describe('Table plugins', () => {
     await user.click(screen.getByText('Documents'));
     expect(onExpandedKeysChange).toHaveBeenCalledOnce();
   });
+
+  it('updates memoized rows when labels or expandability change', async () => {
+    const user = userEvent.setup();
+    const onToggleRow = vi.fn();
+    const rows: TreeRow[] = [{id: 'docs', name: 'Documents', size: '—'}];
+
+    function ConfiguredTable({
+      isExpandable = true,
+      language,
+    }: {
+      isExpandable?: boolean;
+      language: string;
+    }) {
+      const expansionPlugin = useTableRowExpansion<TreeRow>({
+        expandedKeys: new Set(),
+        getDepth: () => 0,
+        getExpandAllLabel: () => `Expand all (${language})`,
+        getExpanderLabel: () => `Expand (${language})`,
+        getIsRowExpandable: () => isExpandable,
+        getRowKey: item => item.id,
+        hasExpandAllToggle: true,
+        hasRowClickExpansion: true,
+        isAllExpanded: false,
+        onToggleExpandAll: () => {},
+        onToggleRow,
+      });
+      const plugins = useMemo(
+        () => ({expansion: expansionPlugin}),
+        [expansionPlugin],
+      );
+      return (
+        <Table columns={treeColumns} data={rows} idKey="id" plugins={plugins} />
+      );
+    }
+
+    const {rerender} = render(
+      <ConfiguredTable isExpandable={false} language="en" />,
+    );
+    await user.click(screen.getByText('Documents'));
+    expect(onToggleRow).not.toHaveBeenCalled();
+
+    rerender(<ConfiguredTable language="en" />);
+    await user.click(screen.getByText('Documents'));
+    expect(onToggleRow).toHaveBeenCalledExactlyOnceWith('docs');
+
+    rerender(<ConfiguredTable language="fr" />);
+    expect(
+      screen.getByRole('button', {name: 'Expand (fr)'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {name: 'Expand all (fr)'}),
+    ).toBeInTheDocument();
+  });
+
   it('updates expansion without re-rendering unaffected row content', async () => {
     const user = userEvent.setup();
     const renderName = vi.fn((row: TreeRow) => row.name);

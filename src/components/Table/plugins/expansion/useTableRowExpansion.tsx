@@ -168,24 +168,28 @@ function getExpanderLabel<T extends Record<string, unknown>>(
   );
 }
 
-function ExpansionChevron({
+function ExpansionChevron<T extends Record<string, unknown>>({
   isExpanded,
-  label,
-  onToggle,
+  item,
+  store,
 }: {
   isExpanded: boolean;
-  label: string;
-  onToggle: () => void;
+  item: T;
+  store: ExpansionStore<T>;
 }): ReactNode {
+  const getLabel = () => getExpanderLabel(store.getConfig(), item, isExpanded);
+  const label = useSyncExternalStore(store.subscribe, getLabel, getLabel);
   const classes = rowExpansionRecipe({isExpanded});
   return (
     <button
       aria-expanded={isExpanded}
       aria-label={label}
       className={classes.toggleButton}
+      data-table-row-expander=""
       onClick={event => {
         event.stopPropagation();
-        onToggle();
+        const config = store.getConfig();
+        config.onToggleRow(config.getRowKey(item));
       }}
       type="button">
       <span className={classes.toggleIcon}>
@@ -225,22 +229,19 @@ function ExpandAllToggleInner<T extends Record<string, unknown>>({
         : EXPAND_ALL_NONE;
   }, [store]);
   const state = useSyncExternalStore(store.subscribe, getSnapshot, getSnapshot);
+  const isAllExpanded = state === EXPAND_ALL_ALL;
+  const getLabel = () =>
+    store
+      .getConfig()
+      .getExpandAllLabel?.(
+        state === EXPAND_ALL_INDETERMINATE ? 'indeterminate' : isAllExpanded,
+      ) ?? (isAllExpanded ? 'Collapse all rows' : 'Expand all rows');
+  const label = useSyncExternalStore(store.subscribe, getLabel, getLabel);
   if (state === EXPAND_ALL_HIDDEN) {
     return null;
   }
 
-  const isAllExpanded = state === EXPAND_ALL_ALL;
   const classes = rowExpansionRecipe({isExpanded: isAllExpanded});
-  const label =
-    store
-      .getConfig()
-      .getExpandAllLabel?.(
-        isAllExpanded
-          ? true
-          : state === EXPAND_ALL_INDETERMINATE
-            ? 'indeterminate'
-            : false,
-      ) ?? (isAllExpanded ? 'Collapse all rows' : 'Expand all rows');
   return (
     <button
       aria-expanded={isAllExpanded}
@@ -291,17 +292,7 @@ function ExpansionColumnCellInner<T extends Record<string, unknown>>({
     return null;
   }
 
-  const config = store.getConfig();
-  return (
-    <ExpansionChevron
-      isExpanded={isExpanded}
-      label={getExpanderLabel(config, item, isExpanded)}
-      onToggle={() => {
-        const currentConfig = store.getConfig();
-        currentConfig.onToggleRow(currentConfig.getRowKey(item));
-      }}
-    />
-  );
+  return <ExpansionChevron isExpanded={isExpanded} item={item} store={store} />;
 }
 
 function ExpansionInlineCell<T extends Record<string, unknown>>({
@@ -344,7 +335,6 @@ function ExpansionInlineCellInner<T extends Record<string, unknown>>({
 
   const isExpandable = (state & ROW_EXPANDABLE) !== 0;
   const isExpanded = (state & ROW_EXPANDED) !== 0;
-  const config = store.getConfig();
   const classes = rowExpansionRecipe({isExpanded});
   const indentStyle: ExpansionIndentStyle = {
     '--table-expansion-indent': depth - 1,
@@ -352,14 +342,7 @@ function ExpansionInlineCellInner<T extends Record<string, unknown>>({
   return (
     <div className={classes.cell} style={indentStyle}>
       {isExpandable ? (
-        <ExpansionChevron
-          isExpanded={isExpanded}
-          label={getExpanderLabel(config, item, isExpanded)}
-          onToggle={() => {
-            const currentConfig = store.getConfig();
-            currentConfig.onToggleRow(currentConfig.getRowKey(item));
-          }}
-        />
+        <ExpansionChevron isExpanded={isExpanded} item={item} store={store} />
       ) : (
         <span className={classes.toggleSpacer} />
       )}
@@ -485,10 +468,7 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
         };
       },
       transformBodyRow(props: BodyRowRenderProps, item: T): BodyRowRenderProps {
-        if (
-          !hasRowClickExpansion ||
-          !configRef.current.getIsRowExpandable(item)
-        ) {
+        if (!hasRowClickExpansion) {
           return props;
         }
 
@@ -499,8 +479,12 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
             'row expansion (hasRowClickExpansion)',
             () => ({
               onClick: () => {
+                // Checked on click, since a memoized row may not re-render
+                // when it becomes expandable.
                 const clickConfig = configRef.current;
-                clickConfig.onToggleRow(clickConfig.getRowKey(item));
+                if (clickConfig.getIsRowExpandable(item)) {
+                  clickConfig.onToggleRow(clickConfig.getRowKey(item));
+                }
               },
             }),
             props.ref,

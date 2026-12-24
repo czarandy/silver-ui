@@ -6,21 +6,13 @@ import {css} from 'styled-system/css';
 
 /**
  * Pointer affordance shared by every plugin that makes whole rows clickable.
- * Control cells keep the normal cursor. Hover fill stays with the table's
- * `hasHover` option.
+ * Applied only while the row contains the plugin's control (its link or
+ * expander), so a row without one looks as inert as it is, even when a memoized
+ * row does not re-render. Control cells keep the normal cursor. Hover fill
+ * stays with the table's `hasHover` option.
  */
 export const clickableRowClassName = css({
-  cursor: 'pointer',
-  '& > .silver-table-row-control-cell': {cursor: 'auto'},
-});
-
-/**
- * Pointer affordance for rows with a row link. A row shows the pointer only
- * while it contains the link (marked `data-table-row-link`), so a row whose link
- * column is hidden or empty looks as inert as it is.
- */
-export const linkedRowClassName = css({
-  '&:has([data-table-row-link])': {
+  '&:has([data-table-row-link], [data-table-row-expander])': {
     cursor: 'pointer',
     '& > .silver-table-row-control-cell': {cursor: 'auto'},
   },
