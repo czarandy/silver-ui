@@ -312,6 +312,9 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
 
   const handleOptionClick = useCallback(
     (event: MouseEvent<HTMLElement>) => {
+      if (isInteractionDisabled) {
+        return;
+      }
       const optionValue = event.currentTarget.dataset.value;
       const option =
         optionValue == null ? undefined : optionByValue.get(optionValue);
@@ -327,6 +330,7 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
       }
     },
     [
+      isInteractionDisabled,
       isListboxClosedOnCommit,
       isQueryClearedOnCommit,
       onCommitOption,

@@ -471,7 +471,7 @@ export function MultiSelect({
   );
 
   const shouldOpenOnMountRef = useRef(
-    isDefaultOpen && !isDisabled && !isReadOnly,
+    isDefaultOpen && !isInteractionDisabled && !isReadOnly,
   );
   useEffect(() => {
     if (shouldOpenOnMountRef.current) {
@@ -481,12 +481,14 @@ export function MultiSelect({
   }, [showPopover]);
 
   useEffect(() => {
-    if (isReadOnly) {
+    if (isInteractionDisabled || isReadOnly) {
       hidePopover();
       setQuery('');
+    }
+    if (isReadOnly) {
       buttonRef.current?.blur();
     }
-  }, [buttonRef, hidePopover, isReadOnly, setQuery]);
+  }, [buttonRef, hidePopover, isInteractionDisabled, isReadOnly, setQuery]);
 
   const selectedOptions = useMemo(
     () => selectableOptions.filter(option => selectedValues.has(option.value)),
@@ -501,7 +503,7 @@ export function MultiSelect({
     enabledVisibleOptions.every(option => selectedValues.has(option.value));
 
   const toggleAll = useCallback(() => {
-    if (isReadOnly) {
+    if (isInteractionDisabled || isReadOnly) {
       return;
     }
     if (allSelected) {
@@ -519,7 +521,14 @@ export function MultiSelect({
       nextValues.add(option.value);
     }
     onChange(Array.from(nextValues));
-  }, [allSelected, isReadOnly, onChange, enabledVisibleOptions, value]);
+  }, [
+    allSelected,
+    isInteractionDisabled,
+    isReadOnly,
+    onChange,
+    enabledVisibleOptions,
+    value,
+  ]);
 
   const triggerClasses = multiSelectTriggerRecipe({
     variant,

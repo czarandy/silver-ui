@@ -7,10 +7,11 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {useState} from 'react';
+import {useState, type ReactNode} from 'react';
 import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {getButtonSurfaceStyles} from 'components/Button/Button.recipe';
 import {inputRecipe} from 'components/Field/inputStyles';
+import {Fieldset} from 'components/Fieldset';
 import {InputGroup} from 'components/InputGroup';
 import {InputGroupText} from 'components/InputGroup/InputGroupText';
 import {
@@ -1338,6 +1339,42 @@ describe('MultiSelect', () => {
     }
   });
 
+  it.each(['isDisabled', 'isLoading'] as const)(
+    'closes and ignores option clicks once %s is set while open',
+    prop => {
+      const onChange = vi.fn();
+      const example = (props: {isDisabled?: boolean; isLoading?: boolean}) => (
+        <MultiSelect
+          hasSelectAll
+          label="Fruit"
+          onChange={onChange}
+          options={['Apple', 'Banana']}
+          value={[]}
+          {...props}
+        />
+      );
+      const {rerender} = render(example({}));
+      const trigger = screen.getByRole('combobox', {name: 'Fruit'});
+      fireEvent.click(trigger);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+      rerender(example({[prop]: true}));
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      // The list stays mounted, and a click can already be on its way.
+      fireEvent.click(
+        screen.getByRole('option', {hidden: true, name: 'Apple'}),
+      );
+      fireEvent.click(
+        screen.getByRole('option', {hidden: true, name: 'Select all'}),
+      );
+      expect(onChange).not.toHaveBeenCalled();
+
+      rerender(example({}));
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    },
+  );
+
   it('shows loading state and disables the trigger', () => {
     render(
       <MultiSelect
@@ -1598,6 +1635,62 @@ describe('MultiSelect', () => {
     expect(
       screen.getByRole('listbox', {hidden: true, name: 'Columns options'}),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    {name: 'disabled', props: {isDisabled: true}},
+    {name: 'loading', props: {isLoading: true}},
+    {name: 'read-only', props: {isReadOnly: true}},
+  ])('ignores isDefaultOpen when $name', ({props}) => {
+    const showPopover = vi.spyOn(HTMLElement.prototype, 'showPopover');
+    render(
+      <MultiSelect
+        isDefaultOpen
+        label="Columns"
+        onChange={() => {}}
+        options={['Name', 'Email']}
+        value={[]}
+        {...props}
+      />,
+    );
+
+    expect(showPopover).not.toHaveBeenCalled();
+    showPopover.mockRestore();
+  });
+
+  it.each([
+    {
+      name: 'InputGroup',
+      renderGroup: (children: ReactNode) => (
+        <InputGroup isDisabled label="Filter">
+          {children}
+        </InputGroup>
+      ),
+    },
+    {
+      name: 'Fieldset',
+      renderGroup: (children: ReactNode) => (
+        <Fieldset isDisabled legend="Filter">
+          {children}
+        </Fieldset>
+      ),
+    },
+  ])('ignores isDefaultOpen in a disabled $name', ({renderGroup}) => {
+    const showPopover = vi.spyOn(HTMLElement.prototype, 'showPopover');
+    render(
+      renderGroup(
+        <MultiSelect
+          isDefaultOpen
+          label="Columns"
+          onChange={() => {}}
+          options={['Name', 'Email']}
+          value={[]}
+        />,
+      ),
+    );
+
+    expect(showPopover).not.toHaveBeenCalled();
+    showPopover.mockRestore();
   });
 
   it('opens the options when the trigger is focused with hasEntriesOnFocus', () => {

@@ -417,12 +417,14 @@ export function BaseSelect<TAuxiliaryData = unknown>({
   );
 
   useEffect(() => {
-    if (isReadOnly) {
+    if (isInteractionDisabled || isReadOnly) {
       hidePopover();
       setQuery('');
+    }
+    if (isReadOnly) {
       buttonRef.current?.blur();
     }
-  }, [buttonRef, hidePopover, isReadOnly, setQuery]);
+  }, [buttonRef, hidePopover, isInteractionDisabled, isReadOnly, setQuery]);
 
   const selectedOption = useMemo(
     () => selectableOptions.find(option => option.value === value),
