@@ -1,4 +1,4 @@
-import {act, render, screen} from '@testing-library/react';
+import {act, render, screen, waitFor} from '@testing-library/react';
 import {useState} from 'react';
 import {describe, expect, it} from 'vitest';
 import {userEvent} from 'vitest/browser';
@@ -52,31 +52,69 @@ describe('InputEndContent', () => {
     },
   );
 
-  it.each(['NumberInput', 'TimeInput', 'DateRangeInput'])(
+  const people = [{id: 'ada', label: 'Ada'}];
+  const source = createStaticSearchSource(people);
+  type Shared = Omit<typeof props, 'onChange'> & {onChange: () => void};
+  const fields: Record<
+    string,
+    (shared: Shared, isEmpty: boolean) => React.JSX.Element
+  > = {
+    AutocompleteInput: (shared, isEmpty) => (
+      <AutocompleteInput
+        {...shared}
+        searchSource={source}
+        value={isEmpty ? null : people[0]}
+      />
+    ),
+    DateRangeInput: (shared, isEmpty) => (
+      <DateRangeInput
+        {...shared}
+        status={error}
+        value={isEmpty ? null : range}
+      />
+    ),
+    MultiSelect: (shared, isEmpty) => (
+      <MultiSelect
+        {...shared}
+        options={['Ada']}
+        value={isEmpty ? [] : ['Ada']}
+      />
+    ),
+    NumberInput: (shared, isEmpty) => (
+      <NumberInput {...shared} units="kg" value={isEmpty ? null : 42} />
+    ),
+    Select: (shared, isEmpty) => (
+      <Select {...shared} options={['Ada']} value={isEmpty ? null : 'Ada'} />
+    ),
+    TagsInput: (shared, isEmpty) => (
+      <TagsInput
+        {...shared}
+        searchSource={source}
+        value={isEmpty ? [] : people}
+      />
+    ),
+    // Its input is disabled until the cleared value renders.
+    'TagsInput at maxEntries': (shared, isEmpty) => (
+      <TagsInput
+        {...shared}
+        maxEntries={1}
+        searchSource={source}
+        value={isEmpty ? [] : people}
+      />
+    ),
+    TimeInput: (shared, isEmpty) => (
+      <TimeInput {...shared} status={error} value={isEmpty ? null : time} />
+    ),
+  };
+
+  it.each(Object.keys(fields))(
     'returns focus to %s after pressing Enter on Clear',
     async name => {
       function Example() {
-        const [empty, setEmpty] = useState(false);
-        const shared = {
-          ...props,
-          onChange: (value: unknown) => setEmpty(value === null),
-        };
-        if (name === 'NumberInput') {
-          return (
-            <NumberInput {...shared} units="kg" value={empty ? null : 42} />
-          );
-        }
-        if (name === 'TimeInput') {
-          return (
-            <TimeInput {...shared} status={error} value={empty ? null : time} />
-          );
-        }
-        return (
-          <DateRangeInput
-            {...shared}
-            status={error}
-            value={empty ? null : range}
-          />
+        const [isEmpty, setIsEmpty] = useState(false);
+        return fields[name](
+          {...props, onChange: () => setIsEmpty(true)},
+          isEmpty,
         );
       }
       render(<Example />);
@@ -88,7 +126,11 @@ describe('InputEndContent', () => {
         await userEvent.keyboard('{Enter}');
       });
       expect(clear).not.toBeVisible();
-      expect(screen.getByLabelText('Value')).toHaveFocus();
+      // The selector skips TagsInput's group, which has the same label.
+      const control = screen.getByLabelText('Value', {
+        selector: 'button, input',
+      });
+      await waitFor(() => expect(control).toHaveFocus());
     },
   );
 });
