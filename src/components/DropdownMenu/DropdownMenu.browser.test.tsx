@@ -335,6 +335,7 @@ describe.each(['uncontrolled', 'controlled'])('onOpenChange while %s', mode => {
   it.each<[string, () => Promise<void>]>([
     ['item selection', async () => click(screen.getByRole('menuitem'))],
     ['Escape', async () => press('{Escape}')],
+    ['Tab', async () => press('{Tab}')],
     ['an outside click', async () => click(screen.getByText('Outside'))],
     [
       'a trigger click',
