@@ -533,14 +533,14 @@ describe('TagsInput', () => {
       const user = userEvent.setup();
       render(<Example hasCreate value={[items[0]]} />);
       const input = screen.getByRole('combobox', {name: 'Team'});
-      await user.type(input, 'grace');
-      expect(getOptions()).toEqual(['Create "grace"', 'Grace Hopper']);
-      expect(getHighlighted(input)).toBe('Create "grace"');
+      await user.type(input, 'hopper');
+      expect(getOptions()).toEqual(['Create "hopper"', 'Grace Hopper']);
+      expect(getHighlighted(input)).toBe('Create "hopper"');
 
       fireEvent.click(screen.getByRole('button', {name: 'Add Grace'}));
 
-      expect(getOptions()).toEqual(['Create "grace"']);
-      expect(getHighlighted(input)).toBe('Create "grace"');
+      expect(getOptions()).toEqual(['Create "hopper"']);
+      expect(getHighlighted(input)).toBe('Create "hopper"');
     });
 
     it('offers a tag that was picked from the menu and then cleared', async () => {
@@ -747,6 +747,114 @@ describe('TagsInput', () => {
     expect(call[0][0].label).toBe('new-tag');
     expect(call[1].type).toBe('create');
     expect(call[1].item.id).toBe('new-tag');
+  });
+
+  it('creates a tag from the text without its outer spaces', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <TagsInput
+        hasCreate
+        label="Tags"
+        onChange={onChange}
+        searchSource={emptySource}
+        value={[]}
+      />,
+    );
+
+    await user.type(screen.getByRole('combobox', {name: 'Tags'}), ' foo ');
+    await user.click(screen.getByText('Create "foo"'));
+
+    const item = {id: 'foo', label: 'foo'};
+    expect(onChange).toHaveBeenCalledExactlyOnceWith([item], {
+      item,
+      type: 'create',
+    });
+  });
+
+  describe('creating a tag that is already selected', () => {
+    async function typeQuery(
+      query: string,
+      props: Pick<
+        React.ComponentProps<typeof TagsInput>,
+        'createItem' | 'createItemOnBlur' | 'searchSource' | 'value'
+      >,
+    ) {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <TagsInput hasCreate label="Tags" onChange={onChange} {...props} />,
+      );
+      await user.type(screen.getByRole('combobox', {name: 'Tags'}), query);
+      return onChange;
+    }
+
+    it.each([
+      ['a created tag', emptySource, {id: 'foo', label: 'foo'}, 'foo'],
+      [
+        'a tag from the source, ignoring case and outer spaces',
+        createStaticSearchSource(items),
+        items[0],
+        'ada lovelace ',
+      ],
+    ])(
+      'does not offer to create the label of %s',
+      async (_, searchSource, tag, query) => {
+        await typeQuery(query, {searchSource, value: [tag]});
+
+        expect(screen.getByText('No results found')).toBeInTheDocument();
+        expect(screen.queryByText(/^Create/)).not.toBeInTheDocument();
+      },
+    );
+
+    it('does not offer to create an item whose id is selected', async () => {
+      await typeQuery('Countess', {
+        createItem: label => ({id: 'ada', label}),
+        searchSource: emptySource,
+        value: [items[0]],
+      });
+
+      expect(screen.queryByText(/^Create/)).not.toBeInTheDocument();
+    });
+
+    it('adds nothing on Enter and keeps the text', async () => {
+      const onChange = await typeQuery('foo', {
+        searchSource: emptySource,
+        value: [{id: 'foo', label: 'foo'}],
+      });
+      const input = screen.getByRole('combobox', {name: 'Tags'});
+      fireEvent.keyDown(input, {key: 'Enter'});
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(input).toHaveValue('foo');
+    });
+
+    it('adds nothing on blur when the label is selected, and clears the text', async () => {
+      const onChange = await typeQuery('ada lovelace', {
+        createItemOnBlur: label => ({id: label, label}),
+        searchSource: emptySource,
+        value: [items[0]],
+      });
+      const input = screen.getByRole('combobox', {name: 'Tags'});
+      act(() => input.blur());
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(input).toHaveValue('');
+    });
+
+    it('adds nothing if createItem returns a selected id on commit', async () => {
+      let id = 'new';
+      const onChange = await typeQuery('Countess', {
+        createItem: label => ({id, label}),
+        searchSource: emptySource,
+        value: [items[0]],
+      });
+      id = 'ada';
+      // Not user.click: hovering renders again and withdraws the option.
+      fireEvent.click(screen.getByText('Create "Countess"'));
+
+      expect(onChange).not.toHaveBeenCalled();
+    });
   });
 
   it('adds the typed text and clears it when focus leaves with createItemOnBlur', async () => {
