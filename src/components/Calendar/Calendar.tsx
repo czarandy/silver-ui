@@ -546,6 +546,28 @@ export function Calendar({
       ?.focus();
   }, [hasAutoFocus]);
 
+  // Keyboard navigation that crosses a month boundary sets `pendingFocus` and
+  // changes the visible month in the same update. We can't focus the target day
+  // imperatively at that point because its cell doesn't exist yet — it only
+  // renders after the new month commits. Deferring to this effect runs the focus
+  // once the new month's cells are in the DOM.
+  useEffect(() => {
+    if (pendingFocus == null) {
+      return;
+    }
+
+    const selector = `button[data-date="${pendingFocus.toString()}"]`;
+    const root = rootRef.current;
+    // Two visible months can both show a day; prefer the one in its own month.
+    const button =
+      root?.querySelector<HTMLButtonElement>(
+        `${selector}:not([data-outside])`,
+      ) ?? root?.querySelector<HTMLButtonElement>(selector);
+    button?.focus();
+    // eslint-disable-next-line @eslint-react/set-state-in-effect -- the request is spent once focus has moved
+    setPendingFocus(null);
+  }, [pendingFocus]);
+
   const handleDayClick = useCallback(
     (date: PlainDate) => {
       if (mode === 'single') {
@@ -578,19 +600,6 @@ export function Calendar({
     (nextFocus: PlainDate) => navigateMonth(-1, nextFocus),
     [navigateMonth],
   );
-
-  const handlePendingFocusHandled = useCallback(
-    () => setPendingFocus(null),
-    [],
-  );
-
-  // Two visible months can both show a day at their shared edge, so only the
-  // day's own month focuses it. A day in neither month is focused wherever it
-  // appears as an outside day.
-  const pendingFocusMonth = pendingFocus?.with({day: 1});
-  const isPendingFocusMonthVisible =
-    pendingFocusMonth != null &&
-    visibleMonths.some(month => plainDateIsEqual(month, pendingFocusMonth));
 
   const isTopLayer = useIsTopLayer();
 
@@ -650,14 +659,6 @@ export function Calendar({
             onNavigateNext={handleNavigateNext}
             onNavigatePrevious={handleNavigatePrevious}
             onNavigateYear={navigateYear}
-            onPendingFocusHandled={handlePendingFocusHandled}
-            pendingFocus={
-              pendingFocusMonth != null &&
-              isPendingFocusMonthVisible &&
-              !plainDateIsEqual(month, pendingFocusMonth)
-                ? null
-                : pendingFocus
-            }
             rangeSelectionStart={rangeSelectionStart}
             tabbableDate={tabbableDate}
             today={today}
@@ -683,8 +684,6 @@ interface MonthGridProps {
   onNavigateNext: (nextFocus: PlainDate) => void;
   onNavigatePrevious: (nextFocus: PlainDate) => void;
   onNavigateYear: (focusedDate: PlainDate, years: number) => void;
-  onPendingFocusHandled: () => void;
-  pendingFocus: PlainDate | null;
   rangeSelectionStart: PlainDate | null;
   tabbableDate: PlainDate | null;
   today: PlainDate;
@@ -710,8 +709,6 @@ const MonthGrid = memo(function MonthGrid({
   onNavigatePrevious,
   onNavigateNext,
   onNavigateYear,
-  pendingFocus,
-  onPendingFocusHandled,
 }: MonthGridProps): React.JSX.Element {
   const {dayNames, weeks} = useMemo(
     () =>
@@ -772,24 +769,6 @@ const MonthGrid = memo(function MonthGrid({
       }
     },
   });
-
-  // Keyboard navigation that crosses a month boundary sets `pendingFocus` and
-  // changes the visible month in the same update. We can't focus the target day
-  // imperatively at that point because its cell doesn't exist yet — it only
-  // renders after the new month commits (and with a controlled `viewDate`, that
-  // render is driven by the parent, so its timing isn't ours to know). Deferring
-  // to this effect runs the focus once the new month's cells are in the DOM.
-  useEffect(() => {
-    if (pendingFocus == null || gridRef.current == null) {
-      return;
-    }
-
-    const button = gridRef.current.querySelector<HTMLButtonElement>(
-      `button[data-date="${pendingFocus.toString()}"]`,
-    );
-    button?.focus();
-    onPendingFocusHandled();
-  }, [gridRef, onPendingFocusHandled, pendingFocus]);
 
   let rangeStart: PlainDate | null = null;
   let rangeEnd: PlainDate | null = null;
@@ -1010,6 +989,7 @@ const DayCell = memo(function DayCell({
         }
         className={styles.day}
         data-date={day.date.toString()}
+        data-outside={day.isOutside || undefined}
         data-range-span-disabled={
           (isPendingRangeStart && isDisabledFromProps) || undefined
         }

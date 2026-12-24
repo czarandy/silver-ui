@@ -1,6 +1,7 @@
 'use client';
 
 import type {CSSProperties, HTMLAttributes, JSX, ReactNode, Ref} from 'react';
+import {getDescribedBy} from 'components/Field/inputUtils';
 import type {
   TextColor,
   TextDisplay,
@@ -190,9 +191,7 @@ function TruncatedHeading({
     <>
       <Component
         {...props}
-        aria-describedby={[ariaDescribedBy, tooltip.describedBy]
-          .filter(Boolean)
-          .join(' ')}
+        aria-describedby={getDescribedBy(ariaDescribedBy, tooltip.describedBy)}
         className={cx(
           headingRecipe({
             level,

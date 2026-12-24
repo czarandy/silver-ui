@@ -7,6 +7,7 @@ import type {
   ReactNode,
   Ref,
 } from 'react';
+import {getDescribedBy} from 'components/Field/inputUtils';
 import {textRecipe} from 'components/Text/Text.recipe';
 import {getMaxLinesVariant} from 'components/Text/Text.utils';
 import {useTruncation} from 'components/Text/useTruncation';
@@ -231,9 +232,7 @@ function TruncatedText({
     <>
       <Component
         {...props}
-        aria-describedby={[ariaDescribedBy, tooltip.describedBy]
-          .filter(Boolean)
-          .join(' ')}
+        aria-describedby={getDescribedBy(ariaDescribedBy, tooltip.describedBy)}
         className={cx(
           textRecipe({
             type,
