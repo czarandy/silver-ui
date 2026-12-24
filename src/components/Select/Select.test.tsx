@@ -1032,6 +1032,60 @@ describe('Select', () => {
     });
   });
 
+  it.each(['isDisabled', 'isLoading'] as const)(
+    'closes and ignores option clicks once %s is set while open',
+    prop => {
+      const onChange = vi.fn();
+      const example = (props: {isDisabled?: boolean; isLoading?: boolean}) => (
+        <Select
+          label="Fruit"
+          onChange={onChange}
+          options={['Apple', 'Banana']}
+          value={null}
+          {...props}
+        />
+      );
+      const {rerender} = render(example({}));
+      const trigger = screen.getByRole('combobox', {name: 'Fruit'});
+      fireEvent.click(trigger);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+      rerender(example({[prop]: true}));
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      // The list stays mounted, and a click can already be on its way.
+      fireEvent.click(
+        screen.getByRole('option', {hidden: true, name: 'Apple'}),
+      );
+      expect(onChange).not.toHaveBeenCalled();
+
+      rerender(example({}));
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    },
+  );
+
+  it('hides the clear button while loading', () => {
+    const example = (isLoading: boolean) => (
+      <Select
+        hasClear
+        isLoading={isLoading}
+        label="Fruit"
+        onChange={() => {}}
+        options={['Apple', 'Banana']}
+        value="Apple"
+      />
+    );
+    const {rerender} = render(example(false));
+    expect(
+      screen.getByRole('button', {name: 'Clear Fruit'}),
+    ).toBeInTheDocument();
+
+    rerender(example(true));
+    expect(
+      screen.queryByRole('button', {name: 'Clear Fruit'}),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows loading state and disables the trigger', () => {
     render(
       <Select
