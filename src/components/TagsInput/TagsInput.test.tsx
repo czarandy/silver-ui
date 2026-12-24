@@ -308,7 +308,7 @@ describe('TagsInput', () => {
       await user.click(screen.getByRole('button', {name: 'Clear Team'}));
 
       await waitFor(() => {
-        expect(screen.getByText('Cleared all tags')).toHaveAttribute(
+        expect(screen.getByText('Cleared tags')).toHaveAttribute(
           'aria-live',
           'polite',
         );

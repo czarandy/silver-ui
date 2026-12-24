@@ -406,6 +406,144 @@ describe('SearchFilterInput', () => {
     expect(ref).toHaveBeenCalledWith(expect.any(HTMLDivElement));
   });
 
+  const nameFilter = {
+    field: 'name',
+    operator: 'contains',
+    value: {type: 'string', value: 'Ada'},
+  } as const;
+  const readOnlyFilter = {
+    field: 'age',
+    isReadOnly: true,
+    operator: 'greater_than',
+    value: {type: 'integer', value: 30},
+  } as const;
+
+  describe('Clear', () => {
+    it('removes every filter except the read-only ones', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <SearchFilterInput
+          config={config}
+          filters={[nameFilter, readOnlyFilter, emptyFilter]}
+          onChange={onChange}
+        />,
+      );
+
+      await user.click(screen.getByRole('button', {name: 'Clear Search'}));
+
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(
+        [readOnlyFilter],
+        'clear',
+        -1,
+      );
+    });
+
+    it('focuses the input when only read-only filters remain', async () => {
+      const user = userEvent.setup();
+      const {rerender} = render(
+        <SearchFilterInput
+          config={config}
+          filters={[nameFilter, readOnlyFilter]}
+          onChange={next =>
+            rerender(
+              <SearchFilterInput
+                config={config}
+                filters={next}
+                onChange={() => {}}
+              />,
+            )
+          }
+        />,
+      );
+
+      act(() => screen.getByRole('button', {name: 'Clear Search'}).focus());
+      await user.keyboard('{Enter}');
+
+      expect(
+        screen.queryByRole('button', {name: 'Clear Search'}),
+      ).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByRole('combobox', {name: 'Search'})).toHaveFocus(),
+      );
+    });
+
+    it('is hidden when every filter is read-only', () => {
+      render(
+        <SearchFilterInput
+          config={config}
+          filters={[readOnlyFilter]}
+          onChange={() => {}}
+        />,
+      );
+
+      expect(
+        screen.queryByRole('button', {name: 'Clear Search'}),
+      ).not.toBeInTheDocument();
+    });
+
+    it('closes an open filter editor', async () => {
+      const user = userEvent.setup();
+      render(
+        <SearchFilterInput
+          config={config}
+          filters={[nameFilter]}
+          onChange={() => {}}
+        />,
+      );
+
+      await user.click(screen.getByText('Ada'));
+      expect(
+        screen.getByRole('button', {hidden: true, name: 'Apply'}),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole('button', {name: 'Clear Search'}));
+
+      expect(
+        screen.queryByRole('button', {hidden: true, name: 'Apply'}),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps a read-only filter when Backspace is pressed', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SearchFilterInput
+        config={config}
+        filters={[nameFilter, readOnlyFilter]}
+        onChange={onChange}
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox', {name: 'Search'}));
+    await user.keyboard('{Backspace}');
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('closes an open filter editor when a filter is removed', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SearchFilterInput
+        config={config}
+        filters={[emptyFilter, nameFilter]}
+        onChange={onChange}
+      />,
+    );
+
+    await user.click(screen.getByText('Ada'));
+    expect(
+      screen.getByRole('button', {hidden: true, name: 'Apply'}),
+    ).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', {name: /^Remove Name/})[0]);
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith([nameFilter], 'remove', 0);
+    expect(
+      screen.queryByRole('button', {hidden: true, name: 'Apply'}),
+    ).not.toBeInTheDocument();
+  });
+
   it('reserves no space for Clear when empty', () => {
     render(
       <SearchFilterInput config={config} filters={[]} onChange={() => {}} />,

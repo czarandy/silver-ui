@@ -86,7 +86,8 @@ export interface SearchFilterInputProps {
    */
   hasAutoFocus?: boolean;
   /**
-   * Whether to show a clear button.
+   * Whether to show a clear button. It keeps read-only filters, and is hidden
+   * when there is nothing else to clear.
    * @default true
    */
   hasClear?: boolean;
@@ -125,7 +126,8 @@ export interface SearchFilterInputProps {
    */
   onBlur?: (event: FocusEvent<HTMLDivElement>) => void;
   /**
-   * Called when filters change.
+   * Called when filters change. `index` is the affected filter's position, or
+   * -1 for `'clear'`.
    */
   onChange: (
     filters: ReadonlyArray<SearchFilterInputFilter>,
@@ -329,13 +331,25 @@ export function SearchFilterInput({
     ) => {
       if (change.type === 'remove') {
         const index = change.item.auxiliaryData?.filterIndex;
-        if (index != null) {
+        if (index != null && filters[index].isReadOnly !== true) {
+          // An open editor's filter may be gone or at a new index.
+          setPopoverState({type: 'idle'});
           onChange(
             filters.filter((_, i) => i !== index),
             'remove',
             index,
           );
         }
+        return;
+      }
+
+      if (change.type === 'remove-all') {
+        setPopoverState({type: 'idle'});
+        onChange(
+          filters.filter(filter => filter.isReadOnly === true),
+          'clear',
+          -1,
+        );
         return;
       }
 
@@ -562,7 +576,14 @@ export function SearchFilterInput({
           }
           handleRef={tagsInputRef}
           hasAutoFocus={hasAutoFocus}
-          hasClear={hasClear && !isReadOnly}
+          // An empty field still passes `hasClear`, so TagsInput can reserve space
+          // for the button.
+          hasClear={
+            hasClear &&
+            !isReadOnly &&
+            (filters.length === 0 ||
+              filters.some(filter => filter.isReadOnly !== true))
+          }
           hasEntriesOnFocus
           isDisabled={isDisabled}
           isLabelHidden={isLabelHidden}
