@@ -409,9 +409,11 @@ describe('TagsInput', () => {
     };
 
     function Example({
+      hasCreate,
       maxMenuItems,
       value,
     }: {
+      hasCreate?: boolean;
       maxMenuItems?: number;
       value: SearchableItem[];
     }): React.JSX.Element {
@@ -420,6 +422,7 @@ describe('TagsInput', () => {
         <>
           <TagsInput
             hasClear
+            hasCreate={hasCreate}
             hasEntriesOnFocus
             label="Team"
             maxMenuItems={maxMenuItems}
@@ -512,6 +515,32 @@ describe('TagsInput', () => {
       fireEvent.click(screen.getByRole('button', {name: 'Add Grace'}));
 
       expect(getOptions()).toEqual(['Katherine Johnson']);
+    });
+
+    it('highlights the first option when Clear refills an empty list', async () => {
+      const user = userEvent.setup();
+      render(<Example value={items} />);
+      const input = screen.getByRole('combobox', {name: 'Team'});
+      await user.click(input);
+      expect(getOptions()).toEqual([]);
+
+      await user.click(screen.getByRole('button', {name: 'Clear Team'}));
+
+      await waitFor(() => expect(getHighlighted(input)).toBe('Ada Lovelace'));
+    });
+
+    it('keeps the create option listed and highlighted', async () => {
+      const user = userEvent.setup();
+      render(<Example hasCreate value={[items[0]]} />);
+      const input = screen.getByRole('combobox', {name: 'Team'});
+      await user.type(input, 'grace');
+      expect(getOptions()).toEqual(['Create "grace"', 'Grace Hopper']);
+      expect(getHighlighted(input)).toBe('Create "grace"');
+
+      fireEvent.click(screen.getByRole('button', {name: 'Add Grace'}));
+
+      expect(getOptions()).toEqual(['Create "grace"']);
+      expect(getHighlighted(input)).toBe('Create "grace"');
     });
 
     it('offers a tag that was picked from the menu and then cleared', async () => {

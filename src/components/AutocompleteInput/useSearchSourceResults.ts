@@ -93,11 +93,9 @@ export interface SearchSourceResults<
    */
   clear: () => void;
   /**
-   * Query the source, aborting the previous query. With `isDeferred` the
-   * query waits a microtask and is skipped if anything cancels, clears or
-   * queries first.
+   * Query the source, aborting the previous query.
    */
-  fetch: (query: string, options?: {isDeferred?: boolean}) => void;
+  fetch: (query: string) => void;
   /**
    * Whether the last query for `query` was aborted before it finished
    * loading, so its results may be incomplete.
@@ -138,9 +136,6 @@ export function useSearchSourceResults<T extends SearchableItem>({
   const [delivery, setDelivery] = useState(emptyDelivery<T>);
   const onCommitRef = useLatest(onCommit);
   const controllerRef = useRef<AbortController | null>(null);
-  // Bumped by every fetch, cancel and clear, so deferred fetches can tell
-  // whether anything happened since they were scheduled.
-  const versionRef = useRef(0);
   const isAwaitingRef = useRef(false);
   const queryRef = useRef<string | null>(null);
   const abandonedQueryRef = useRef<string | null>(null);
@@ -184,7 +179,6 @@ export function useSearchSourceResults<T extends SearchableItem>({
   );
 
   const abort = useCallback(() => {
-    versionRef.current++;
     const controller = controllerRef.current;
     if (controller == null) {
       return;
@@ -211,16 +205,7 @@ export function useSearchSourceResults<T extends SearchableItem>({
   }, [abort]);
 
   const fetch = useCallback(
-    (query: string, {isDeferred = false}: {isDeferred?: boolean} = {}) => {
-      if (isDeferred) {
-        const version = versionRef.current;
-        queueMicrotask(() => {
-          if (versionRef.current === version) {
-            fetch(query);
-          }
-        });
-        return;
-      }
+    (query: string) => {
       abort();
       const controller = new AbortController();
       controllerRef.current = controller;

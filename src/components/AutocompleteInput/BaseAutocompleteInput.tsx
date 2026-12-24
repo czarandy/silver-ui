@@ -276,8 +276,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   const keptIndex = results.findIndex(
     item => item.id === highlightedID && item.isDisabled !== true,
   );
-  const highlightedIndex =
-    highlightedID == null || keptIndex >= 0 ? keptIndex : firstEnabledIndex;
+  const highlightedIndex = keptIndex >= 0 ? keptIndex : firstEnabledIndex;
 
   const setOpen = useCallback(
     (isNextOpen: boolean) => {
@@ -338,9 +337,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
       inputRef.current?.focus();
       selectingRef.current = false;
       if (hasReopenOnSelect && hasEntriesOnFocus) {
-        // Let the controlled selection commit before querying, so
-        // `transformResults` can leave out the newly selected item.
-        fetch('', {isDeferred: true});
+        fetch('');
       } else {
         setOpen(false);
       }

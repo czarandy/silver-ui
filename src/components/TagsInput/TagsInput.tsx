@@ -101,7 +101,7 @@ export type TagsInputCreateProps<T extends SearchableItem> = {
        * type because the default builder — `rawValue => ({id: rawValue, label:
        * rawValue})` — already produces a valid item. Return `null` to decline
        * the text: no "Create …" suggestion is offered for it and the typed
-       * text stays in the input. Called as the user types, so keep it pure.
+       * text stays in the input. Called while rendering, so keep it pure.
        */
       createItem?: (rawValue: string) => T | null;
     }
@@ -123,7 +123,7 @@ export type TagsInputCreateProps<T extends SearchableItem> = {
          * item type because it has fields the default `{id, label}` builder
          * cannot supply. Return `null` to decline the text: no "Create …"
          * suggestion is offered for it and the typed text stays in the input.
-         * Called as the user types, so keep it pure.
+         * Called while rendering, so keep it pure.
          */
         createItem: (rawValue: string) => T | null;
       };
@@ -481,8 +481,8 @@ export function TagsInput<T extends SearchableItem>({
     [buildCreatedItem, hasCreate],
   );
 
-  // Leaves selected tags out of each delivery and, once the query is fully
-  // answered, offers to create a tag from it.
+  // Runs on every render: leaves selected tags out of the results and, once the
+  // query is fully answered, offers to create a tag from it.
   const transformResults = useCallback(
     (items: T[], context: SearchResultsContext): T[] => {
       const remaining = items.filter(
@@ -771,9 +771,8 @@ export function TagsInput<T extends SearchableItem>({
                       },
                     );
                     announce('Cleared tags');
-                    // Wait for the cleared value to render: until then the input
-                    // is disabled at `maxEntries`, and focusing it would list
-                    // suggestions without the cleared tags.
+                    // At `maxEntries` the input stays disabled until the cleared
+                    // value renders.
                     requestAnimationFrame(() => inputRef.current?.focus());
                   },
                 }
