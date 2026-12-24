@@ -12,8 +12,47 @@ export interface UseFocusTrapReturn<T extends HTMLElement = HTMLElement> {
   focusFirst: () => void;
 }
 
+function isSameRadioGroup(a: Element | null, b: Element | null): boolean {
+  return (
+    a instanceof HTMLInputElement &&
+    b instanceof HTMLInputElement &&
+    a.type === 'radio' &&
+    b.type === 'radio' &&
+    a.name !== '' &&
+    a.name === b.name &&
+    a.form === b.form
+  );
+}
+
+function isFocusable(element: HTMLElement): boolean {
+  return (
+    !element.matches(':disabled') &&
+    element.closest('[inert]') == null &&
+    // An <area> never has a box of its own, and jsdom has no checkVisibility.
+    (element instanceof HTMLAreaElement ||
+      typeof element.checkVisibility !== 'function' ||
+      element.checkVisibility({visibilityProperty: true}))
+  );
+}
+
+/**
+ * The elements Tab can stop on, in DOM order. A radio group with a checked
+ * radio has only that one stop; without one, every radio is returned, since Tab
+ * enters at the first and Shift+Tab at the last.
+ */
 function getFocusableElements(container: HTMLElement): HTMLElement[] {
-  return Array.from(container.querySelectorAll<HTMLElement>(TABBABLE_SELECTOR));
+  const elements = Array.from(
+    container.querySelectorAll<HTMLElement>(TABBABLE_SELECTOR),
+  ).filter(isFocusable);
+  const checkedRadios = elements.filter(
+    element => element instanceof HTMLInputElement && element.checked,
+  );
+  return elements.filter(
+    element =>
+      !checkedRadios.some(
+        checked => checked !== element && isSameRadioGroup(checked, element),
+      ),
+  );
 }
 
 function focusFirstDescendant(container: HTMLElement): void {
@@ -57,11 +96,15 @@ export function useFocusTrap<T extends HTMLElement = HTMLElement>({
       }
 
       const first = focusable[0];
-      const last = focusable.at(-1);
-      if (event.shiftKey && document.activeElement === first) {
+      const last = focusable[focusable.length - 1];
+      // Tab leaves a radio group from any of its radios.
+      const isFocusAt = (stop: HTMLElement): boolean =>
+        document.activeElement === stop ||
+        isSameRadioGroup(document.activeElement, stop);
+      if (event.shiftKey && isFocusAt(first)) {
         event.preventDefault();
         focusLastDescendant(container);
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && isFocusAt(last)) {
         event.preventDefault();
         focusFirstDescendant(container);
       }
