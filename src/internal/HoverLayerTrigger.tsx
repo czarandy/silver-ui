@@ -73,14 +73,14 @@ export function HoverLayerTrigger({
   );
   const mergedWrapperRef = useMergeRefs(ownWrapperRef, wrapperRef);
 
-  // Runs on every commit, since a re-render can replace the child's element or
-  // its `aria-describedby`. The trigger is re-attached only for a new element:
-  // re-attaching resets the layer's hover and focus tracking.
+  // Runs on every render of this component, since that can replace the child's
+  // element or its `aria-describedby`. Changes the child makes from its own state
+  // aren't seen. The trigger is re-attached only for a new element, because
+  // re-attaching resets the layer's focus tracking.
   const attachedChildRef = useRef<Element | null>(null);
   useIsomorphicLayoutEffect(() => {
     const child = textOnly ? null : ownWrapperRef.current?.firstElementChild;
     if (!(child instanceof HTMLElement)) {
-      attachedChildRef.current = null;
       return;
     }
 
