@@ -518,6 +518,12 @@ export function ToastViewport({
                 isExiting={exitingIds.has(entry.id)}
                 isPaused={isFocusWithinViewport}
                 onDismiss={reason => removeToast(entry.id, reason)}
+                onFocusLost={() =>
+                  setIsFocusWithinViewport(
+                    viewportRef.current?.contains(document.activeElement) ===
+                      true,
+                  )
+                }
                 revision={entry.revision}
                 type={type}
               />
