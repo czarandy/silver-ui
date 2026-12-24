@@ -166,9 +166,9 @@ interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   style?: CSSProperties;
   /**
-   * Adjusts each delivery of results before they are capped at
-   * `maxMenuItems`, such as TagsInput leaving out selected tags and adding
-   * its "Create …" suggestion.
+   * Adjusts the results before they are capped at `maxMenuItems`, such as
+   * TagsInput leaving out selected tags and adding its "Create …" suggestion.
+   * Runs on every render.
    */
   transformResults?: (items: T[], context: SearchResultsContext) => T[];
   /**
@@ -234,8 +234,8 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   const resolvedInputId = inputId ?? generatedId;
   const inputRef = useRef<HTMLInputElement>(null);
   const fallbackAnchorRef = useRef<HTMLInputElement>(null);
-  const [highlightedIndex, setHighlightedIndex] = useState(-1);
-  const [isOpen, setIsOpen] = useState(false);
+  const [highlightedID, setHighlightedID] = useState<string | null>(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const selectingRef = useRef(false);
 
   const {
@@ -244,6 +244,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
     fetch,
     hasError,
     hasSearched,
+    isEmptied,
     isLoading,
     isQueryAbandoned,
     preload,
@@ -251,23 +252,13 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   } = useSearchSourceResults({
     maxMenuItems,
     onCommit: commit => {
-      const firstEnabledIndex = commit.results.findIndex(
-        item => item.isDisabled !== true,
-      );
+      const firstEnabledID =
+        commit.results.find(item => item.isDisabled !== true)?.id ?? null;
       // Keep the highlighted option when later results for the same query
       // arrive, such as remote matches joining local ones.
-      setHighlightedIndex(previousIndex => {
-        const previousItem = commit.isSameQuery
-          ? commit.previousResults[previousIndex]
-          : undefined;
-        const keptIndex =
-          previousItem == null
-            ? -1
-            : commit.results.findIndex(
-                item => item.id === previousItem.id && item.isDisabled !== true,
-              );
-        return keptIndex >= 0 ? keptIndex : firstEnabledIndex;
-      });
+      setHighlightedID(previousID =>
+        commit.isSameQuery ? (previousID ?? firstEnabledID) : firstEnabledID,
+      );
       if (commit.results.length > 0 || commit.hasError || commit.hasSearched) {
         setOpen(true);
       } else if (!commit.isLoading) {
@@ -278,16 +269,25 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
     transformResults,
   });
 
+  // `transformResults` can empty an open list or drop its highlighted option.
+  const isOpen =
+    isMenuOpen && !(isEmptied && !isLoading && !hasError && !hasSearched);
+  const firstEnabledIndex = results.findIndex(item => item.isDisabled !== true);
+  const keptIndex = results.findIndex(
+    item => item.id === highlightedID && item.isDisabled !== true,
+  );
+  const highlightedIndex = keptIndex >= 0 ? keptIndex : firstEnabledIndex;
+
   const setOpen = useCallback(
     (isNextOpen: boolean) => {
       if (isNextOpen && isReadOnly) {
         return;
       }
-      setIsOpen(isNextOpen);
+      setIsMenuOpen(isNextOpen);
       onOpenChange?.(isNextOpen);
       if (!isNextOpen) {
         cancel();
-        setHighlightedIndex(-1);
+        setHighlightedID(null);
       }
     },
     [cancel, isReadOnly, onOpenChange],
@@ -337,9 +337,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
       inputRef.current?.focus();
       selectingRef.current = false;
       if (hasReopenOnSelect && hasEntriesOnFocus) {
-        // Let the controlled selection commit before querying, so
-        // `transformResults` can leave out the newly selected item.
-        fetch('', {isDeferred: true});
+        fetch('');
       } else {
         setOpen(false);
       }
@@ -363,8 +361,8 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
     cancel();
     inputRef.current?.blur();
     const animationFrame = requestAnimationFrame(() => {
-      setIsOpen(false);
-      setHighlightedIndex(-1);
+      setIsMenuOpen(false);
+      setHighlightedID(null);
     });
     return () => cancelAnimationFrame(animationFrame);
   }, [cancel, isReadOnly]);
@@ -394,7 +392,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
             key={item.id}
             onClick={isItemDisabled ? undefined : () => selectItem(item)}
             onMouseEnter={
-              isItemDisabled ? undefined : () => setHighlightedIndex(index)
+              isItemDisabled ? undefined : () => setHighlightedID(item.id)
             }
             role="option"
             tabIndex={-1}>
@@ -510,14 +508,14 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
           // Keep the highlighted result visible as the user moves through an
           // overflowing list.
           const highlightIndex = (index: number): void => {
-            setHighlightedIndex(index);
+            setHighlightedID(index < 0 ? null : results[index].id);
             if (index >= 0) {
               scrollOptionIntoView(`${listboxId}-option-${index}`);
             }
           };
           const edgeIndex = (edge: 'first' | 'last'): number => {
             if (edge === 'first') {
-              return results.findIndex(item => item.isDisabled !== true);
+              return firstEnabledIndex;
             }
 
             for (let index = results.length - 1; index >= 0; index--) {
@@ -555,7 +553,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
             case 'move': {
               event.preventDefault();
               if (results.length === 0) {
-                setHighlightedIndex(-1);
+                setHighlightedID(null);
                 return;
               }
               highlightIndex(nextEnabledIndex(action.step));
@@ -564,7 +562,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
             case 'jump': {
               event.preventDefault();
               if (results.length === 0) {
-                setHighlightedIndex(-1);
+                setHighlightedID(null);
                 return;
               }
               highlightIndex(edgeIndex(action.edge));
