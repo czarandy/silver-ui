@@ -397,6 +397,136 @@ describe('TagsInput', () => {
     );
   });
 
+  describe('when the tags change after a search', () => {
+    const query = vi.fn();
+    const staticSource = createStaticSearchSource(items);
+    const countingSource: typeof staticSource = {
+      ...staticSource,
+      query: (...args) => {
+        query(...args);
+        staticSource.query(...args);
+      },
+    };
+
+    function Example({
+      maxMenuItems,
+      value,
+    }: {
+      maxMenuItems?: number;
+      value: SearchableItem[];
+    }): React.JSX.Element {
+      const [tags, setTags] = useState(value);
+      return (
+        <>
+          <TagsInput
+            hasClear
+            hasEntriesOnFocus
+            label="Team"
+            maxMenuItems={maxMenuItems}
+            onChange={setTags}
+            searchSource={countingSource}
+            value={tags}
+          />
+          <button onClick={() => setTags([items[0], items[1]])} type="button">
+            Add Grace
+          </button>
+          <button onClick={() => setTags(items)} type="button">
+            Add all
+          </button>
+        </>
+      );
+    }
+
+    function getHighlighted(input: HTMLElement): string | null | undefined {
+      const id = input.getAttribute('aria-activedescendant');
+      return screen
+        .queryAllByRole('option', {hidden: true})
+        .find(option => option.id === id)?.textContent;
+    }
+
+    function getOptions(): (string | null)[] {
+      return screen
+        .queryAllByRole('option', {hidden: true})
+        .map(option => option.textContent);
+    }
+
+    beforeEach(() => {
+      query.mockClear();
+    });
+
+    it('offers a tag removed with Backspace again, without searching', async () => {
+      const user = userEvent.setup();
+      render(<Example value={[items[0]]} />);
+      await user.click(screen.getByRole('combobox', {name: 'Team'}));
+      expect(getOptions()).toEqual(['Grace Hopper', 'Katherine Johnson']);
+      const searches = query.mock.calls.length;
+
+      await user.keyboard('{Backspace}');
+
+      expect(getOptions()).toEqual(items.map(item => item.label));
+      expect(query).toHaveBeenCalledTimes(searches);
+    });
+
+    it('keeps the same option highlighted when others appear above it', async () => {
+      const user = userEvent.setup();
+      render(<Example value={[items[0]]} />);
+      const input = screen.getByRole('combobox', {name: 'Team'});
+      await user.click(input);
+      expect(getHighlighted(input)).toBe('Grace Hopper');
+
+      await user.keyboard('{Backspace}');
+
+      expect(getHighlighted(input)).toBe('Grace Hopper');
+    });
+
+    it('drops a tag added from outside and highlights the next option', async () => {
+      const user = userEvent.setup();
+      render(<Example value={[items[0]]} />);
+      const input = screen.getByRole('combobox', {name: 'Team'});
+      await user.click(input);
+
+      fireEvent.click(screen.getByRole('button', {name: 'Add Grace'}));
+
+      expect(getOptions()).toEqual(['Katherine Johnson']);
+      expect(getHighlighted(input)).toBe('Katherine Johnson');
+    });
+
+    it('closes the list when no option is left', async () => {
+      const user = userEvent.setup();
+      render(<Example value={[items[0]]} />);
+      const input = screen.getByRole('combobox', {name: 'Team'});
+      await user.click(input);
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.click(screen.getByRole('button', {name: 'Add all'}));
+
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('fills the list back up to maxMenuItems', async () => {
+      const user = userEvent.setup();
+      render(<Example maxMenuItems={1} value={[items[0]]} />);
+      await user.click(screen.getByRole('combobox', {name: 'Team'}));
+      expect(getOptions()).toEqual(['Grace Hopper']);
+
+      fireEvent.click(screen.getByRole('button', {name: 'Add Grace'}));
+
+      expect(getOptions()).toEqual(['Katherine Johnson']);
+    });
+
+    it('offers a tag that was picked from the menu and then cleared', async () => {
+      const user = userEvent.setup();
+      render(<Example value={[]} />);
+      await user.click(screen.getByRole('combobox', {name: 'Team'}));
+      await user.click(screen.getByText('Ada Lovelace'));
+      await user.click(screen.getByRole('button', {name: 'Clear Team'}));
+
+      await waitFor(() =>
+        expect(getOptions()).toEqual(items.map(item => item.label)),
+      );
+    });
+  });
+
   describe('getIsItemRemovable', () => {
     const getIsItemRemovable = (item: SearchableItem) => item.id !== 'ada';
 
