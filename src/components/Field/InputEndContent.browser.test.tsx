@@ -256,6 +256,7 @@ describe('sm height', () => {
       />
     ),
     MultiSelect: <MultiSelect {...shared} options={['Ada']} value={['Ada']} />,
+    NumberInput: <NumberInput {...shared} value={42} />,
     Select: <Select {...shared} options={['Ada']} value="Ada" />,
     TagsInput: <TagsInput {...shared} searchSource={source} value={items} />,
     TextInput: <TextInput {...shared} value="Ada" />,

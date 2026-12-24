@@ -15,7 +15,8 @@ export const numberInputRecipe = sva({
     },
     stepperButton: {
       display: 'inline-flex',
-      flex: 1,
+      // A `0px` basis, as `flex: 1` lets the icons set the stepper's height.
+      flex: '1 1 0px',
       minH: 0,
       alignItems: 'center',
       justifyContent: 'center',
