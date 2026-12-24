@@ -1064,6 +1064,28 @@ describe('Select', () => {
     },
   );
 
+  it('hides the clear button while loading', () => {
+    const example = (isLoading: boolean) => (
+      <Select
+        hasClear
+        isLoading={isLoading}
+        label="Fruit"
+        onChange={() => {}}
+        options={['Apple', 'Banana']}
+        value="Apple"
+      />
+    );
+    const {rerender} = render(example(false));
+    expect(
+      screen.getByRole('button', {name: 'Clear Fruit'}),
+    ).toBeInTheDocument();
+
+    rerender(example(true));
+    expect(
+      screen.queryByRole('button', {name: 'Clear Fruit'}),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows loading state and disables the trigger', () => {
     render(
       <Select

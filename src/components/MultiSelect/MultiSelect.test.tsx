@@ -1375,6 +1375,28 @@ describe('MultiSelect', () => {
     },
   );
 
+  it('hides the clear button while loading', () => {
+    const example = (isLoading: boolean) => (
+      <MultiSelect
+        hasClear
+        isLoading={isLoading}
+        label="Fruit"
+        onChange={() => {}}
+        options={['Apple', 'Banana']}
+        value={['Apple']}
+      />
+    );
+    const {rerender} = render(example(false));
+    expect(
+      screen.getByRole('button', {name: 'Clear Fruit'}),
+    ).toBeInTheDocument();
+
+    rerender(example(true));
+    expect(
+      screen.queryByRole('button', {name: 'Clear Fruit'}),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows loading state and disables the trigger', () => {
     render(
       <MultiSelect
@@ -1641,26 +1663,8 @@ describe('MultiSelect', () => {
     {name: 'disabled', props: {isDisabled: true}},
     {name: 'loading', props: {isLoading: true}},
     {name: 'read-only', props: {isReadOnly: true}},
-  ])('ignores isDefaultOpen when $name', ({props}) => {
-    const showPopover = vi.spyOn(HTMLElement.prototype, 'showPopover');
-    render(
-      <MultiSelect
-        isDefaultOpen
-        label="Columns"
-        onChange={() => {}}
-        options={['Name', 'Email']}
-        value={[]}
-        {...props}
-      />,
-    );
-
-    expect(showPopover).not.toHaveBeenCalled();
-    showPopover.mockRestore();
-  });
-
-  it.each([
     {
-      name: 'InputGroup',
+      name: 'in a disabled InputGroup',
       renderGroup: (children: ReactNode) => (
         <InputGroup isDisabled label="Filter">
           {children}
@@ -1668,30 +1672,36 @@ describe('MultiSelect', () => {
       ),
     },
     {
-      name: 'Fieldset',
+      name: 'in a disabled Fieldset',
       renderGroup: (children: ReactNode) => (
         <Fieldset isDisabled legend="Filter">
           {children}
         </Fieldset>
       ),
     },
-  ])('ignores isDefaultOpen in a disabled $name', ({renderGroup}) => {
-    const showPopover = vi.spyOn(HTMLElement.prototype, 'showPopover');
-    render(
-      renderGroup(
-        <MultiSelect
-          isDefaultOpen
-          label="Columns"
-          onChange={() => {}}
-          options={['Name', 'Email']}
-          value={[]}
-        />,
-      ),
-    );
-
-    expect(showPopover).not.toHaveBeenCalled();
-    showPopover.mockRestore();
-  });
+  ])(
+    'ignores isDefaultOpen when $name',
+    ({props, renderGroup = async (children: ReactNode) => children}) => {
+      const onShow = vi.spyOn(HTMLElement.prototype, 'showPopover');
+      try {
+        render(
+          renderGroup(
+            <MultiSelect
+              isDefaultOpen
+              label="Columns"
+              onChange={() => {}}
+              options={['Name', 'Email']}
+              value={[]}
+              {...props}
+            />,
+          ),
+        );
+        expect(onShow).not.toHaveBeenCalled();
+      } finally {
+        onShow.mockRestore();
+      }
+    },
+  );
 
   it('opens the options when the trigger is focused with hasEntriesOnFocus', () => {
     render(

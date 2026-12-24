@@ -184,7 +184,8 @@ export type MultiSelectProps = {
    */
   hasSelectAll?: boolean;
   /**
-   * Whether the selector starts open.
+   * Whether the selector starts open. Ignored while the selector is disabled,
+   * read-only, or loading.
    * @default false
    */
   isDefaultOpen?: boolean;
@@ -204,7 +205,8 @@ export type MultiSelectProps = {
    */
   isLabelHidden?: boolean;
   /**
-   * Whether the selector is loading.
+   * Whether the selector is loading. The options close and the value can't be
+   * changed until loading ends.
    * @default false
    */
   isLoading?: boolean;
@@ -778,7 +780,7 @@ export function MultiSelect({
           hasClear && !isDisabled && !isReadOnly
             ? {
                 label,
-                isVisible: value.length > 0,
+                isVisible: value.length > 0 && !isLoading,
                 onClick: event => {
                   event.stopPropagation();
                   onChange([]);
