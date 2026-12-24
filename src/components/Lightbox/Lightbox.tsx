@@ -165,6 +165,14 @@ export function Lightbox({
   const mediaType = currentItem?.type ?? 'image';
   const isLoading = currentItem?.isLoading === true || currentItem?.src == null;
   const isZoomable = hasZoom && !isLoading && mediaType === 'image';
+  // Start each view of an image unzoomed.
+  const viewKey = `${isOpen}|${isZoomable}|${currentIndex}|${currentItem?.src ?? ''}`;
+  const [previousViewKey, setPreviousViewKey] = useState(viewKey);
+  if (viewKey !== previousViewKey) {
+    setPreviousViewKey(viewKey);
+    setZoom(1);
+    setPan({x: 0, y: 0});
+  }
   const canPrev = isGallery && currentIndex > 0;
   const canNext = isGallery && currentIndex < mediaItems.length - 1;
   const imageTransform =
@@ -191,7 +199,7 @@ export function Lightbox({
   // Keyed off the displayed index so controlled galleries announce what is
   // actually shown; opening the lightbox is not itself announced.
   useEffect(() => {
-    if (!isOpen) {
+    if (!isOpen || mediaItems.length === 0) {
       announcedIndexRef.current = null;
       clearAnnouncement();
       return;
@@ -225,13 +233,6 @@ export function Lightbox({
     },
     [isControlled, onIndexChange],
   );
-
-  useEffect(() => {
-    // eslint-disable-next-line @eslint-react/set-state-in-effect
-    setZoom(1);
-    // eslint-disable-next-line @eslint-react/set-state-in-effect
-    setPan({x: 0, y: 0});
-  }, [currentIndex, currentItem?.src, isOpen]);
 
   useEffect(() => {
     if (!isOpen || !isGallery) {
@@ -285,9 +286,11 @@ export function Lightbox({
     const handlePointerUp = () => setIsDragging(false);
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
     return () => {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
     };
   }, [isDragging]);
 
@@ -350,11 +353,13 @@ export function Lightbox({
               onClick={close}
             />
           </div>
-          {canPrev ? (
+          {isGallery ? (
             <div className={lightboxRecipe({position: 'prev'}).nav}>
               <Button
                 className={classes.controlButton}
                 icon={LogicalChevronStart}
+                isDisabled={!canPrev}
+                isFocusableWhenDisabled
                 isIconOnly
                 label="Previous"
                 onClick={goPrev}
@@ -374,7 +379,7 @@ export function Lightbox({
                   setPan({x: 0, y: 0});
                 }}
                 onPointerDown={event => {
-                  if (!isZoomable || zoom <= 1) {
+                  if (!isZoomable || zoom <= 1 || event.button !== 0) {
                     return;
                   }
                   setIsDragging(true);
@@ -434,11 +439,13 @@ export function Lightbox({
               ) : null}
             </div>
           ) : null}
-          {canNext ? (
+          {isGallery ? (
             <div className={lightboxRecipe({position: 'next'}).nav}>
               <Button
                 className={classes.controlButton}
                 icon={LogicalChevronEnd}
+                isDisabled={!canNext}
+                isFocusableWhenDisabled
                 isIconOnly
                 label="Next"
                 onClick={goNext}
