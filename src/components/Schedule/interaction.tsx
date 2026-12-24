@@ -19,7 +19,6 @@ export interface ScheduleEventPopoverOpener {
 }
 
 export interface ScheduleInteractionState {
-  dispose: () => void;
   markPointerDown: (event: Event) => void;
   markPopoverHidden: (token: symbol) => void;
   markPopoverShown: (token: symbol) => void;
@@ -46,7 +45,6 @@ export function createScheduleInteractionState(): ScheduleInteractionState {
   const openPopovers = new Set<symbol>();
   const recentlyHiddenPopovers = new Set<symbol>();
   const hiddenFrames = new Map<symbol, number>();
-  // Pills unregister themselves, so `dispose` leaves these alone.
   const eventPopoverOpeners = new Map<
     string,
     Set<ScheduleEventPopoverOpener>
@@ -71,12 +69,6 @@ export function createScheduleInteractionState(): ScheduleInteractionState {
   };
 
   return {
-    dispose: () => {
-      hiddenFrames.forEach(frame => cancelAnimationFrame(frame));
-      hiddenFrames.clear();
-      openPopovers.clear();
-      recentlyHiddenPopovers.clear();
-    },
     markPopoverHidden: token => {
       clearHiddenFrame(token);
       openPopovers.delete(token);
