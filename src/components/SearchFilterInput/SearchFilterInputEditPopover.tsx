@@ -271,7 +271,7 @@ function NestedEditor({
 }: {
   config: InternalSearchFilterInputConfig;
   isReadOnly: boolean;
-  onOperatorChange: (operatorKey: string) => void;
+  onOperatorChange: (operatorKey: string | null) => void;
   onPartialFilterChange: Dispatch<SetStateAction<PartialFilter>>;
   operatorOptions: {label: string; value: string}[];
   partialFilter: PartialFilter;
@@ -356,11 +356,7 @@ function NestedEditor({
           isDisabled={isReadOnly}
           isLabelHidden
           label="Group operator"
-          onChange={operatorKey => {
-            if (operatorKey != null) {
-              onOperatorChange(operatorKey);
-            }
-          }}
+          onChange={onOperatorChange}
           options={operatorOptions}
           value={partialFilter.operator ?? null}
         />

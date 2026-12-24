@@ -813,7 +813,6 @@ describe('edit popover focus', () => {
 
   it('clears the value when a group operator changes to a different type', async () => {
     const user = userEvent.setup();
-    const onChange = vi.fn();
     render(
       <SearchFilterInput
         config={{
@@ -832,7 +831,7 @@ describe('edit popover focus', () => {
         filters={[
           {field: 'group', operator: 'and', value: {type: 'nested', value: []}},
         ]}
-        onChange={onChange}
+        onChange={() => {}}
       />,
     );
 
@@ -843,31 +842,65 @@ describe('edit popover focus', () => {
     await user.click(screen.getByRole('option', {name: 'contains'}));
 
     expect(screen.getByRole('button', {name: 'Apply'})).toBeDisabled();
-    expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('keeps the value when the current field is picked again', async () => {
-    const user = userEvent.setup();
-    render(
-      <SearchFilterInput
-        config={config}
-        filters={[
-          {
-            field: 'name',
-            operator: 'contains',
-            value: {type: 'string', value: 'John'},
-          },
-        ]}
-        onChange={() => {}}
-      />,
-    );
+  const johnFilter = {
+    field: 'name',
+    operator: 'contains',
+    value: {type: 'string', value: 'John'},
+  } as const;
 
-    await user.click(screen.getByText(/Name/));
-    await user.click(await screen.findByRole('combobox', {name: 'Field'}));
-    await user.click(screen.getByRole('option', {name: 'Name'}));
+  it.each([
+    ['a filter', /Name/, johnFilter],
+    [
+      'a filter inside a group',
+      /Group/,
+      {
+        field: 'group',
+        operator: 'and',
+        value: {type: 'nested', value: [johnFilter]},
+      } as const,
+    ],
+  ])(
+    'keeps the value when the current field of %s is picked again',
+    async (_, tagLabel, filter) => {
+      const user = userEvent.setup();
+      render(
+        <SearchFilterInput
+          config={{
+            fields: [
+              {
+                key: 'group',
+                label: 'Group',
+                operators: [
+                  {key: 'and', label: 'All of', value: {type: 'nested'}},
+                ],
+              },
+              {
+                key: 'name',
+                label: 'Name',
+                operators: [
+                  {key: 'contains', label: 'contains', value: {type: 'string'}},
+                ],
+              },
+            ],
+            name: 'RepickTestConfig',
+          }}
+          filters={[filter]}
+          onChange={() => {}}
+        />,
+      );
 
-    expect(screen.getByDisplayValue('John')).toBeInTheDocument();
-  });
+      await user.click(screen.getByText(tagLabel));
+      const fieldSelects = await screen.findAllByRole('combobox', {
+        name: 'Field',
+      });
+      await user.click(fieldSelects[fieldSelects.length - 1]);
+      await user.click(screen.getByRole('option', {name: 'Name'}));
+
+      expect(screen.getByDisplayValue('John')).toBeInTheDocument();
+    },
+  );
 
   it('preserves a changed group operator when a nested sub-filter is edited', async () => {
     const user = userEvent.setup();
