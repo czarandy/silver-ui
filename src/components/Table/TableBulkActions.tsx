@@ -54,8 +54,9 @@ export interface TableBulkActionsProps {
    */
   selectedCount: number;
   /**
-   * Toolbar size, inherited by supported sizeable actions.
-   * @default The enclosing Toolbar size, otherwise 'md'
+   * Toolbar size, inherited by supported sizeable actions. The bar is itself a
+   * Toolbar, so do not place it inside another one.
+   * @default 'md'
    */
   size?: ToolbarSize;
   /**
