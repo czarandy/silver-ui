@@ -226,13 +226,13 @@ export function Popover({
     (event: Event) => {
       const trigger = event.currentTarget as HTMLElement;
       // A disabled Button that stays focusable still receives clicks.
-      if (!isEnabled || trigger.getAttribute('aria-disabled') === 'true') {
+      if (trigger.getAttribute('aria-disabled') === 'true') {
         return;
       }
 
       togglePopover();
     },
-    [isEnabled, togglePopover],
+    [togglePopover],
   );
 
   const handleTriggerKeyDown = useCallback(
