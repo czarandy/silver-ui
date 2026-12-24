@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Children,
   useId,
   useMemo,
   type CSSProperties,
@@ -15,6 +16,18 @@ import {cx} from 'utils/cx';
 export type {ListStyle};
 
 export type ListEdgeCompensation = 'none' | 'inline';
+
+type ListStyleVariables = CSSProperties & {'--list-marker-ch'?: number};
+
+/**
+ * Width of the widest marker in an ordered list, in `ch`: its digits (and
+ * minus sign) plus one for the period.
+ */
+function getMarkerCh(children: ReactNode, start: number): number {
+  // eslint-disable-next-line @eslint-react/no-children-to-array -- only counts the items; unlike Children.count, it skips null and boolean children
+  const end = start + Children.toArray(children).length - 1;
+  return Math.max(String(start).length, String(end).length) + 1;
+}
 
 export interface ListProps {
   /**
@@ -91,6 +104,13 @@ export function List({
     hasCounter && start != null && start !== 1
       ? `silver-list ${start - 1}`
       : undefined;
+  const listStyles: ListStyleVariables = {
+    counterReset,
+    '--list-marker-ch': isOrdered
+      ? getMarkerCh(children, start ?? 1)
+      : undefined,
+    ...style,
+  };
   const contextValue = useMemo(
     () => ({hasDividers, listStyle}),
     [hasDividers, listStyle],
@@ -111,7 +131,7 @@ export function List({
       ref={ref as Ref<HTMLUListElement & HTMLOListElement>}
       role={listStyle === 'none' && !isOrdered ? 'list' : undefined}
       start={isOrdered ? start : undefined}
-      style={{counterReset, ...style}}>
+      style={listStyles}>
       {children}
     </Component>
   );

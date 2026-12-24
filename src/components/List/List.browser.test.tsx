@@ -4,6 +4,7 @@ import {Card} from 'components/Card';
 import {List, type ListEdgeCompensation} from 'components/List/List';
 import {ListItem} from 'components/List/ListItem';
 import type {SpacingToken} from 'internal/spacingTokens';
+import {assertNonNull} from 'internal/testHelpers';
 
 // Real-layout tests for edge compensation. jsdom has no layout, so it cannot
 // show where the list's items land relative to the content around them.
@@ -131,4 +132,52 @@ describe('List edgeCompensation', () => {
       boxOf(screen.getByText('Settings')).left,
     );
   });
+});
+
+describe('List decimal markers', () => {
+  // The marker text is generated content, which has no box to query. Shrinking
+  // the slot to its content gives the text's own width, and the slot's end
+  // alignment places it against the slot's inline end.
+  function markerOf(label: string): {
+    align: string;
+    slot: DOMRect;
+    textWidth: number;
+  } {
+    // eslint-disable-next-line testing-library/no-node-access -- the marker is presentational, so there is no query for it
+    const marker = assertNonNull(itemOf(label).querySelector('span'));
+    const slot = boxOf(marker);
+    const align = getComputedStyle(marker).textAlign;
+    marker.style.minWidth = '0';
+    const textWidth = boxOf(marker).width;
+    marker.style.minWidth = '';
+    return {align, slot, textWidth};
+  }
+
+  it.each([
+    {count: 12, start: 1},
+    {count: 4, start: 98},
+    {count: 2, start: 9999},
+  ])(
+    'lines up $count markers from $start clear of the labels',
+    ({count, start}) => {
+      const labels = Array.from({length: count}, (_, index) => `Step ${index}`);
+      render(
+        <List listStyle="decimal" start={start}>
+          {labels.map(label => (
+            <ListItem data-testid={label} key={label} label={label} />
+          ))}
+        </List>,
+      );
+
+      const first = markerOf(labels[0]);
+      for (const label of labels) {
+        const {align, slot, textWidth} = markerOf(label);
+        expect(align).toBe('end');
+        expect(textWidth).toBeGreaterThan(0);
+        expect(textWidth).toBeLessThanOrEqual(first.slot.width);
+        expect(slot.right).toBeCloseTo(first.slot.right);
+        expect(slot.right).toBeLessThan(boxOf(screen.getByText(label)).left);
+      }
+    },
+  );
 });
