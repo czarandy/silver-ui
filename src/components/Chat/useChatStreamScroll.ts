@@ -1,7 +1,8 @@
 'use client';
 
-import {useCallback, useRef, useState, type RefObject} from 'react';
+import {useCallback, useEffect, useRef, useState, type RefObject} from 'react';
 import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
+import useLatest from 'internal/useLatest';
 import {useMediaQuery} from 'internal/useMediaQuery';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
@@ -103,6 +104,8 @@ export function useChatStreamScroll({
   // events without user intent).
   const lastScrollHeightRef = useRef(0);
   const lastOffsetHeightRef = useRef(0);
+  const initializedElementRef = useRef<HTMLElement | null>(null);
+  const thresholdsRef = useLatest({buttonThreshold, lockThreshold});
 
   const setLocked = useCallback((locked: boolean) => {
     lockedRef.current = locked;
@@ -184,27 +187,44 @@ export function useChatStreamScroll({
     }
   }, [followBottom, isEnabled]);
 
-  useIsomorphicLayoutEffect(() => {
-    const el = scrollRef.current;
-    if (el == null || !isEnabled) {
-      return;
-    }
-
-    // Initial histories should be bottom-aligned before the browser paints.
-    // Deferring this to an animation frame briefly exposes the top of a long
-    // history whenever a chat mounts or the selected conversation changes.
+  const alignInitialScroll = useCallback((el: HTMLElement) => {
+    initializedElementRef.current = el;
     if (el.scrollHeight > el.clientHeight) {
       scrollElementToBottom(el);
     }
     lastScrollTopRef.current = el.scrollTop;
     lastScrollHeightRef.current = el.scrollHeight;
     lastOffsetHeightRef.current = el.offsetHeight;
+  }, []);
+
+  // Initial histories should be bottom-aligned before the browser paints.
+  // Deferring this to an animation frame briefly exposes the top of a long
+  // history whenever a chat mounts or the selected conversation changes.
+  useIsomorphicLayoutEffect(() => {
+    if (scrollRef.current != null && isEnabled) {
+      alignInitialScroll(scrollRef.current);
+    }
+  }, [alignInitialScroll, isEnabled, scrollRef]);
+
+  // Not a layout effect: when `scrollRef` belongs to an ancestor mounting in the
+  // same commit, React attaches it only after this component's layout effects.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el == null || !isEnabled) {
+      return;
+    }
+
+    if (initializedElementRef.current !== el) {
+      alignInitialScroll(el);
+    }
 
     const onScroll = () => {
       const {offsetHeight, scrollHeight, scrollTop} = el;
       const distanceFromBottom = scrollHeight - scrollTop - offsetHeight;
 
-      setIsScrolledUp(distanceFromBottom > buttonThreshold);
+      setIsScrolledUp(
+        distanceFromBottom > thresholdsRef.current.buttonThreshold,
+      );
 
       const scrollHeightChanged = scrollHeight !== lastScrollHeightRef.current;
       const offsetHeightChanged = offsetHeight !== lastOffsetHeightRef.current;
@@ -229,7 +249,7 @@ export function useChatStreamScroll({
       isProgrammaticScrollRef.current = false;
       const distanceFromBottom =
         el.scrollHeight - el.scrollTop - el.offsetHeight;
-      if (distanceFromBottom <= lockThreshold) {
+      if (distanceFromBottom <= thresholdsRef.current.lockThreshold) {
         setLocked(true);
       }
     };
@@ -287,7 +307,7 @@ export function useChatStreamScroll({
       el.removeEventListener('touchend', onTouchEnd);
       el.removeEventListener('touchcancel', onTouchEnd);
     };
-  }, [buttonThreshold, isEnabled, lockThreshold, scrollRef, setLocked]);
+  }, [alignInitialScroll, isEnabled, scrollRef, setLocked, thresholdsRef]);
 
   return {
     isLocked,
