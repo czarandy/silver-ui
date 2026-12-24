@@ -43,7 +43,7 @@ export function useChatNewMessages({
   onResize,
 }: UseChatNewMessagesOptions): UseChatNewMessagesReturn {
   const [hasNewMessages, setHasNewMessages] = useState(false);
-  const lastMessageRef = useRef<Element | null>(null);
+  const messagesRef = useRef<Element[]>([]);
   const isLockedRef = useLatest(isLocked);
   const onResizeRef = useLatest(onResize);
 
@@ -65,19 +65,13 @@ export function useChatNewMessages({
     observeResize(element, () => {
       onResizeRef.current?.();
 
-      const messages = element.querySelectorAll('[data-chat-message]');
-      const last = messages.length > 0 ? messages[messages.length - 1] : null;
-
-      const previousLast = lastMessageRef.current;
-      lastMessageRef.current = last;
-      // If the previous last message is gone, it was removed or replaced, which
-      // makes another message the last one without anything new arriving.
-      if (
-        last != null &&
-        last !== previousLast &&
-        (previousLast == null || element.contains(previousLast)) &&
-        !isLockedRef.current
-      ) {
+      // Only a last message not seen before is new: removing the last one makes
+      // an older message last.
+      const messages = [...element.querySelectorAll('[data-chat-message]')];
+      const last = messages.at(-1);
+      const isNew = last != null && !messagesRef.current.includes(last);
+      messagesRef.current = messages;
+      if (isNew && !isLockedRef.current) {
         setHasNewMessages(true);
       }
     });

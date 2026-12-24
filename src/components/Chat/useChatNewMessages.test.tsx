@@ -68,7 +68,7 @@ describe('useChatNewMessages', () => {
     expect(result.current.hasNewMessages).toBe(false);
   });
 
-  it('does not flag when the last message is removed or replaced', () => {
+  it('flags a replaced last message, but not a removed one', () => {
     const content = document.createElement('div');
     appendMessage(content);
     appendMessage(content);
@@ -84,11 +84,8 @@ describe('useChatNewMessages', () => {
     fireResize(content);
     expect(result.current.hasNewMessages).toBe(false);
 
+    // For example, a typing placeholder that becomes the reply.
     content.lastElementChild?.remove();
-    appendMessage(content);
-    fireResize(content);
-    expect(result.current.hasNewMessages).toBe(false);
-
     appendMessage(content);
     fireResize(content);
     expect(result.current.hasNewMessages).toBe(true);
