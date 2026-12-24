@@ -204,12 +204,12 @@ export function AppShell({
   const breakpointQuery = getMaxWidthBreakpointQuery(mobileBreakpoint);
   const isBelowBreakpoint = useMediaQuery(breakpointQuery);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
-  const {ref: topNavPresenceRef, hasContent: hasTopNavContent} =
-    useSlotPresence(isNonEmptyReactNode(topNav));
-  const {ref: sideNavPresenceRef, hasContent: hasSideNavContent} =
-    useSlotPresence(isNonEmptyReactNode(sideNav));
   const hasTopNav = isNonEmptyReactNode(topNav);
   const hasSideNav = isNonEmptyReactNode(sideNav);
+  const topNavPresence = useSlotPresence(hasTopNav);
+  const sideNavPresence = useSlotPresence(hasSideNav);
+  const hasTopNavContent = hasTopNav && topNavPresence.hasContent;
+  const hasSideNavContent = hasSideNav && sideNavPresence.hasContent;
   const hasNavContent = hasTopNavContent || hasSideNavContent;
   const mobileNavEnabled = !isMobileNavDisabled && hasNavContent;
   const showSideNavInline = hasSideNav && !isBelowBreakpoint;
@@ -262,13 +262,6 @@ export function AppShell({
   /* eslint-disable @eslint-react/no-unstable-context-value -- sideNav ReactNode prop prevents stable memoization */
   const mobileContentValue = hasSideNavContent ? (
     <SideNavRenderContext value="drawer-content">
-      <div className={styles.slotContents} ref={sideNavPresenceRef}>
-        {sideNav}
-      </div>
-    </SideNavRenderContext>
-  ) : null;
-  const drawerMobileContentValue = hasSideNavContent ? (
-    <SideNavRenderContext value="drawer-content">
       {sideNav}
     </SideNavRenderContext>
   ) : null;
@@ -276,11 +269,7 @@ export function AppShell({
   const topNavContent =
     hasTopNav && isBelowBreakpoint && !isMobileNavDisabled ? (
       <TopNavMobileContentContext value={mobileContentValue}>
-        <TopNavRenderContext value="mobile-bar">
-          <div className={styles.slotContents} ref={topNavPresenceRef}>
-            {topNav}
-          </div>
-        </TopNavRenderContext>
+        <TopNavRenderContext value="mobile-bar">{topNav}</TopNavRenderContext>
       </TopNavMobileContentContext>
     ) : (
       topNav
@@ -295,7 +284,7 @@ export function AppShell({
             <div className={styles.banner}>{banner}</div>
           ) : null}
           {hasTopNav ? (
-            <div className={styles.slotContents} ref={topNavPresenceRef}>
+            <div className={styles.slotContents} ref={topNavPresence.ref}>
               {topNavContent}
             </div>
           ) : null}
@@ -313,7 +302,7 @@ export function AppShell({
           className={styles.autoMobileTopBar}
           role="navigation">
           <SideNavRenderContext value="topbar">
-            <div className={styles.slotContents} ref={sideNavPresenceRef}>
+            <div className={styles.slotContents} ref={sideNavPresence.ref}>
               {sideNav}
             </div>
           </SideNavRenderContext>
@@ -323,7 +312,7 @@ export function AppShell({
     ) : undefined;
   const sideNavPanel = showSideNavInline ? (
     <LayoutPanel isScrollable={isFill} padding={0}>
-      <div className={styles.slotContents} ref={sideNavPresenceRef}>
+      <div className={styles.slotContents} ref={sideNavPresence.ref}>
         {sideNav}
       </div>
     </LayoutPanel>
@@ -398,7 +387,7 @@ export function AppShell({
               </SideNavRenderContext>
             ) : null}
             {hasTopNav && hasTopNavContent ? (
-              <TopNavMobileContentContext value={drawerMobileContentValue}>
+              <TopNavMobileContentContext value={mobileContentValue}>
                 <TopNavRenderContext value="drawer">
                   {topNav}
                 </TopNavRenderContext>

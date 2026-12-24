@@ -1,4 +1,4 @@
-import {render, screen} from '@testing-library/react';
+import {act, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Home} from 'lucide-react';
 import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
@@ -19,6 +19,36 @@ function createMatchMedia(matches: boolean) {
     removeListener: vi.fn(),
     dispatchEvent: vi.fn(),
   }));
+}
+
+/**
+ * Stubs matchMedia with a viewport that can cross the breakpoint.
+ */
+function stubViewport(isInitiallyMobile: boolean): {
+  setIsMobile: (isMobile: boolean) => void;
+} {
+  let isMobile = isInitiallyMobile;
+  const listeners = new Set<() => void>();
+  vi.stubGlobal('matchMedia', (media: string) => ({
+    addEventListener: (_type: string, listener: () => void) =>
+      listeners.add(listener),
+    get matches() {
+      return isMobile;
+    },
+    media,
+    removeEventListener: (_type: string, listener: () => void) =>
+      listeners.delete(listener),
+  }));
+  return {
+    setIsMobile: nextIsMobile => {
+      isMobile = nextIsMobile;
+      act(() => {
+        for (const listener of listeners) {
+          listener();
+        }
+      });
+    },
+  };
 }
 
 beforeAll(() => {
@@ -354,5 +384,71 @@ describe('AppShell', () => {
     const main = screen.getByRole('main');
     expect(main).not.toHaveClass('silver-pbs_0');
     expect(main).not.toHaveClass('silver-pbe_0');
+  });
+
+  it.each([
+    {name: 'with items', nav: topNav},
+    {
+      name: 'with only a heading',
+      nav: (
+        <TopNav
+          heading={<TopNavHeading heading="Silver" />}
+          label="Main navigation"
+        />
+      ),
+    },
+  ])(
+    'keeps the side nav in the drawer after shrinking to mobile, top nav $name',
+    async ({nav}) => {
+      const {setIsMobile} = stubViewport(false);
+      render(
+        <AppShell sideNav={sideNav} topNav={nav}>
+          Content
+        </AppShell>,
+      );
+
+      setIsMobile(true);
+      await userEvent.click(screen.getByRole('button', {name: /navigation/i}));
+
+      expect(
+        within(screen.getByRole('dialog')).getByRole('link', {name: 'Home'}),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('keeps the elevated content after growing from mobile to desktop', () => {
+    const {setIsMobile} = stubViewport(false);
+    render(
+      <AppShell sideNav={sideNav} topNav={topNav}>
+        Content
+      </AppShell>,
+    );
+    const desktopClassName = screen.getByRole('main').className;
+
+    setIsMobile(true);
+    expect(screen.getByRole('main')).not.toHaveClass(desktopClassName, {
+      exact: true,
+    });
+    setIsMobile(false);
+    expect(screen.getByRole('main')).toHaveClass(desktopClassName, {
+      exact: true,
+    });
+  });
+
+  it('drops the menu toggle when the navigation is removed on mobile', () => {
+    stubViewport(true);
+    const {rerender} = render(
+      <AppShell sideNav={sideNav} topNav={topNav}>
+        Content
+      </AppShell>,
+    );
+    expect(
+      screen.getByRole('button', {name: /navigation/i}),
+    ).toBeInTheDocument();
+
+    rerender(<AppShell>Content</AppShell>);
+    expect(
+      screen.queryByRole('button', {name: /navigation/i}),
+    ).not.toBeInTheDocument();
   });
 });
