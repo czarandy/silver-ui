@@ -73,33 +73,37 @@ export function HoverLayerTrigger({
   );
   const mergedWrapperRef = useMergeRefs(ownWrapperRef, wrapperRef);
 
+  // Runs on every commit, since a re-render can replace the child's element or
+  // its `aria-describedby`. The trigger is re-attached only for a new element:
+  // re-attaching resets the layer's hover and focus tracking.
+  const attachedChildRef = useRef<Element | null>(null);
   useIsomorphicLayoutEffect(() => {
-    if (textOnly) {
+    const child = textOnly ? null : ownWrapperRef.current?.firstElementChild;
+    if (!(child instanceof HTMLElement)) {
+      attachedChildRef.current = null;
       return;
     }
 
-    const firstChild = ownWrapperRef.current?.firstElementChild;
-    if (!(firstChild instanceof HTMLElement)) {
-      return;
+    if (child !== attachedChildRef.current) {
+      attachedChildRef.current = child;
+      triggerRef(child);
     }
+    const existingDescribedBy = child.getAttribute('aria-describedby');
+    if (existingDescribedBy?.split(' ').includes(describedBy) !== true) {
+      child.setAttribute(
+        'aria-describedby',
+        mergeIds(existingDescribedBy, describedBy) ?? '',
+      );
+    }
+  });
 
-    triggerRef(firstChild);
-    const existingDescribedBy = firstChild.getAttribute('aria-describedby');
-    firstChild.setAttribute(
-      'aria-describedby',
-      mergeIds(existingDescribedBy, describedBy) ?? '',
-    );
-
-    return () => {
+  useIsomorphicLayoutEffect(
+    () => () => {
+      attachedChildRef.current = null;
       triggerRef(null);
-      if (existingDescribedBy != null) {
-        firstChild.setAttribute('aria-describedby', existingDescribedBy);
-        return;
-      }
-
-      firstChild.removeAttribute('aria-describedby');
-    };
-  }, [describedBy, textOnly, triggerRef]);
+    },
+    [triggerRef],
+  );
 
   if (textOnly) {
     return (

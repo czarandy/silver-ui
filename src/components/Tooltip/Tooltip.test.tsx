@@ -9,6 +9,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import {Button} from 'components/Button';
 import {Tooltip} from 'components/Tooltip/Tooltip';
 import {useTooltip} from 'components/Tooltip/useTooltip';
 import {createPopoverFocusShim} from 'internal/testHelpers';
@@ -301,6 +302,45 @@ describe('Tooltip', () => {
     expect(hidePopoverMock).toHaveBeenCalledTimes(openCount);
 
     vi.useRealTimers();
+  });
+
+  it('follows the trigger when its element is replaced', async () => {
+    const renderButton = (isDisabled: boolean) => (
+      <Button
+        href="/settings"
+        isDisabled={isDisabled}
+        label="Settings"
+        tooltip="Open settings"
+      />
+    );
+    const {rerender} = render(renderButton(true));
+    rerender(renderButton(false));
+
+    const link = screen.getByRole('link', {name: 'Settings'});
+    expect(link).toHaveAccessibleDescription('Open settings');
+    showPopoverMock.mockClear();
+    fireEvent.mouseEnter(link);
+    await waitFor(() => expect(showPopoverMock).toHaveBeenCalledOnce());
+  });
+
+  it('keeps describing the trigger when its own description changes', () => {
+    const renderTooltip = (errorId?: string) => (
+      <>
+        <Tooltip content="Tooltip text">
+          <button aria-describedby={errorId} type="button">
+            Trigger
+          </button>
+        </Tooltip>
+        <span id="error">Failed to save</span>
+      </>
+    );
+    const {rerender} = render(renderTooltip());
+    const trigger = screen.getByRole('button', {name: 'Trigger'});
+
+    rerender(renderTooltip('error'));
+    expect(trigger).toHaveAccessibleDescription('Failed to save Tooltip text');
+    rerender(renderTooltip());
+    expect(trigger).toHaveAccessibleDescription('Tooltip text');
   });
 
   it('useTooltip hook attaches to a ref', () => {
