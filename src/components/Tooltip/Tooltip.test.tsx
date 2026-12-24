@@ -273,6 +273,37 @@ describe('Tooltip', () => {
     expect(showPopoverMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['cancels a pending open', 0],
+    ['closes an open tooltip', 200],
+  ])('%s when isEnabled becomes false', (_, hoverTime) => {
+    vi.useFakeTimers();
+    showPopoverMock.mockClear();
+    hidePopoverMock.mockClear();
+    const renderTooltip = (isEnabled: boolean) => (
+      <Tooltip content="Tooltip text" delay={200} isEnabled={isEnabled}>
+        <button type="button">Trigger</button>
+      </Tooltip>
+    );
+
+    const {rerender} = render(renderTooltip(true));
+    fireEvent.mouseEnter(screen.getByRole('button', {name: 'Trigger'}));
+    act(() => {
+      vi.advanceTimersByTime(hoverTime);
+    });
+    const openCount = hoverTime === 0 ? 0 : 1;
+    expect(showPopoverMock).toHaveBeenCalledTimes(openCount);
+
+    rerender(renderTooltip(false));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(showPopoverMock).toHaveBeenCalledTimes(openCount);
+    expect(hidePopoverMock).toHaveBeenCalledTimes(openCount);
+
+    vi.useRealTimers();
+  });
+
   it('useTooltip hook attaches to a ref', () => {
     function Fixture(): React.JSX.Element {
       const handleShow = useCallback(() => {}, []);

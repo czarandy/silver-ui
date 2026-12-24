@@ -338,6 +338,14 @@ export function useHoverLayer({
     return () => clearTimeouts();
   }, [clearTimeouts]);
 
+  const {hide} = layer;
+  useEffect(() => {
+    if (!isEnabled) {
+      clearTimeouts();
+      hide();
+    }
+  }, [clearTimeouts, hide, isEnabled]);
+
   return useMemo(
     () => ({
       anchorId: layer.anchorId,
