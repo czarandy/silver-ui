@@ -205,4 +205,23 @@ describe('Popover focus trap', () => {
       expect(textbox).toHaveFocus();
     },
   );
+
+  it('reaches a control between the radios of an unchecked group', async () => {
+    await openPopover(
+      <>
+        <input aria-label="One" name="choice" type="radio" />
+        <input aria-label="Field" />
+        <input aria-label="Two" name="choice" type="radio" />
+      </>,
+    );
+    const field = screen.getByRole('textbox', {name: 'Field'});
+
+    act(() => screen.getByRole('radio', {name: 'One'}).focus());
+    await press('{Tab}');
+    expect(field).toHaveFocus();
+
+    act(() => screen.getByRole('radio', {name: 'Two'}).focus());
+    await press('{Shift>}{Tab}{/Shift}');
+    expect(field).toHaveFocus();
+  });
 });

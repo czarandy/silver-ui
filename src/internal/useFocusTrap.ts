@@ -12,7 +12,7 @@ export interface UseFocusTrapReturn<T extends HTMLElement = HTMLElement> {
   focusFirst: () => void;
 }
 
-function isSameRadioGroup(a: Element | null, b: Element | null): boolean {
+function isSameRadioGroup(a: Element, b: Element): boolean {
   return (
     a instanceof HTMLInputElement &&
     b instanceof HTMLInputElement &&
@@ -44,8 +44,8 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
   const elements = Array.from(
     container.querySelectorAll<HTMLElement>(TABBABLE_SELECTOR),
   ).filter(isFocusable);
-  const checkedRadios = elements.filter(
-    element => element instanceof HTMLInputElement && element.checked,
+  const checkedRadios = elements.filter(element =>
+    element.matches('input[type="radio"]:checked'),
   );
   return elements.filter(
     element =>
@@ -55,15 +55,6 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
   );
 }
 
-function focusFirstDescendant(container: HTMLElement): void {
-  getFocusableElements(container)[0]?.focus();
-}
-
-function focusLastDescendant(container: HTMLElement): void {
-  const elements = getFocusableElements(container);
-  elements.at(-1)?.focus();
-}
-
 export function useFocusTrap<T extends HTMLElement = HTMLElement>({
   isActive,
 }: UseFocusTrapOptions): UseFocusTrapReturn<T> {
@@ -71,7 +62,7 @@ export function useFocusTrap<T extends HTMLElement = HTMLElement>({
 
   const focusFirst = useCallback(() => {
     if (containerRef.current != null) {
-      focusFirstDescendant(containerRef.current);
+      getFocusableElements(containerRef.current)[0]?.focus();
     }
   }, []);
 
@@ -82,31 +73,29 @@ export function useFocusTrap<T extends HTMLElement = HTMLElement>({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       const container = containerRef.current;
-      if (container == null) {
+      const active = document.activeElement;
+      if (
+        event.key !== 'Tab' ||
+        active == null ||
+        container?.contains(active) !== true
+      ) {
         return;
       }
 
-      if (event.key !== 'Tab') {
-        return;
-      }
-
-      const focusable = getFocusableElements(container);
-      if (focusable.length === 0) {
-        return;
-      }
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      // Tab leaves a radio group from any of its radios.
-      const isFocusAt = (stop: HTMLElement): boolean =>
-        document.activeElement === stop ||
-        isSameRadioGroup(document.activeElement, stop);
-      if (event.shiftKey && isFocusAt(first)) {
+      // Wrap only when Tab has nowhere left to go inside the container. Other
+      // radios in the focused group don't count, since Tab skips past them.
+      const stops = getFocusableElements(container);
+      const ahead = event.shiftKey
+        ? Node.DOCUMENT_POSITION_PRECEDING
+        : Node.DOCUMENT_POSITION_FOLLOWING;
+      const hasStopAhead = stops.some(
+        stop =>
+          !isSameRadioGroup(stop, active) &&
+          (active.compareDocumentPosition(stop) & ahead) !== 0,
+      );
+      if (stops.length > 0 && !hasStopAhead) {
         event.preventDefault();
-        focusLastDescendant(container);
-      } else if (!event.shiftKey && isFocusAt(last)) {
-        event.preventDefault();
-        focusFirstDescendant(container);
+        stops.at(event.shiftKey ? -1 : 0)?.focus();
       }
     };
 
