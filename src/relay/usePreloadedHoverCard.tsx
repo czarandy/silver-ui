@@ -77,9 +77,11 @@ export function usePreloadedHoverCard<TEntryPoint>(
       previousElement?.removeEventListener('pointerenter', preload);
       previousElement?.removeEventListener('focusin', preload);
       intentElementRef.current = element;
+      // Before the preload listeners: a preload re-renders and reattaches these
+      // mid-event, so the card must open first.
+      hoverCard.ref(element);
       element?.addEventListener('pointerenter', preload);
       element?.addEventListener('focusin', preload);
-      hoverCard.ref(element);
     },
     [hoverCard, preload],
   );
