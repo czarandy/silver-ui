@@ -13,6 +13,7 @@ import {Divider} from 'components/Divider';
 import {DropdownMenu} from 'components/DropdownMenu/DropdownMenu';
 import {DropdownMenuItem} from 'components/DropdownMenu/DropdownMenuItem';
 import {Kbd} from 'components/Kbd';
+import {css} from 'styled-system/css';
 
 const meta: Meta<typeof DropdownMenu> = {
   title: 'Components/DropdownMenu',
@@ -353,6 +354,32 @@ export const IconOnlyTrigger: Story = {
       {type: 'divider'},
       {icon: Trash2, label: 'Delete'},
     ],
+  },
+};
+
+const avatarTriggerStyle = css({
+  borderRadius: 'full',
+  cursor: 'pointer',
+  display: 'inline-flex',
+});
+
+export const AvatarTrigger: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          '`trigger` opens the menu from any control. Spread the props it receives, including `ref` and `id`, onto one focusable control. The menu takes its accessible name from that control, here the avatar name.',
+      },
+    },
+  },
+  args: {
+    button: undefined,
+    items: [{label: 'Profile'}, {label: 'Settings'}, {label: 'Sign out'}],
+    trigger: props => (
+      <button className={avatarTriggerStyle} type="button" {...props}>
+        <Avatar name="Ada Lovelace" size="small" />
+      </button>
+    ),
   },
 };
 

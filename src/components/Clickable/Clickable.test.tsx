@@ -50,6 +50,32 @@ describe('Clickable', () => {
     expect(button).toHaveTextContent('Count');
   });
 
+  it('forwards id, popup ARIA and onKeyDown to the button', async () => {
+    const user = userEvent.setup();
+    const onKeyDown = vi.fn();
+    render(
+      <Clickable
+        aria-controls="menu"
+        aria-expanded={false}
+        aria-haspopup="menu"
+        id="account"
+        label="Account"
+        onClick={() => {}}
+        onKeyDown={onKeyDown}>
+        Ada
+      </Clickable>,
+    );
+
+    const button = screen.getByRole('button', {name: 'Account'});
+    expect(button).toHaveAttribute('id', 'account');
+    expect(button).toHaveAttribute('aria-controls', 'menu');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(button).toHaveAttribute('aria-haspopup', 'menu');
+    await user.tab();
+    await user.keyboard('{ArrowDown}');
+    expect(onKeyDown).toHaveBeenCalledOnce();
+  });
+
   it('preserves the child appearance without a hover background overlay', () => {
     render(
       <Clickable label="Select team" onClick={() => {}}>

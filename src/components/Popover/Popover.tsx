@@ -8,6 +8,7 @@ import {
   type Ref,
   type RefObject,
 } from 'react';
+import {useControlledPopover} from 'components/Popover/useControlledPopover';
 import {usePopover} from 'components/Popover/usePopover';
 import useMergeRefs from 'hooks/useMergeRefs';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
@@ -196,17 +197,8 @@ export function Popover({
   'data-testid': dataTestId,
 }: PopoverProps): React.JSX.Element {
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const isControlled = isOpen !== undefined;
 
-  const {
-    hide: hidePopover,
-    isOpen: isPopoverOpen,
-    render: renderPopover,
-    show: showPopover,
-    toggle: togglePopover,
-    triggerProps,
-    triggerRef,
-  } = usePopover({
+  const popover = usePopover({
     anchorRef,
     closeButtonLabel,
     hasAutoFocus,
@@ -220,6 +212,13 @@ export function Popover({
     onShow: () => onOpenChange?.(true),
     role,
   });
+
+  const {
+    render: renderPopover,
+    toggle: togglePopover,
+    triggerProps,
+    triggerRef,
+  } = popover;
 
   const mergedWrapperRef = useMergeRefs(wrapperRef, triggerRef);
 
@@ -293,18 +292,7 @@ export function Popover({
     return attachTrigger(trigger);
   }, [anchorRef, attachTrigger, isEnabled]);
 
-  useIsomorphicLayoutEffect(() => {
-    if (!isControlled) {
-      return;
-    }
-
-    if (isOpen === true && !isPopoverOpen) {
-      showPopover();
-    } else if (isOpen === false) {
-      // Also cancels a show that is still waiting for its anchor.
-      hidePopover();
-    }
-  }, [hidePopover, isControlled, isOpen, isPopoverOpen, showPopover]);
+  useControlledPopover(popover, isOpen);
 
   const widthStyle = width == null ? undefined : {width: toPixelSize(width)};
 

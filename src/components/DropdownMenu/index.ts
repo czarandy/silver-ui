@@ -6,6 +6,7 @@ export {
   type DropdownMenuOption,
   type DropdownMenuProps,
   type DropdownMenuSection,
+  type DropdownMenuTriggerProps,
 } from 'components/DropdownMenu/DropdownMenu';
 export {
   DropdownMenuContext,
