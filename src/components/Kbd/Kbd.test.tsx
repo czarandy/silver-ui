@@ -1,4 +1,5 @@
 import {render, screen} from '@testing-library/react';
+import {renderToString} from 'react-dom/server';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Kbd} from 'components/Kbd/Kbd';
 
@@ -30,7 +31,7 @@ describe('Kbd', () => {
     rerender(<Kbd keys={`shift+${keys}`} />);
 
     expect(screen.getByRole('img', {name: `Shift+${label}`})).toHaveTextContent(
-      `⇧${label}`,
+      `Shift${label}`,
     );
   });
 
@@ -39,17 +40,6 @@ describe('Kbd', () => {
 
     expect(screen.getByText('Ctrl')).toBeInTheDocument();
     expect(screen.getByText('K')).toBeInTheDocument();
-  });
-
-  it('renders mod as command on Mac platforms', () => {
-    Object.defineProperty(navigator, 'platform', {
-      configurable: true,
-      value: 'MacIntel',
-    });
-
-    render(<Kbd keys="mod" />);
-
-    expect(screen.getByText('⌘')).toBeInTheDocument();
   });
 
   describe('client-hints platform detection', () => {
@@ -90,12 +80,43 @@ describe('Kbd', () => {
     );
   });
 
-  it('maps modifier and special keys to symbols', () => {
-    render(<Kbd keys="ctrl+alt+shift+enter+escape" />);
+  it.each([
+    ['mod', 'MacIntel', '⌘', 'Command'],
+    ['ctrl', 'MacIntel', '⌃', 'Control'],
+    ['alt', 'MacIntel', '⌥', 'Alt'],
+    ['shift', 'MacIntel', '⇧', 'Shift'],
+    ['meta', 'MacIntel', '⌘', 'Command'],
+    ['mod', 'Win32', 'Ctrl', 'Control'],
+    ['ctrl', 'Win32', 'Ctrl', 'Control'],
+    ['alt', 'Win32', 'Alt', 'Alt'],
+    ['shift', 'Win32', 'Shift', 'Shift'],
+    ['meta', 'Win32', 'Win', 'Windows'],
+  ])('renders %s on %s as %s', (keys, platform, display, label) => {
+    Object.defineProperty(navigator, 'platform', {
+      configurable: true,
+      value: platform,
+    });
 
-    expect(screen.getByText('⌃')).toBeInTheDocument();
-    expect(screen.getByText('⌥')).toBeInTheDocument();
-    expect(screen.getByText('⇧')).toBeInTheDocument();
+    render(<Kbd keys={keys} />);
+
+    expect(screen.getByRole('img', {name: label})).toHaveTextContent(display);
+  });
+
+  it('renders modifiers as text in the server snapshot', () => {
+    Object.defineProperty(navigator, 'platform', {
+      configurable: true,
+      value: 'MacIntel',
+    });
+
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(<Kbd keys="ctrl+alt+shift+meta" />);
+
+    expect(container).toHaveTextContent('CtrlAltShiftWin');
+  });
+
+  it('maps special keys to symbols', () => {
+    render(<Kbd keys="enter+escape" />);
+
     expect(screen.getByText('↵')).toBeInTheDocument();
     expect(screen.getByText('Esc')).toBeInTheDocument();
   });
@@ -121,17 +142,6 @@ describe('Kbd', () => {
     ).toBeInTheDocument();
   });
 
-  it('exposes Command in the accessible name for mod on Mac', () => {
-    Object.defineProperty(navigator, 'platform', {
-      configurable: true,
-      value: 'MacIntel',
-    });
-
-    render(<Kbd keys="mod+k" />);
-
-    expect(screen.getByRole('img', {name: 'Command+K'})).toBeInTheDocument();
-  });
-
   it('exposes Control in the accessible name for mod on non-Mac', () => {
     render(<Kbd keys="mod+k" />);
 
@@ -141,7 +151,7 @@ describe('Kbd', () => {
   it('renders the plus key via the "plus" keyword', () => {
     render(<Kbd keys="shift+plus" />);
 
-    expect(screen.getByText('⇧')).toBeInTheDocument();
+    expect(screen.getByText('Shift')).toBeInTheDocument();
     expect(screen.getByText('+')).toBeInTheDocument();
     expect(screen.getByRole('img', {name: 'Shift+Plus'})).toBeInTheDocument();
   });
@@ -200,18 +210,6 @@ describe('Kbd', () => {
 
     const arrows = screen.getAllByText('↑');
     expect(arrows).toHaveLength(2);
-  });
-
-  it('renders mod as Ctrl on explicitly non-Mac platforms', () => {
-    Object.defineProperty(navigator, 'platform', {
-      configurable: true,
-      value: 'Win32',
-    });
-
-    render(<Kbd keys="mod" />);
-
-    expect(screen.getByText('Ctrl')).toBeInTheDocument();
-    expect(screen.getByRole('img', {name: 'Control'})).toBeInTheDocument();
   });
 
   it('forwards className, style, data-testid, and ref', () => {
