@@ -72,13 +72,12 @@ export interface ToolbarProps {
    */
   ref?: Ref<HTMLDivElement>;
   /**
-   * Toolbar size. Supported sizeable children inherit it as their default,
-   * including nested Toolbars; Button, ButtonGroup, SplitButton, and
-   * ToggleButton; InputGroup, TextInput, NumberInput, Select, MultiSelect,
+   * Toolbar size. Supported sizeable children inherit it as their default:
+   * Button, ButtonGroup, SplitButton, and ToggleButton; InputGroup, TextInput, NumberInput, Select, MultiSelect,
    * AutocompleteInput, TagsInput, TextArea, and SearchFilterInput; plus
    * SegmentedControl, Tabs, and Pagination. Floating layers, Dialogs, and
    * Drawers start a new size cascade.
-   * @default The enclosing Toolbar size, otherwise 'md'
+   * @default 'md'
    */
   size?: ToolbarSize;
   /**
@@ -179,12 +178,17 @@ function usesArrowKeys(element: HTMLElement): boolean {
  * Renders a `role="toolbar"` container with roving-tabindex keyboard
  * navigation: the whole bar is one tab stop, and the arrow keys move between
  * the controls inside it. The toolbar's `size` cascades through supported
- * sizeable children and nested Toolbars so the bar's controls stay visually
+ * sizeable children so the bar's controls stay visually
  * coordinated. A floating layer, Dialog, or Drawer starts a new cascade.
  *
  * Use it for contextual actions within a content area — above a table, as a
  * card header with actions, or in a panel — not for app-wide navigation
  * (use TopNav for that).
+ *
+ * Do not nest a Toolbar inside another: both would manage focus for the inner
+ * controls and conflict, which can hang the page. Use ButtonGroup or a Divider
+ * to group controls within one Toolbar. A Toolbar in a Popover opened from
+ * another Toolbar is fine.
  */
 export function Toolbar({
   centerContent,
