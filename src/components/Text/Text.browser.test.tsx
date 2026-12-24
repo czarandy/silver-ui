@@ -18,9 +18,247 @@ async function flushMeasurements(): Promise<void> {
   });
 }
 
+describe('Text multiline truncation', () => {
+  it('ignores a visible subscript extending below the heading line box', async () => {
+    render(
+      <Heading level={1} maxLines={2}>
+        H<sub>2</sub>O
+      </Heading>,
+    );
+    await flushMeasurements();
+    expect(
+      screen.queryByRole('tooltip', {hidden: true}),
+    ).not.toBeInTheDocument();
+  });
+
+  it('does not add a tooltip for two fitting lines with a tight line height', async () => {
+    render(
+      <Text maxLines={2} style={{width: 300, fontSize: 20, lineHeight: 1}}>
+        First line
+        <br />
+        Second line
+      </Text>,
+    );
+
+    await flushMeasurements();
+    expect(
+      screen.queryByRole('tooltip', {hidden: true}),
+    ).not.toBeInTheDocument();
+  });
+
+  it('does not add a tooltip for padded fitting lines inside a scaled container', async () => {
+    render(
+      <div style={{scale: '0.5'}}>
+        <Text
+          maxLines={2}
+          style={{fontSize: 20, lineHeight: 1, paddingBottom: 40}}>
+          One
+          <br />
+          Two
+        </Text>
+      </div>,
+    );
+
+    await flushMeasurements();
+    expect(
+      screen.queryByRole('tooltip', {hidden: true}),
+    ).not.toBeInTheDocument();
+  });
+
+  it('adds a tooltip for a clamped third line inside a scaled container', async () => {
+    render(
+      <div style={{scale: '0.5'}}>
+        <Text
+          maxLines={2}
+          style={{fontSize: 20, lineHeight: 1, paddingBottom: 40}}>
+          One
+          <br />
+          Two
+          <br />
+          Three
+        </Text>
+      </div>,
+    );
+
+    await flushMeasurements();
+    expect(screen.getByRole('tooltip', {hidden: true})).toBeInTheDocument();
+  });
+
+  it('does not add a tooltip when inline padding extends beyond the line box', async () => {
+    render(
+      <Text maxLines={2} style={{width: 300}}>
+        First line
+        <br />
+        <span style={{paddingBlock: 24}}>Second line</span>
+      </Text>,
+    );
+
+    await flushMeasurements();
+    expect(
+      screen.queryByRole('tooltip', {hidden: true}),
+    ).not.toBeInTheDocument();
+  });
+
+  it('adds a tooltip when a third line is clamped', async () => {
+    render(
+      <Text maxLines={2} style={{width: 300, fontSize: 20, lineHeight: 1}}>
+        First line
+        <br />
+        <span style={{paddingBlock: 24}}>Second line</span>
+        <br />
+        Third line
+      </Text>,
+    );
+
+    await flushMeasurements();
+    await expect
+      .poll(() => screen.queryByRole('tooltip', {hidden: true})?.textContent)
+      .toBe('First lineSecond lineThird line');
+  });
+
+  it('detects a max-height on a heading without changing its styles', async () => {
+    render(
+      <Heading
+        level={2}
+        maxLines={3}
+        style={{maxHeight: 40, fontSize: 20, lineHeight: 1}}>
+        First
+        <br />
+        Second
+        <br />
+        Third
+      </Heading>,
+    );
+    const heading = screen.getByRole('heading');
+    const changed = vi.fn();
+    const observer = new MutationObserver(changed);
+    observer.observe(heading, {attributes: true, attributeFilter: ['style']});
+    try {
+      await flushMeasurements();
+      await expect
+        .poll(() => screen.queryByRole('tooltip', {hidden: true})?.textContent)
+        .toBe('FirstSecondThird');
+      expect(changed).not.toHaveBeenCalled();
+    } finally {
+      observer.disconnect();
+    }
+  });
+  it('detects overflow in a fixed flex allocation', async () => {
+    render(
+      <div style={{display: 'flex', flexDirection: 'column', height: 40}}>
+        <Text maxLines={5} style={{flex: 1, fontSize: 20, lineHeight: 1}}>
+          First
+          <br />
+          Second
+          <br />
+          Third
+        </Text>
+      </div>,
+    );
+    await flushMeasurements();
+    await expect
+      .poll(() => screen.queryByRole('tooltip', {hidden: true})?.textContent)
+      .toBe('FirstSecondThird');
+  });
+  it('detects a partially clipped final line', async () => {
+    render(
+      <Text maxLines={3} style={{maxHeight: 48, fontSize: 20, lineHeight: 1}}>
+        First
+        <br />
+        Second
+        <br />
+        Third
+      </Text>,
+    );
+    await flushMeasurements();
+    await expect
+      .poll(() => screen.queryByRole('tooltip', {hidden: true})?.textContent)
+      .toBe('FirstSecondThird');
+  });
+  it('detects hidden lines when the element height is constrained', async () => {
+    render(
+      <Text
+        data-testid="fixed-height-text"
+        maxLines={2}
+        style={{width: 300, height: 40, fontSize: 20, lineHeight: 1}}>
+        First line
+        <br />
+        Second line
+        <br />
+        Third line
+      </Text>,
+    );
+
+    await flushMeasurements();
+    await expect
+      .poll(() => screen.queryByRole('tooltip', {hidden: true})?.textContent)
+      .toBe('First lineSecond lineThird line');
+    const element = screen.getByTestId('fixed-height-text');
+    expect(element).toHaveStyle({height: '40px'});
+    expect(element.style.getPropertyValue('-webkit-line-clamp')).toBe('2');
+  });
+});
+
 describe.each(['Text', 'Heading'] as const)(
   '%s truncation with stable refs',
   kind => {
+    it('skips range measurement when the tooltip is disabled', async () => {
+      const measure = vi.spyOn(Range.prototype, 'getClientRects');
+      try {
+        const lines = (
+          <>
+            One
+            <br />
+            Two
+            <br />
+            Three
+          </>
+        );
+        render(
+          kind === 'Text' ? (
+            <Text maxLines={2} truncateTooltip={false}>
+              {lines}
+            </Text>
+          ) : (
+            <Heading level={2} maxLines={2} truncateTooltip={false}>
+              {lines}
+            </Heading>
+          ),
+        );
+        await flushMeasurements();
+        expect(measure).not.toHaveBeenCalled();
+      } finally {
+        measure.mockRestore();
+      }
+    });
+
+    it('does not reattach refs when toggling the tooltip', async () => {
+      const cleanup = vi.fn();
+      const ref = vi.fn<RefCallback<HTMLElement>>(() => cleanup);
+      const example = (off: boolean) =>
+        kind === 'Text' ? (
+          <Text
+            maxLines={2}
+            ref={ref}
+            truncateTooltip={off ? false : undefined}>
+            Label
+          </Text>
+        ) : (
+          <Heading
+            level={2}
+            maxLines={2}
+            ref={ref}
+            truncateTooltip={off ? false : undefined}>
+            Label
+          </Heading>
+        );
+      const {rerender} = render(example(false));
+      rerender(example(true));
+      rerender(example(false));
+      await flushMeasurements();
+      expect(ref).toHaveBeenCalledOnce();
+      expect(cleanup).not.toHaveBeenCalled();
+    });
     it('updates tooltip content and overflow without reattaching the consumer ref', async () => {
       const cleanup = vi.fn();
       const ref = vi.fn<RefCallback<HTMLElement>>(() => cleanup);

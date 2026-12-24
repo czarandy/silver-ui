@@ -19,14 +19,10 @@ import {
   type InputStatus,
 } from 'components/Field';
 import {inputRecipe, inputStyles} from 'components/Field/inputStyles';
-import {
-  getDescribedBy,
-  getStatusIcon,
-  getStatusMessageID,
-} from 'components/Field/inputUtils';
+import {getDescribedBy, getStatusMessageID} from 'components/Field/inputUtils';
+import {InputEndContent} from 'components/Field/internal/InputEndContent';
 import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
-import {Spinner} from 'components/Spinner';
 import {Text} from 'components/Text';
 import useMergeRefs from 'hooks/useMergeRefs';
 import {useResolvedSize} from 'internal/SizeContext';
@@ -347,12 +343,7 @@ export function TextArea({
           tabIndex={isReadOnly ? -1 : undefined}
           value={value}
         />
-        {isLoading ? <Spinner size="sm" /> : null}
-        {status != null ? (
-          <span className={inputStyles.iconSlot}>
-            {getStatusIcon(status.type)}
-          </span>
-        ) : null}
+        <InputEndContent isLoading={isLoading} status={status} />
       </div>
       {maxLength != null ? (
         <Text

@@ -99,6 +99,24 @@ describe('MultiSelect', () => {
     expect(observedAnchorNames[0]).toMatch(/^--silver-layer-/);
   });
 
+  it('forwards arbitrary data attributes to the data-testid element', () => {
+    render(
+      <MultiSelect
+        data-testid="columns"
+        data-tracking-id="custom"
+        label="Columns"
+        onChange={() => {}}
+        options={['Name', 'Email']}
+        value={[]}
+      />,
+    );
+
+    expect(screen.getByTestId('columns')).toHaveAttribute(
+      'data-tracking-id',
+      'custom',
+    );
+  });
+
   it('uses the default cursor when read-only', () => {
     render(
       <MultiSelect

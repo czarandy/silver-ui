@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
   type RefCallback,
+  type RefObject,
 } from 'react';
 import {ButtonGroupContext} from 'components/ButtonGroup/ButtonGroupContext';
 import {
@@ -90,6 +91,13 @@ export interface ContextRenderProps {
 
 interface LayerOptions {
   /**
+   * Element to position the layer on instead of the trigger. Read on mount and
+   * on every `show()`, so showing an open layer again moves it. Falls back to
+   * the trigger while empty; with no trigger either, `show()` waits for a
+   * render that fills the ref.
+   */
+  anchorRef?: RefObject<HTMLElement | null>;
+  /**
    * Id applied to the layer element. Falls back to a generated id. Supply this
    * when another element needs a stable `aria-controls` reference to the layer.
    */
@@ -156,7 +164,8 @@ export interface LayerReturn {
    */
   isOpen: boolean;
   /**
-   * Ref callback to attach to the trigger element for anchor positioning.
+   * Ref callback to attach to the trigger element, which also anchors the
+   * layer unless `anchorRef` holds an element.
    */
   ref: RefCallback<HTMLElement>;
   /**
@@ -254,6 +263,7 @@ function isInvalidStateError(error: unknown): boolean {
 }
 
 export function useLayer({
+  anchorRef,
   onShow,
   onHide,
   onEscape,
@@ -269,26 +279,66 @@ export function useLayer({
   const [hasEverOpened, setHasEverOpened] = useState(false);
   const popoverRef = useRef<HTMLElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
+  const anchorElementRef = useRef<HTMLElement | null>(null);
   const isOpenRef = useRef(false);
+  const isAwaitingAnchorRef = useRef(false);
   const showRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const cancelShowRetry = useCallback(() => {
+    isAwaitingAnchorRef.current = false;
     if (showRetryRef.current != null) {
       clearTimeout(showRetryRef.current);
       showRetryRef.current = null;
     }
   }, []);
 
+  const setAnchor = useCallback(
+    (element: HTMLElement | null) => {
+      const previous = anchorElementRef.current;
+      if (previous != null && previous !== element) {
+        removeAnchorName(previous, anchorId);
+      }
+      if (element != null) {
+        addAnchorName(element, anchorId);
+      }
+      anchorElementRef.current = element;
+    },
+    [anchorId],
+  );
+
+  const syncAnchor = useCallback(
+    () => setAnchor(anchorRef?.current ?? triggerRef.current),
+    [anchorRef, setAnchor],
+  );
+
+  // Passive, because React attaches an ancestor's ref only after this
+  // component's layout effects have run.
+  useEffect(() => {
+    syncAnchor();
+    return () => setAnchor(null);
+  }, [setAnchor, syncAnchor]);
+
   const showLayer = useCallback(
     (isRetryAllowed: boolean) => {
       cancelShowRetry();
-      if (popoverRef.current == null || isOpenRef.current) {
+      syncAnchor();
+      if (popoverRef.current == null) {
+        return;
+      }
+
+      // Checked again after every render until the ref holds an element.
+      if (anchorRef != null && anchorElementRef.current == null) {
+        isAwaitingAnchorRef.current = true;
+        return;
+      }
+
+      if (isOpenRef.current) {
         return;
       }
 
       try {
         popoverRef.current.showPopover({
-          source: triggerRef.current ?? undefined,
+          source: triggerRef.current ?? anchorElementRef.current ?? undefined,
         });
       } catch (error) {
         // Chromium 150+ refuses a show while another popover is still showing
@@ -312,10 +362,17 @@ export function useLayer({
       setIsOpen(true);
       onShow?.();
     },
-    [cancelShowRetry, onShow],
+    [anchorRef, cancelShowRetry, onShow, syncAnchor],
   );
 
   const show = useCallback(() => showLayer(true), [showLayer]);
+
+  // Passive for the same reason as the anchor effect above.
+  useEffect(() => {
+    if (isAwaitingAnchorRef.current) {
+      show();
+    }
+  }, undefined);
 
   useEffect(() => cancelShowRetry, [cancelShowRetry]);
 
@@ -333,29 +390,24 @@ export function useLayer({
 
   const ref: RefCallback<HTMLElement> = useCallback(
     element => {
-      if (triggerRef.current != null && triggerRef.current !== element) {
-        removeAnchorName(triggerRef.current, anchorId);
-      }
-
-      if (element != null) {
-        addAnchorName(element, anchorId);
-      }
-
       triggerRef.current = element;
+      syncAnchor();
     },
-    [anchorId],
+    [syncAnchor],
   );
 
   const handleToggle = useCallback(
     (event: Event) => {
       const toggleEvent = event as ToggleEvent;
       if (toggleEvent.newState === 'closed' && isOpenRef.current) {
+        // An open layer may be waiting to move to an anchor.
+        cancelShowRetry();
         isOpenRef.current = false;
         setIsOpen(false);
         onHide?.();
       }
     },
-    [onHide],
+    [cancelShowRetry, onHide],
   );
 
   // `useEscapeDismiss` reads the enclosing layer from `LayerContext` and adds

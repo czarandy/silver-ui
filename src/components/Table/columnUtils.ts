@@ -4,6 +4,7 @@ import type {
   ProportionalWidth,
   TableColumn,
 } from 'components/Table/types';
+import {countGraphemes} from 'internal/graphemes';
 import {Temporal} from 'internal/temporal';
 
 export const DEFAULT_MIN_COLUMN_WIDTH = 120;
@@ -136,9 +137,8 @@ export function resolveTableMinWidth(
 }
 
 export function capitalize(value: string): string {
-  return value.length === 0
-    ? value
-    : value.charAt(0).toUpperCase() + value.slice(1);
+  const [first = ''] = value;
+  return first.toUpperCase() + value.slice(first.length);
 }
 
 const warnedUnsupportedCellKeys = new Set<string>();
@@ -198,7 +198,7 @@ function estimateContentLength(value: unknown): number {
     typeof value === 'number' ||
     typeof value === 'string'
   ) {
-    return String(value).length;
+    return countGraphemes(String(value));
   }
   return 0;
 }
@@ -214,7 +214,7 @@ function longestWord(value: unknown): number {
   }
   return String(value)
     .split(/\s+/)
-    .reduce((max, word) => Math.max(max, word.length), 0);
+    .reduce((max, word) => Math.max(max, countGraphemes(word)), 0);
 }
 
 export function generateColumns<T extends Record<string, unknown>>(
@@ -227,8 +227,8 @@ export function generateColumns<T extends Record<string, unknown>>(
   const sampleRows = data.slice(0, Math.min(5, data.length));
   return Object.keys(data[0]).map(key => {
     const header = capitalize(key);
-    let maxContentLength = header.length;
-    let maxWordLength = header.length;
+    let maxContentLength = countGraphemes(header);
+    let maxWordLength = maxContentLength;
 
     for (const row of sampleRows) {
       maxContentLength = Math.max(
@@ -240,7 +240,7 @@ export function generateColumns<T extends Record<string, unknown>>(
 
     const proportion =
       maxContentLength <= 6 ? 1 : maxContentLength <= 15 ? 2 : 3;
-    const minWidth = Math.max(Math.max(header.length, maxWordLength) * 8, 60);
+    const minWidth = Math.max(maxWordLength * 8, 60);
 
     return {
       header,

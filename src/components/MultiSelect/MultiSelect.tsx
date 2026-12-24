@@ -1,6 +1,6 @@
 'use client';
 
-import {Check, ChevronDown, Search, X} from 'lucide-react';
+import {Check, ChevronDown, Search} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -11,7 +11,6 @@ import {
   type Ref,
 } from 'react';
 import {Badge} from 'components/Badge';
-import {Button} from 'components/Button';
 import {
   Field,
   getNecessity,
@@ -21,6 +20,7 @@ import {
 } from 'components/Field';
 import {inputRecipe} from 'components/Field/inputStyles';
 import {getDescribedBy} from 'components/Field/inputUtils';
+import {InputEndContent} from 'components/Field/internal/InputEndContent';
 import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {useInputGroup} from 'components/InputGroup';
@@ -29,7 +29,6 @@ import {
   multiSelectTriggerRecipe,
 } from 'components/MultiSelect/MultiSelect.recipe';
 import {usePopover} from 'components/Popover';
-import {Spinner} from 'components/Spinner';
 import {Text} from 'components/Text';
 import {TextInput} from 'components/TextInput';
 import {Tooltip} from 'components/Tooltip';
@@ -108,6 +107,10 @@ export type MultiSelectVariant = 'button' | 'ghost' | 'outline';
 export type MultiSelectIndicatorPosition = 'end' | 'start';
 
 export type MultiSelectProps = {
+  /**
+   * Custom data attributes applied to the combobox button.
+   */
+  [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
   /**
    * Custom render function for selectable options.
    */
@@ -331,6 +334,7 @@ export function MultiSelect({
   triggerDisplay = 'count',
   value,
   variant = 'outline',
+  ...dataAttributes
 }: MultiSelectProps): React.JSX.Element {
   const inputGroup = useInputGroup();
   const fieldset = useFieldset();
@@ -343,7 +347,6 @@ export function MultiSelect({
     (isReadOnlyFromProps ||
       inputGroup?.isReadOnly === true ||
       fieldset?.isReadOnly === true);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const size = useResolvedSize(inputGroup?.size, sizeProp);
   const statusType = status?.type ?? inputGroup?.statusType;
 
@@ -411,6 +414,7 @@ export function MultiSelect({
 
   const {
     activeDescendantId,
+    buttonRef,
     describedBy,
     descriptionID,
     filteredValues,
@@ -419,9 +423,10 @@ export function MultiSelect({
     handleOptionClick,
     handleOptionMouseEnter,
     handleTriggerBlur,
+    focusButton,
     handleTriggerClick,
     handleTriggerFocus,
-    handleTriggerPointerDown,
+    handleTriggerMouseDown,
     highlightedValue,
     inputId,
     isInteractionDisabled,
@@ -436,9 +441,9 @@ export function MultiSelect({
   } = useSelectListbox({
     description,
     hasEntriesOnFocus,
+    hasSearch,
     isDisabled,
     getTypeaheadActiveValue: () => typeaheadValueRef.current,
-    isHighlightClearedOnCommit: false,
     isLoading,
     isReadOnly,
     isOpen,
@@ -481,7 +486,7 @@ export function MultiSelect({
       setQuery('');
       buttonRef.current?.blur();
     }
-  }, [hidePopover, isReadOnly, setQuery]);
+  }, [buttonRef, hidePopover, isReadOnly, setQuery]);
 
   const selectedOptions = useMemo(
     () => selectableOptions.filter(option => selectedValues.has(option.value)),
@@ -601,6 +606,7 @@ export function MultiSelect({
         id={getOptionId(option.value)}
         key={option.value}
         onClick={option.isDisabled ? undefined : handleOptionClick}
+        onMouseDown={event => event.preventDefault()}
         onMouseEnter={handleOptionMouseEnter}
         role="option"
         tabIndex={isHighlighted ? 0 : -1}>
@@ -682,6 +688,7 @@ export function MultiSelect({
             aria-selected={allSelected}
             className={selectAllClasses.option}
             onClick={toggleAll}
+            onMouseDown={event => event.preventDefault()}
             role="option"
             tabIndex={-1}>
             {indicatorPosition === 'start' ? selectAllCheckbox : null}
@@ -718,7 +725,7 @@ export function MultiSelect({
       onClickCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
       onFocusCapture={isReadOnly ? blurReadOnlyInteraction : undefined}
       onKeyDownCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
-      onPointerDown={handleTriggerPointerDown}
+      onMouseDown={handleTriggerMouseDown}
       onPointerDownCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
       ref={combinedTriggerRef}
       style={inputGroup != null ? style : undefined}>
@@ -728,6 +735,7 @@ export function MultiSelect({
         </span>
       ) : null}
       <button
+        {...dataAttributes}
         aria-activedescendant={activeDescendantId}
         aria-busy={isLoading || undefined}
         aria-controls={listboxId}
@@ -756,23 +764,28 @@ export function MultiSelect({
         type="button">
         {renderTriggerValue()}
       </button>
-      {isLoading ? <Spinner size="sm" /> : null}
-      {hasClear && value.length > 0 && !isDisabled && !isReadOnly ? (
-        <Button
-          icon={X}
-          isIconOnly
-          label={`Clear ${label}`}
-          onClick={event => {
-            event.stopPropagation();
-            onChange([]);
-          }}
-          size="sm"
-          variant="ghost"
-        />
-      ) : null}
-      <span className={menuClasses.iconSlot}>
-        <Icon icon={ChevronDown} size="sm" />
-      </span>
+      <InputEndContent
+        clear={
+          hasClear && !isDisabled && !isReadOnly
+            ? {
+                label,
+                isVisible: value.length > 0,
+                onClick: event => {
+                  event.stopPropagation();
+                  onChange([]);
+                  focusButton();
+                },
+              }
+            : undefined
+        }
+        isLoading={isLoading}
+        status={status}
+        trailingContent={
+          <span className={menuClasses.iconSlot}>
+            <Icon icon={ChevronDown} size="sm" />
+          </span>
+        }
+      />
     </div>
   );
 

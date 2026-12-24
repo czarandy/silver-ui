@@ -39,7 +39,9 @@ export type TableStyle = string | undefined;
 
 export interface TableRenderProps {
   className?: string;
-  htmlProps: HTMLAttributes<HTMLTableElement>;
+  htmlProps: HTMLAttributes<HTMLTableElement> & {
+    [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
+  };
 }
 
 export interface HeaderRowRenderProps {

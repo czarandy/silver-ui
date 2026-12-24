@@ -486,6 +486,24 @@ describe('Link', () => {
     expect(link.querySelector('svg')).toBeInTheDocument();
   });
 
+  it.each([null, false, ''])(
+    'renders only the icon for an external link with %o children',
+    children => {
+      render(
+        <Link href="https://example.com" isExternalLink label="Docs">
+          {children}
+        </Link>,
+      );
+
+      // An empty label wrapper would add the flex gap before the icon.
+      // eslint-disable-next-line testing-library/no-node-access -- checking the rendered structure
+      const rendered = [...screen.getByRole('link').children];
+      expect(rendered.map(child => child.getAttribute('aria-hidden'))).toEqual([
+        'true',
+      ]);
+    },
+  );
+
   it('sets aria-label with opens in new tab for external links', () => {
     render(
       <Link href="https://example.com" isExternalLink label="Docs">

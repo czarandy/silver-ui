@@ -8,11 +8,14 @@ import {
   useRef,
   type ReactNode,
   type RefCallback,
+  type RefObject,
 } from 'react';
 import {Button} from 'components/Button';
 import {DialogContext} from 'components/Dialog/DialogContext';
 import {VisuallyHidden} from 'components/VisuallyHidden';
+import useMergeRefs from 'hooks/useMergeRefs';
 import {useFocusTrap} from 'internal/useFocusTrap';
+import useLatest from 'internal/useLatest';
 import {useLayer, type ContextRenderProps} from 'internal/useLayer';
 import {css} from 'styled-system/css';
 
@@ -20,10 +23,29 @@ export type {LayerAlignment, LayerPlacement} from 'internal/useLayer';
 
 export interface UsePopoverOptions {
   /**
+   * Element to position the popover on instead of the trigger. It gets no ARIA
+   * or click behavior. The ref is read on mount and on every `show()`, so
+   * assign it before calling `show()`. With `isDismissable: false`, that also
+   * moves an open popover; a dismissable one is closed by the click on another
+   * opener, and that click does not reopen it. While the ref is empty the
+   * trigger is used; with no trigger either, `show()` waits until this component
+   * renders with the ref filled. On close, focus returns to the trigger, or with
+   * no trigger to the element that was focused before opening.
+   */
+  anchorRef?: RefObject<HTMLElement | null>;
+  /**
+   * Id of the element that names the popover content, such as its trigger.
+   */
+  'aria-labelledby'?: string;
+  /**
    * Accessible label for the close button rendered when `hasCloseButton` is
    * `true`. Defaults to `'Close popover'`.
    */
   closeButtonLabel?: string;
+  /**
+   * Preferred initial focus target. Falls back to the first focusable descendant.
+   */
+  getInitialFocus?: (container: HTMLElement) => HTMLElement | null;
   /**
    * When `true`, focus moves to the first focusable element inside the popover
    * when it opens. Defaults to `true`.
@@ -31,7 +53,9 @@ export interface UsePopoverOptions {
   hasAutoFocus?: boolean;
   /**
    * When `true`, renders a visually hidden close button inside the popover so
-   * assistive technology users can dismiss it. Defaults to `true`.
+   * assistive technology users can dismiss it. Also enables the dialog
+   * header close action and marks its title as a dialog focus target.
+   * Defaults to `true`.
    */
   hasCloseButton?: boolean;
   /**
@@ -56,6 +80,7 @@ export interface UsePopoverOptions {
   isLazy?: boolean;
   /**
    * Accessible label applied to the popover content via `aria-label`.
+   * Required for dialogs without a close button or LayoutHeader title.
    */
   label?: string;
   /**
@@ -81,7 +106,7 @@ export interface UsePopoverOptions {
 
 export interface UsePopoverReturn {
   /**
-   * CSS anchor name tying the popover content to the trigger for positioning.
+   * CSS anchor name tying the popover content to its anchor for positioning.
    */
   anchorId: string;
   /**
@@ -105,7 +130,8 @@ export interface UsePopoverReturn {
    */
   render: (children: ReactNode, props?: ContextRenderProps) => ReactNode;
   /**
-   * Shows the popover. Pass `isAutoFocusSkipped` to suppress moving focus into
+   * Shows the popover, or moves it to the current `anchorRef` element when it
+   * is already open. Pass `isAutoFocusSkipped` to suppress moving focus into
    * the content for this open.
    */
   show: (options?: {isAutoFocusSkipped?: boolean}) => void;
@@ -122,7 +148,8 @@ export interface UsePopoverReturn {
     'aria-haspopup': 'dialog' | 'menu';
   };
   /**
-   * Ref callback to attach to the trigger element for anchor positioning.
+   * Ref callback to attach to the trigger element. The popover is positioned on
+   * it unless `anchorRef` holds an element.
    */
   triggerRef: RefCallback<HTMLElement>;
 }
@@ -140,9 +167,12 @@ const styles = {
 } as const;
 
 export function usePopover({
+  anchorRef,
+  'aria-labelledby': ariaLabelledby,
   onShow,
   onHide,
   isDismissable = true,
+  getInitialFocus,
   hasAutoFocus = true,
   hasSurface = true,
   hasCloseButton = true,
@@ -152,9 +182,15 @@ export function usePopover({
   role = 'dialog',
   layerId,
 }: UsePopoverOptions = {}): UsePopoverReturn {
+  const initialFocusRef = useLatest(getInitialFocus);
   const skipAutoFocusRef = useRef(false);
   const autoFocusFrameRef = useRef<number | null>(null);
-  const restoreFocusTargetRef = useRef<HTMLElement | null>(null);
+  const restoreFocusTargetRef = useRef<{
+    target: HTMLElement;
+    content: HTMLElement;
+  } | null>(null);
+
+  const triggerElementRef = useRef<HTMLElement | null>(null);
 
   const restoreFocus = useCallback(() => {
     if (autoFocusFrameRef.current != null) {
@@ -162,9 +198,26 @@ export function usePopover({
       autoFocusFrameRef.current = null;
     }
 
-    restoreFocusTargetRef.current?.focus();
+    const restore = restoreFocusTargetRef.current;
     restoreFocusTargetRef.current = null;
-  }, []);
+    if (restore != null) {
+      const {activeElement, body} = restore.target.ownerDocument;
+      // Light dismiss may already have put focus on another control.
+      if (
+        activeElement == null ||
+        activeElement === body ||
+        restore.content.contains(activeElement)
+      ) {
+        // With a separate anchor the popover may have been opened from anywhere,
+        // so prefer the trigger, if it can take focus.
+        const trigger = anchorRef == null ? null : triggerElementRef.current;
+        trigger?.focus();
+        if (restore.target.ownerDocument.activeElement !== trigger) {
+          restore.target.focus();
+        }
+      }
+    }
+  }, [anchorRef]);
 
   // Guards against a light-dismiss close immediately re-opening the popover.
   // When the trigger is clicked while the popover is open, the browser's native
@@ -185,6 +238,7 @@ export function usePopover({
   }, [onHide, restoreFocus]);
 
   const layer = useLayer({
+    anchorRef,
     isDismissable,
     isEscapeDismissEnabled: true,
     isLazy,
@@ -192,6 +246,7 @@ export function usePopover({
     onShow,
     onHide: handleHide,
   });
+  const triggerRef = useMergeRefs(triggerElementRef, layer.ref);
   const {containerRef: contentRef, focusFirst} = useFocusTrap<HTMLDivElement>({
     isActive: layer.isOpen,
   });
@@ -210,7 +265,12 @@ export function usePopover({
       autoFocusFrameRef.current = requestAnimationFrame(() => {
         autoFocusFrameRef.current = null;
         const activeElementBeforeFocus = document.activeElement;
-        focusFirst();
+        const target =
+          contentRef.current && initialFocusRef.current?.(contentRef.current);
+        target?.focus();
+        if (target == null || document.activeElement !== target) {
+          focusFirst();
+        }
         const activeElementAfterFocus = document.activeElement;
 
         if (
@@ -218,7 +278,10 @@ export function usePopover({
           activeElementAfterFocus !== activeElementBeforeFocus &&
           contentRef.current?.contains(activeElementAfterFocus) === true
         ) {
-          restoreFocusTargetRef.current = previouslyFocusedElement;
+          restoreFocusTargetRef.current = {
+            target: previouslyFocusedElement,
+            content: contentRef.current,
+          };
         }
       });
     }
@@ -229,7 +292,7 @@ export function usePopover({
         autoFocusFrameRef.current = null;
       }
     };
-  }, [contentRef, focusFirst, hasAutoFocus, layer.isOpen]);
+  }, [contentRef, focusFirst, initialFocusRef, hasAutoFocus, layer.isOpen]);
 
   const show = useCallback(
     (options?: {isAutoFocusSkipped?: boolean}) => {
@@ -268,9 +331,15 @@ export function usePopover({
 
   const render = useCallback(
     (children: ReactNode, props?: ContextRenderProps): ReactNode => {
+      const isTitled = hasCloseButton && role === 'dialog';
+      const hasLabel = Boolean(label?.trim());
       const surface = (
         <div
-          aria-label={label}
+          aria-label={hasLabel ? label : undefined}
+          aria-labelledby={
+            ariaLabelledby ??
+            (isTitled && !hasLabel ? dialogContextValue.titleId : undefined)
+          }
           className={hasSurface ? styles.surface : undefined}
           ref={contentRef}
           role={role}>
@@ -291,7 +360,7 @@ export function usePopover({
       );
 
       return layer.render(
-        hasCloseButton && role === 'dialog' ? (
+        isTitled ? (
           <DialogContext value={dialogContextValue}>{surface}</DialogContext>
         ) : (
           surface
@@ -303,6 +372,7 @@ export function usePopover({
       );
     },
     [
+      ariaLabelledby,
       closeButtonLabel,
       contentRef,
       dialogContextValue,
@@ -334,7 +404,7 @@ export function usePopover({
       show,
       toggle,
       triggerProps,
-      triggerRef: layer.ref,
+      triggerRef,
     }),
     [
       contentRef,
@@ -342,11 +412,11 @@ export function usePopover({
       layer.hide,
       layer.id,
       layer.isOpen,
-      layer.ref,
       render,
       show,
       toggle,
       triggerProps,
+      triggerRef,
     ],
   );
 }

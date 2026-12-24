@@ -1,7 +1,13 @@
 'use client';
 
 import {Check} from 'lucide-react';
-import type {AriaAttributes, CSSProperties, ReactNode, Ref} from 'react';
+import type {
+  AriaAttributes,
+  CSSProperties,
+  HTMLAttributes,
+  ReactNode,
+  Ref,
+} from 'react';
 import {useDropdownMenuContext} from 'components/DropdownMenu/DropdownMenuContext';
 import {dropdownMenuItemRecipe} from 'components/DropdownMenu/DropdownMenuItem.recipe';
 import {Icon, type IconComponent} from 'components/Icon';
@@ -21,16 +27,32 @@ const ROLES = {
   radio: 'menuitemradio',
 } as const satisfies Record<DropdownMenuItemSelectionMode, string>;
 
-/**
- * Matches every enabled item a menu's arrow keys and typeahead can land on.
- * A single compound selector rather than a selector list: jsdom returns a
- * scoped list's matches grouped per selector instead of in document order.
- */
-export const MENU_ITEM_SELECTOR = `:is(${['menuitem', ...Object.values(ROLES)]
-  .map(role => `[role="${role}"]`)
-  .join(', ')}):not(:disabled):not([aria-disabled="true"])`;
+// A single compound selector keeps mixed roles in DOM order in jsdom.
+export const MENU_ITEM_SELECTOR =
+  ':is(' +
+  ['menuitem', ...Object.values(ROLES)]
+    .map(role => '[role="' + role + '"]')
+    .join(', ') +
+  '):not(:disabled)';
 
-export interface DropdownMenuItemProps {
+/**
+ * Other HTML attributes and DOM event handlers are forwarded to the item
+ * button. The omitted attributes are owned by the item.
+ */
+export interface DropdownMenuItemProps extends Omit<
+  HTMLAttributes<HTMLButtonElement>,
+  | 'aria-checked'
+  | 'aria-disabled'
+  | 'children'
+  | 'dangerouslySetInnerHTML'
+  | 'onClick'
+  | 'role'
+  | 'tabIndex'
+> {
+  /**
+   * Custom data attributes applied to the item.
+   */
+  [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
   /**
    * Keyboard shortcuts that activate the menu item.
    */
@@ -114,7 +136,6 @@ export interface DropdownMenuItemProps {
  * Action item inside a `DropdownMenu`.
  */
 export function DropdownMenuItem({
-  'aria-keyshortcuts': ariaKeyshortcuts,
   className,
   'data-testid': dataTestId,
   description,
@@ -130,12 +151,12 @@ export function DropdownMenuItem({
   startContent,
   style,
   tooltip,
+  ...htmlProps
 }: DropdownMenuItemProps): React.JSX.Element {
   const context = useDropdownMenuContext();
   const menuSize = context?.menuSize ?? 'md';
   const classes = dropdownMenuItemRecipe({size: menuSize});
   const hasTooltip = isNonEmptyReactNode(tooltip);
-  const useAriaDisabled = hasTooltip && isDisabled;
   // Checkbox items stay open so several can be flipped in one visit; a radio
   // choice, like an action, is done once picked.
   const shouldCloseOnSelect = hasCloseOnSelect ?? selectionMode !== 'checkbox';
@@ -164,13 +185,12 @@ export function DropdownMenuItem({
 
   const item = (
     <button
+      {...htmlProps}
       aria-checked={isCheckable ? isSelected : undefined}
-      aria-disabled={useAriaDisabled || undefined}
-      aria-keyshortcuts={ariaKeyshortcuts}
+      aria-disabled={isDisabled || undefined}
       className={cx(classes.root, className)}
       data-testid={dataTestId}
       data-typeahead-label={label}
-      disabled={isDisabled && !useAriaDisabled}
       onClick={event => {
         if (isDisabled) {
           event.preventDefault();
@@ -184,6 +204,7 @@ export function DropdownMenuItem({
       ref={ref}
       role={selectionMode == null ? 'menuitem' : ROLES[selectionMode]}
       style={style}
+      tabIndex={isDisabled ? -1 : undefined}
       type="button">
       <Item
         as="span"

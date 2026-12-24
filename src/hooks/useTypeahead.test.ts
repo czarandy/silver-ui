@@ -167,6 +167,74 @@ describe('useTypeahead', () => {
     expect(onMatch).toHaveBeenCalledWith('Cherry', 3);
   });
 
+  it('matches a printable character typed with AltGr', () => {
+    const {onMatch, type} = setup({getItems: () => ['Łódź', 'Apple']});
+
+    const {event, isHandled} = type('ł', {
+      altKey: true,
+      ctrlKey: true,
+      getModifierState: () => true,
+    });
+
+    expect(isHandled).toBe(true);
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(onMatch).toHaveBeenCalledWith('Łódź', 0);
+  });
+
+  it('ignores an ordinary Ctrl+Alt shortcut that is not AltGr', () => {
+    const {onMatch, type} = setup();
+
+    const {event, isHandled} = type('k', {
+      altKey: true,
+      ctrlKey: true,
+      getModifierState: () => false,
+    });
+
+    expect(isHandled).toBe(false);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(onMatch).not.toHaveBeenCalled();
+
+    // The shortcut must not leak into the search buffer: the next character
+    // starts a fresh search rather than "kb".
+    type('b');
+    expect(onMatch).toHaveBeenCalledWith('Banana', 0);
+  });
+
+  it('ignores a Ctrl+Alt+Space shortcut in the middle of a search', () => {
+    const {onMatch, type} = setup({
+      getItems: () => ['Apple pie', 'Apple tart', 'Apricot'],
+    });
+
+    type('a');
+    type('p');
+    const {event, isHandled} = type(' ', {
+      altKey: true,
+      ctrlKey: true,
+      getModifierState: () => false,
+    });
+
+    expect(isHandled).toBe(false);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    // The buffer is still "ap", so "r" matches Apricot rather than nothing.
+    type('r');
+    expect(onMatch).toHaveBeenLastCalledWith('Apricot', 2);
+  });
+
+  it('ignores AltGr characters combined with the meta modifier', () => {
+    const {onMatch, type} = setup({getItems: () => ['Łódź', 'Apple']});
+
+    const {event, isHandled} = type('ł', {
+      altKey: true,
+      ctrlKey: true,
+      metaKey: true,
+      getModifierState: () => true,
+    });
+
+    expect(isHandled).toBe(false);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(onMatch).not.toHaveBeenCalled();
+  });
+
   it.each(['altKey', 'ctrlKey', 'metaKey'] as const)(
     'ignores characters typed with %s held',
     modifier => {

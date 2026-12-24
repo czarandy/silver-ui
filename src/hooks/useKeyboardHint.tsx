@@ -22,8 +22,8 @@ export type KeyboardHintOrientation = 'both' | 'horizontal' | 'vertical';
 
 export interface UseKeyboardHintOptions {
   /**
-   * How long the hint stays on screen before dismissing itself.
-   * @default 3000
+   * Dismisses the hint after this many milliseconds. By default it has no time
+   * limit, so that slow readers can finish it (WCAG 2.2 SC 1.4.13).
    */
   dismissAfterMs?: number;
   /**
@@ -107,16 +107,27 @@ function releaseVisibleHint(token: object): void {
 }
 
 /**
+ * Whether `element` sits in a menu, popover, or dialog nested in `container`.
+ * Layers render inline, so DOM containment alone cannot tell. The arrow keys the
+ * hint advertises do not apply there, and it cannot be anchored there either.
+ */
+function isInNestedLayer(container: Element, element: Element): boolean {
+  const layerSelector = '[popover], dialog';
+  return element.closest(layerSelector) !== container.closest(layerSelector);
+}
+
+/**
  * Shows an ephemeral "← → to navigate" hint the first time a roving-tabindex
  * widget receives keyboard focus, teaching sighted keyboard users that arrow
  * keys move within the group. Tab lands on a single item and the arrow keys are
  * otherwise undiscoverable.
  *
- * The hint dismisses on the first arrow press, after `dismissAfterMs`, or when
- * focus leaves the container, and does not come back for that instance. It only
- * appears for keyboard focus (`:focus-visible`), never for pointer users, and
- * it is `aria-hidden`: screen reader users are already told the role and
- * position of the item they land on.
+ * The hint dismisses on the first arrow press, on Escape, or when focus leaves
+ * the container, and does not come back for that instance. Escape closes only
+ * the hint, not a dialog or other layer around it. The hint only appears for
+ * keyboard focus (`:focus-visible`), never for pointer users, and it is
+ * `aria-hidden`: screen reader users are already told the role and position of
+ * the item they land on.
  *
  * ```tsx
  * const hint = useKeyboardHint({orientation: 'horizontal'});
@@ -132,13 +143,14 @@ function releaseVisibleHint(token: object): void {
  * ```
  */
 const useKeyboardHint = ({
-  dismissAfterMs = 3000,
+  dismissAfterMs,
   isEnabled = true,
   orientation = 'horizontal',
 }: UseKeyboardHintOptions = {}): UseKeyboardHintResult => {
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isDismissedRef = useRef(false);
   const isVisibleRef = useRef(false);
+  const itemRef = useRef<HTMLElement | null>(null);
   const tokenRef = useRef<object>({});
 
   const clearDismissTimeout = useCallback(() => {
@@ -148,7 +160,10 @@ const useKeyboardHint = ({
     }
   }, []);
 
-  const layer = useLayer();
+  const layer = useLayer({
+    isEscapeDismissEnabled: true,
+    onEscape: () => dismiss(),
+  });
 
   const dismiss = useCallback(() => {
     // Latching here is what makes the hint ephemeral: it teaches once, then
@@ -169,6 +184,27 @@ const useKeyboardHint = ({
     };
   }, [clearDismissTimeout]);
 
+  // Disabling a widget need not blur it, so `onBlur` cannot be relied on here.
+  useEffect(() => {
+    if (!isEnabled && isVisibleRef.current) {
+      dismiss();
+    }
+  }, [dismiss, isEnabled]);
+
+  // React fires no blur when the focused item is removed from the DOM.
+  useEffect(() => {
+    if (!layer.isOpen) {
+      return undefined;
+    }
+    const observer = new MutationObserver(() => {
+      if (itemRef.current?.isConnected === false) {
+        dismiss();
+      }
+    });
+    observer.observe(document, {childList: true, subtree: true});
+    return () => observer.disconnect();
+  }, [dismiss, layer.isOpen]);
+
   const onFocus = useCallback(
     (event: FocusEvent<HTMLElement>) => {
       if (isDismissedRef.current || !isEnabled) {
@@ -187,12 +223,19 @@ const useKeyboardHint = ({
         return;
       }
 
+      if (isInNestedLayer(event.currentTarget, event.target)) {
+        return;
+      }
+
       claimVisibleHint(tokenRef.current, dismiss);
+      itemRef.current = event.target;
       layer.ref(event.target);
       layer.show();
       isVisibleRef.current = true;
       clearDismissTimeout();
-      timeoutRef.current = setTimeout(dismiss, dismissAfterMs);
+      if (dismissAfterMs != null) {
+        timeoutRef.current = setTimeout(dismiss, dismissAfterMs);
+      }
     },
     [clearDismissTimeout, dismiss, dismissAfterMs, isEnabled, layer],
   );
@@ -204,10 +247,12 @@ const useKeyboardHint = ({
       }
       if (
         event.relatedTarget instanceof HTMLElement &&
-        event.currentTarget.contains(event.relatedTarget)
+        event.currentTarget.contains(event.relatedTarget) &&
+        !isInNestedLayer(event.currentTarget, event.relatedTarget)
       ) {
         // Focus stayed inside; follow it so the hint keeps pointing at the item
         // the user is actually on.
+        itemRef.current = event.relatedTarget;
         layer.ref(event.relatedTarget);
         return;
       }

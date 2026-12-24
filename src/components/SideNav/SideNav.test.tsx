@@ -365,7 +365,7 @@ describe('SideNavItem', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
-  it('disables button with disabled attribute when isDisabled', () => {
+  it('marks the button as aria-disabled when isDisabled', () => {
     render(
       <SideNav>
         <SideNavItem
@@ -377,7 +377,10 @@ describe('SideNavItem', () => {
       </SideNav>,
     );
 
-    expect(screen.getByRole('button', {name: 'Disabled'})).toBeDisabled();
+    expect(screen.getByRole('button', {name: 'Disabled'})).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('falls back to button when link item is disabled', () => {
@@ -392,7 +395,10 @@ describe('SideNavItem', () => {
       </SideNav>,
     );
 
-    expect(screen.getByRole('button', {name: 'Disabled Link'})).toBeDisabled();
+    expect(screen.getByRole('button', {name: 'Disabled Link'})).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
@@ -552,7 +558,39 @@ describe('SideNavSection', () => {
 
     const group = screen.getByRole('group', {name: 'Hidden Section'});
     expect(group).toBeInTheDocument();
-    expect(screen.getByText('Hidden Section')).toBeInTheDocument();
+    expect(screen.getByText('Hidden Section')).not.toBeVisible();
+  });
+
+  it('keeps a hidden header out of the group content but still names and describes it', () => {
+    render(
+      <SideNav>
+        <SideNavSection
+          isHeaderHidden
+          subtitle="Personal files"
+          title="Documents">
+          <SideNavItem icon={Home} label="Home" />
+        </SideNavSection>
+      </SideNav>,
+    );
+
+    const group = screen.getByRole('group', {name: 'Documents'});
+    expect(group).toHaveAccessibleDescription('Personal files');
+    expect(screen.getByText('Documents')).not.toBeVisible();
+    expect(screen.getByText('Personal files')).not.toBeVisible();
+  });
+
+  it('does not describe a visible header', () => {
+    render(
+      <SideNav>
+        <SideNavSection subtitle="Personal files" title="Documents">
+          <SideNavItem icon={Home} label="Home" />
+        </SideNavSection>
+      </SideNav>,
+    );
+
+    const group = screen.getByRole('group', {name: 'Documents'});
+    expect(group).not.toHaveAttribute('aria-describedby');
+    expect(screen.getByText('Personal files')).toBeVisible();
   });
 
   it('renders subtitle', () => {
@@ -1011,7 +1049,7 @@ describe('SideNav collapsed state', () => {
 
     const group = screen.getByRole('group', {name: 'Main'});
     expect(group).toBeInTheDocument();
-    expect(screen.getByText('Main')).toBeInTheDocument();
+    expect(screen.getByText('Main')).not.toBeVisible();
   });
 
   it('hides heading text and headerEndContent when collapsed', async () => {

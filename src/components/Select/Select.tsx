@@ -1,16 +1,16 @@
 'use client';
 
-import {Check, ChevronDown, Search, X} from 'lucide-react';
+import {Check, ChevronDown, Search} from 'lucide-react';
 import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   type CSSProperties,
   type ReactNode,
   type Ref,
 } from 'react';
-import {Button} from 'components/Button';
+import type {BadgeColor} from 'components/Badge';
+import {badgeRecipe} from 'components/Badge/Badge.recipe';
 import {
   Field,
   getNecessity,
@@ -20,6 +20,7 @@ import {
 } from 'components/Field';
 import {inputRecipe} from 'components/Field/inputStyles';
 import {getDescribedBy} from 'components/Field/inputUtils';
+import {InputEndContent} from 'components/Field/internal/InputEndContent';
 import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {useInputGroup} from 'components/InputGroup';
@@ -28,7 +29,6 @@ import {
   selectMenuRecipe,
   selectTriggerRecipe,
 } from 'components/Select/Select.recipe';
-import {Spinner} from 'components/Spinner';
 import {Text} from 'components/Text';
 import {TextInput} from 'components/TextInput';
 import {Tooltip} from 'components/Tooltip';
@@ -112,6 +112,10 @@ export type SelectVariant = 'button' | 'ghost' | 'outline';
 export type SelectIndicatorPosition = 'end' | 'start';
 
 export type SelectProps<TAuxiliaryData = unknown> = {
+  /**
+   * Custom data attributes applied to the combobox button.
+   */
+  [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
   /**
    * Additional CSS class names applied to the field root.
    */
@@ -263,10 +267,18 @@ export type SelectProps<TAuxiliaryData = unknown> = {
   variant?: SelectVariant;
 } & FieldNecessity;
 
+type BaseSelectProps<TAuxiliaryData> = SelectProps<TAuxiliaryData> & {
+  /**
+   * Renders the trigger as a badge of this color, in place of `variant`.
+   */
+  badgeColor?: BadgeColor;
+};
+
 /**
- * Single-select dropdown field.
+ * Private engine shared by Select and BadgeSelect.
  */
-export function Select<TAuxiliaryData = unknown>({
+export function BaseSelect<TAuxiliaryData = unknown>({
+  badgeColor,
   className,
   'data-testid': dataTestId,
   description,
@@ -299,8 +311,10 @@ export function Select<TAuxiliaryData = unknown>({
   status,
   style,
   value,
-  variant = 'outline',
-}: SelectProps<TAuxiliaryData>): React.JSX.Element {
+  variant: variantFromProps = 'outline',
+  ...dataAttributes
+}: BaseSelectProps<TAuxiliaryData>): React.JSX.Element {
+  const variant = badgeColor == null ? variantFromProps : 'badge';
   const inputGroup = useInputGroup();
   const fieldset = useFieldset();
   const menuClasses = useMemo(
@@ -316,7 +330,6 @@ export function Select<TAuxiliaryData = unknown>({
     (isReadOnlyFromProps ||
       inputGroup?.isReadOnly === true ||
       fieldset?.isReadOnly === true);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const size = useResolvedSize(inputGroup?.size, sizeProp);
   const effectiveStatusType = status?.type ?? inputGroup?.statusType;
 
@@ -350,6 +363,7 @@ export function Select<TAuxiliaryData = unknown>({
 
   const {
     activeDescendantId,
+    buttonRef,
     describedBy,
     descriptionID,
     filteredValues,
@@ -358,9 +372,10 @@ export function Select<TAuxiliaryData = unknown>({
     handleOptionClick,
     handleOptionMouseEnter,
     handleTriggerBlur,
+    focusButton,
     handleTriggerClick,
     handleTriggerFocus,
-    handleTriggerPointerDown,
+    handleTriggerMouseDown,
     highlightedValue,
     inputId,
     isInteractionDisabled,
@@ -375,6 +390,7 @@ export function Select<TAuxiliaryData = unknown>({
   } = useSelectListbox({
     description,
     hasEntriesOnFocus,
+    hasSearch,
     isDisabled,
     isLoading,
     isListboxClosedOnCommit: true,
@@ -406,7 +422,7 @@ export function Select<TAuxiliaryData = unknown>({
       setQuery('');
       buttonRef.current?.blur();
     }
-  }, [isReadOnly, hidePopover, setQuery]);
+  }, [buttonRef, hidePopover, isReadOnly, setQuery]);
 
   const selectedOption = useMemo(
     () => selectableOptions.find(option => option.value === value),
@@ -539,12 +555,14 @@ export function Select<TAuxiliaryData = unknown>({
     isPlaceholder: selectedOption == null,
   });
   const triggerWrapperClassName = css(
-    inputRecipe.raw({
-      size,
-      status: effectiveStatusType,
-      isDisabled,
-      isReadOnly,
-    }),
+    badgeColor == null
+      ? inputRecipe.raw({
+          size,
+          status: effectiveStatusType,
+          isDisabled,
+          isReadOnly,
+        })
+      : badgeRecipe.raw({color: badgeColor, size}).root,
     selectTriggerRecipe.raw({
       variant,
       isDisabled: isInteractionDisabled,
@@ -565,7 +583,7 @@ export function Select<TAuxiliaryData = unknown>({
       onClickCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
       onFocusCapture={isReadOnly ? blurReadOnlyInteraction : undefined}
       onKeyDownCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
-      onPointerDown={handleTriggerPointerDown}
+      onMouseDown={handleTriggerMouseDown}
       onPointerDownCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
       ref={combinedTriggerRef}
       style={inputGroup != null ? style : undefined}>
@@ -575,6 +593,7 @@ export function Select<TAuxiliaryData = unknown>({
         </span>
       ) : null}
       <button
+        {...dataAttributes}
         aria-activedescendant={activeDescendantId}
         aria-busy={isLoading || undefined}
         aria-controls={listboxId}
@@ -605,23 +624,28 @@ export function Select<TAuxiliaryData = unknown>({
           {selectedOption?.label ?? placeholder}
         </span>
       </button>
-      {isLoading ? <Spinner size="sm" /> : null}
-      {hasClear && selectedOption != null && !isDisabled && !isReadOnly ? (
-        <Button
-          icon={X}
-          isIconOnly
-          label={`Clear ${label}`}
-          onClick={event => {
-            event.stopPropagation();
-            onChange(null, null);
-          }}
-          size="sm"
-          variant="ghost"
-        />
-      ) : null}
-      <span className={menuClasses.iconSlot}>
-        <Icon icon={ChevronDown} size="sm" />
-      </span>
+      <InputEndContent
+        clear={
+          hasClear && !isDisabled && !isReadOnly
+            ? {
+                label,
+                isVisible: selectedOption != null,
+                onClick: event => {
+                  event.stopPropagation();
+                  onChange(null, null);
+                  focusButton();
+                },
+              }
+            : undefined
+        }
+        isLoading={isLoading}
+        status={status}
+        trailingContent={
+          <span className={triggerClasses.chevron}>
+            <Icon icon={ChevronDown} size="sm" />
+          </span>
+        }
+      />
     </div>
   );
 
@@ -674,6 +698,17 @@ export function Select<TAuxiliaryData = unknown>({
       {disabledReasonTooltip.tooltip}
     </Field>
   );
+}
+
+BaseSelect.displayName = 'BaseSelect';
+
+/**
+ * Single-select dropdown field.
+ */
+export function Select<TAuxiliaryData = unknown>(
+  props: SelectProps<TAuxiliaryData>,
+): React.JSX.Element {
+  return <BaseSelect {...props} />;
 }
 
 Select.displayName = 'Select';

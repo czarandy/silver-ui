@@ -215,7 +215,10 @@ describe('List', () => {
       </List>,
     );
 
-    expect(screen.getByRole('button', {name: 'Disabled item'})).toBeDisabled();
+    expect(screen.getByRole('button', {name: 'Disabled item'})).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('prevents clicks on disabled items', async () => {

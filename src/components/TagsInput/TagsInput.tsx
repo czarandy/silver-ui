@@ -1,6 +1,5 @@
 'use client';
 
-import {X} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -14,13 +13,9 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import {BaseAutocompleteInput} from 'components/AutocompleteInput';
-import type {
-  SearchableItem,
-  SearchResultsContext,
-  SearchSource,
-} from 'components/AutocompleteInput';
-import {Button} from 'components/Button';
+import type {SearchableItem, SearchSource} from 'components/AutocompleteInput';
+import {BaseAutocompleteInput} from 'components/AutocompleteInput/BaseAutocompleteInput';
+import type {SearchResultsContext} from 'components/AutocompleteInput/useSearchSourceResults';
 import {
   Field,
   getNecessity,
@@ -30,6 +25,7 @@ import {
 } from 'components/Field';
 import {inputRecipe, inputStyles} from 'components/Field/inputStyles';
 import {getDescribedBy, getStatusMessageID} from 'components/Field/inputUtils';
+import {InputEndContent} from 'components/Field/internal/InputEndContent';
 import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {useInputGroup} from 'components/InputGroup';
@@ -47,6 +43,8 @@ import {
 import useLatest from 'internal/useLatest';
 import {useLayer} from 'internal/useLayer';
 import {cx} from 'utils/cx';
+
+const isAlwaysRemovable = () => true;
 
 export type TagsInputChange<T extends SearchableItem> =
   | {item: T; type: 'add'}
@@ -80,7 +78,7 @@ export interface TagsInputHandle {
  * `createItem`. `createItem` can return `null` to decline the typed text, for
  * example when it is too long: the suggestion is then left out of the menu, so
  * it cannot be selected and the text stays in the input. The default builder
- * produces `{id, label}` (both set to the raw text):
+ * produces `{id, label}` (both set to the trimmed text):
  *
  * - When that shape satisfies `T` (e.g. the default `SearchableItem`),
  *   `createItem` is optional and `hasCreate` is a plain boolean toggle.
@@ -94,16 +92,18 @@ export type TagsInputCreateProps<T extends SearchableItem> = {
 } extends T
   ? {
       /**
-       * Whether users can create a tag from free text.
+       * Whether users can create a tag from free text. "Create …" is not
+       * offered for text that would duplicate a listed or selected tag.
        * @default false
        */
       hasCreate?: boolean;
       /**
-       * Builds the committed item from the typed text. Optional for this item
-       * type because the default builder — `rawValue => ({id: rawValue, label:
-       * rawValue})` — already produces a valid item. Return `null` to decline
-       * the text: no "Create …" suggestion is offered for it and the typed
-       * text stays in the input. Called as the user types, so keep it pure.
+       * Builds the committed item from the typed text, trimmed. Optional for
+       * this item type because the default builder — `rawValue => ({id:
+       * rawValue, label: rawValue})` — already produces a valid item. Return
+       * `null` to decline the text: no "Create …" suggestion is offered for it
+       * and the typed text stays in the input. Called while rendering, so keep
+       * it pure.
        */
       createItem?: (rawValue: string) => T | null;
     }
@@ -117,20 +117,25 @@ export type TagsInputCreateProps<T extends SearchableItem> = {
       }
     | {
         /**
-         * Whether users can create a tag from free text.
+         * Whether users can create a tag from free text. "Create …" is not
+         * offered for text that would duplicate a listed or selected tag.
          */
         hasCreate: true;
         /**
-         * Builds the committed item from the typed text. Required for this
-         * item type because it has fields the default `{id, label}` builder
-         * cannot supply. Return `null` to decline the text: no "Create …"
-         * suggestion is offered for it and the typed text stays in the input.
-         * Called as the user types, so keep it pure.
+         * Builds the committed item from the typed text, trimmed. Required for
+         * this item type because it has fields the default `{id, label}`
+         * builder cannot supply. Return `null` to decline the text: no
+         * "Create …" suggestion is offered for it and the typed text stays in
+         * the input. Called while rendering, so keep it pure.
          */
         createItem: (rawValue: string) => T | null;
       };
 
 export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
+  /**
+   * Custom data attributes applied to the input wrapper.
+   */
+  [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
   /**
    * Additional CSS class names applied to the input wrapper.
    */
@@ -161,6 +166,12 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
    */
   endContent?: ReactNode;
   /**
+   * Whether the user can remove a tag. By default every tag can be removed. The
+   * others have no remove button, Clear keeps them, and Backspace does nothing
+   * when one is last. With `renderTag`, leave the button out yourself.
+   */
+  getIsItemRemovable?: (item: T) => boolean;
+  /**
    * HTML name attribute for native form submission. Each selected item ID is
    * submitted as a separate entry.
    */
@@ -175,7 +186,7 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
    */
   hasAutoFocus?: boolean;
   /**
-   * Whether to show a clear button that removes all tags.
+   * Whether to show a clear button that removes all removable tags.
    * @default false
    */
   hasClear?: boolean;
@@ -321,6 +332,7 @@ export function TagsInput<T extends SearchableItem>({
   endContent,
   createItem,
   createItemOnBlur,
+  getIsItemRemovable = isAlwaysRemovable,
   hasAutoFocus = false,
   hasClear = false,
   hasCreate = false,
@@ -353,6 +365,7 @@ export function TagsInput<T extends SearchableItem>({
   style,
   tagOverflowBehavior = 'none',
   value,
+  ...dataAttributes
 }: TagsInputProps<T>): React.JSX.Element {
   const inputGroup = useInputGroup();
   const fieldset = useFieldset();
@@ -386,6 +399,7 @@ export function TagsInput<T extends SearchableItem>({
   // focusable while the layer is still closed.
   const layer = useLayer({isLazy: false});
   const layerContentRef = useRef<HTMLDivElement>(null);
+  const valueRef = useLatest(value);
   const selectedIDsRef = useLatest(new Set(value.map(item => item.id)));
   const isAtMax = maxEntries != null && value.length >= maxEntries;
   const isAtMaxRef = useLatest(isAtMax);
@@ -445,34 +459,48 @@ export function TagsInput<T extends SearchableItem>({
     [],
   );
 
+  const isDuplicate = useCallback(
+    (item: T): boolean =>
+      valueRef.current.some(
+        selected =>
+          selected.id === item.id ||
+          selected.label.toLowerCase() === item.label.toLowerCase(),
+      ),
+    [],
+  );
+
   // The "Create …" suggestion for the typed text, unless creation is off, the
-  // text is blank or declined, or a listed result already has that label.
+  // text is blank or declined, or it would duplicate a listed or selected item.
   const getCreateSuggestions = useCallback(
     (searchQuery: string, results: T[]): T[] => {
-      const trimmedQuery = searchQuery.trim();
-      if (!hasCreate || trimmedQuery === '' || isAtMaxRef.current) {
+      const text = searchQuery.trim();
+      if (!hasCreate || text === '' || isAtMaxRef.current) {
         return [];
       }
-      const existing = results.some(
-        item => item.label.toLowerCase() === trimmedQuery.toLowerCase(),
+      const existing = [...valueRef.current, ...results].some(
+        item => item.label.toLowerCase() === text.toLowerCase(),
       );
-      if (existing || buildCreatedItem(searchQuery) == null) {
+      if (existing) {
+        return [];
+      }
+      const createdItem = buildCreatedItem(text);
+      if (createdItem == null || isDuplicate(createdItem)) {
         return [];
       }
       return [
         // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
         {
-          id: `${CREATABLE_ID_PREFIX}${searchQuery}`,
-          label: `Create "${searchQuery}"`,
-          auxiliaryData: {value: searchQuery},
+          id: `${CREATABLE_ID_PREFIX}${text}`,
+          label: `Create "${text}"`,
+          auxiliaryData: {value: text},
         } as T,
       ];
     },
-    [buildCreatedItem, hasCreate],
+    [buildCreatedItem, hasCreate, isDuplicate],
   );
 
-  // Leaves selected tags out of each delivery and, once the query is fully
-  // answered, offers to create a tag from it.
+  // Runs on every render: leaves selected tags out of the results and, once the
+  // query is fully answered, offers to create a tag from it.
   const transformResults = useCallback(
     (items: T[], context: SearchResultsContext): T[] => {
       const remaining = items.filter(
@@ -499,12 +527,11 @@ export function TagsInput<T extends SearchableItem>({
     [isReadOnly],
   );
 
-  const valueRef = useLatest(value);
   const onChangeRef = useLatest(onChange);
 
   const removeItem = useCallback(
     (item: T) => {
-      if (isDisabled || isReadOnly) {
+      if (isDisabled || isReadOnly || !getIsItemRemovable(item)) {
         return;
       }
       onChangeRef.current(
@@ -513,7 +540,7 @@ export function TagsInput<T extends SearchableItem>({
       );
       announce(`Removed ${item.label}`);
     },
-    [announce, isDisabled, isReadOnly],
+    [announce, getIsItemRemovable, isDisabled, isReadOnly],
   );
 
   const handleFocus = useCallback(
@@ -545,7 +572,7 @@ export function TagsInput<T extends SearchableItem>({
     }
     setQueryValue('');
     onQueryChangeRef.current?.('');
-    if (selectedIDsRef.current.has(createdItem.id)) {
+    if (isDuplicate(createdItem)) {
       return;
     }
     onChangeRef.current([...valueRef.current, createdItem], {
@@ -553,7 +580,7 @@ export function TagsInput<T extends SearchableItem>({
       type: 'create',
     });
     announce(`Added ${createdItem.label}`);
-  }, [announce]);
+  }, [announce, isDuplicate]);
 
   const handleBlur = useCallback(
     (event: FocusEvent<HTMLDivElement>) => {
@@ -614,7 +641,11 @@ export function TagsInput<T extends SearchableItem>({
         <Tag
           isDisabled={isDisabled}
           label={item.label}
-          onRemove={isReadOnly ? undefined : () => removeItem(item)}
+          onRemove={
+            isReadOnly || !getIsItemRemovable(item)
+              ? undefined
+              : () => removeItem(item)
+          }
           size={size}
         />
       ) : (
@@ -632,6 +663,7 @@ export function TagsInput<T extends SearchableItem>({
   const wrapperContent = (
     /* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- pointerdown delegates to inner input for focus convenience */
     <div
+      {...dataAttributes}
       aria-label={label}
       className={cx(
         inputRecipe({
@@ -698,9 +730,9 @@ export function TagsInput<T extends SearchableItem>({
                 ? String(item.auxiliaryData.value)
                 : item.label;
             const createdItem = buildCreatedItem(rawValue);
-            // The search leaves out the suggestion for declined text, so this
-            // only guards a `createItem` that changed its answer since.
-            if (createdItem == null) {
+            // No suggestion is offered for declined text or a selected item, so
+            // this only guards a `createItem` that changed its answer since.
+            if (createdItem == null || isDuplicate(createdItem)) {
               return;
             }
             onChangeRef.current([...valueRef.current, createdItem], {
@@ -739,27 +771,34 @@ export function TagsInput<T extends SearchableItem>({
         transformResults={transformResults}
         value={null}
       />
-      {isNonEmptyReactNode(endContent) ? (
-        <span className={classes.endContent}>{endContent}</span>
-      ) : null}
-      {hasClear && value.length > 0 && !isDisabled && !isReadOnly ? (
-        <Button
-          className={inputStyles.clearButton}
-          icon={X}
-          isIconOnly
-          label={`Clear ${label}`}
-          onClick={event => {
-            event.stopPropagation();
-            onChangeRef.current([], {
-              items: valueRef.current,
-              type: 'remove-all',
-            });
-            announce('Cleared all tags');
-          }}
-          size="sm"
-          variant="ghost"
+      <span className={classes.endContent}>
+        <InputEndContent
+          clear={
+            hasClear && !isDisabled && !isReadOnly
+              ? {
+                  label,
+                  isVisible: value.some(getIsItemRemovable),
+                  onClick: event => {
+                    event.stopPropagation();
+                    onChangeRef.current(
+                      value.filter(item => !getIsItemRemovable(item)),
+                      {
+                        items: value.filter(getIsItemRemovable),
+                        type: 'remove-all',
+                      },
+                    );
+                    announce('Cleared tags');
+                    // At `maxEntries` the input stays disabled until the cleared
+                    // value renders.
+                    requestAnimationFrame(() => inputRef.current?.focus());
+                  },
+                }
+              : undefined
+          }
+          endContent={endContent}
+          status={status}
         />
-      ) : null}
+      </span>
       {announcer}
     </div>
   );
@@ -813,6 +852,9 @@ export function TagsInput<T extends SearchableItem>({
             </OverflowList>
           </>
         ) : null}
+        <span className={classes.endContent}>
+          <InputEndContent status={status} />
+        </span>
       </div>
       {layer.render(
         <div

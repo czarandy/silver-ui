@@ -275,6 +275,29 @@ export const Warning: Story = {
   },
 };
 
+function LockedTagStory(
+  args: React.ComponentProps<typeof TagsInput>,
+): React.JSX.Element {
+  const [val, setVal] = useState<SearchableItem[]>(people.slice(0, 3));
+  const source = useMemo(() => createStaticSearchSource(people), []);
+  return (
+    <TagsInput
+      {...args}
+      getIsItemRemovable={item => item.id !== 'katherine'}
+      hasClear
+      onChange={setVal}
+      searchSource={source}
+      value={val}
+    />
+  );
+}
+
+// Katherine can't be removed: there is no remove button, Clear keeps the tag,
+// and Backspace does nothing while it is last.
+export const LockedTag: Story = {
+  render: (args: TagsInputProps) => <LockedTagStory {...args} />,
+};
+
 function OverflowInlineStory(
   args: React.ComponentProps<typeof TagsInput>,
 ): React.JSX.Element {

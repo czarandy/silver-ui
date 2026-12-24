@@ -174,7 +174,7 @@ export const RichLabels = {
     docs: {
       description: {
         story:
-          'Use noninteractive formatting, decorative icons, and badges in labels. Keep links and buttons in startContent or endContent. Label text supplies the accessible name; provide aria-label when useful text is absent, retaining any visible wording.',
+          'Use noninteractive formatting, decorative icons, and badges in labels. Keep links and buttons in endContent. Label text supplies the accessible name; provide aria-label when useful text is absent, retaining any visible wording.',
       },
     },
   },

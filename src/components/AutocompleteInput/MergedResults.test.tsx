@@ -305,3 +305,28 @@ describe('TagsInput with combined sources', () => {
     expect(getOptionLabels()).toEqual(['Ada Lovelace']);
   });
 });
+
+it('does not treat a canceled search as finished', async () => {
+  const user = userEvent.setup();
+  const remote = deferredResults();
+  render(
+    <TagsInput
+      hasCreate
+      label="People"
+      onChange={() => {}}
+      searchSource={localAndRemote(items, async () => remote.promise)}
+      value={[]}
+    />,
+  );
+  await user.type(screen.getByRole('combobox'), 'ada');
+  expect(getOptionLabels()).toEqual(['Ada Lovelace']);
+
+  await user.keyboard('{Escape}');
+
+  // Only a full answer says whether "ada" is new.
+  expect(getOptionLabels()).toEqual(['Ada Lovelace']);
+  expect(screen.getByRole('combobox')).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+});

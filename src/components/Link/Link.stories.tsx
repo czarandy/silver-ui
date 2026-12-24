@@ -206,6 +206,18 @@ export const InlineDisplay: Story = {
   ),
 };
 
+export const InlineInClampedText: Story = {
+  render: () => (
+    <Text as="p" maxLines={2} style={{maxWidth: 320}}>
+      Before you continue, read{' '}
+      <Link display="inline" href="/docs">
+        the complete guide to configuring notifications, escalation policies,
+        and on-call schedules for every team in your organization
+      </Link>
+    </Text>
+  ),
+};
+
 export const InheritsSurroundingTextSize: Story = {
   render: () => (
     <>
@@ -283,4 +295,30 @@ export const DisabledExternal: Story = {
     isExternalLink: true,
     isDisabled: true,
   },
+};
+
+export const NarrowContainer: Story = {
+  render: () => (
+    <div style={{width: 180}}>
+      {(['inline-flex', 'inline'] as const).map(display => (
+        <div key={display}>
+          <h3>{display}</h3>
+          <p>
+            <Link display={display} href="/docs">
+              DocumentationForConfiguringNotifications
+            </Link>
+          </p>
+          <p>
+            <Link
+              display={display}
+              hasUnderline
+              href="https://example.com"
+              isExternalLink>
+              https://example.com/averylongunbrokenpathforanexternallink
+            </Link>
+          </p>
+        </div>
+      ))}
+    </div>
+  ),
 };

@@ -1,6 +1,5 @@
 'use client';
 
-import {X} from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -18,7 +17,6 @@ import type {
   SearchableItem,
   SearchSource,
 } from 'components/AutocompleteInput/types';
-import {Button} from 'components/Button';
 import {
   Field,
   getNecessity,
@@ -28,6 +26,7 @@ import {
 } from 'components/Field';
 import {inputRecipe, inputStyles} from 'components/Field/inputStyles';
 import {getDescribedBy, getStatusMessageID} from 'components/Field/inputUtils';
+import {InputEndContent} from 'components/Field/internal/InputEndContent';
 import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {useInputGroup} from 'components/InputGroup';
@@ -46,6 +45,10 @@ import {cx} from 'utils/cx';
 
 export type AutocompleteInputProps<T extends SearchableItem = SearchableItem> =
   {
+    /**
+     * Custom data attributes applied to the input wrapper.
+     */
+    [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
     /**
      * Additional CSS class names applied to the input wrapper.
      */
@@ -240,6 +243,7 @@ export function AutocompleteInput<T extends SearchableItem>({
   status,
   style,
   value,
+  ...dataAttributes
 }: AutocompleteInputProps<T>): React.JSX.Element {
   const inputGroup = useInputGroup();
   const fieldset = useFieldset();
@@ -266,9 +270,7 @@ export function AutocompleteInput<T extends SearchableItem>({
   const [isEditing, setIsEditing] = useState(false);
   const [queryValue, setQueryValue] = useState('');
   const resetRef = useRef<() => void>(null);
-  const [removal, setRemoval] = useState<{item: T; isAccepted: boolean} | null>(
-    null,
-  );
+  const [removedItem, setRemovedItem] = useState<T | null>(null);
   const showTag = value != null && !isEditing;
   const fieldStatus = useMemo(
     () =>
@@ -292,7 +294,6 @@ export function AutocompleteInput<T extends SearchableItem>({
       if (isDisabled || isReadOnly) {
         return;
       }
-      setRemoval(null);
       setIsEditing(true);
       setQueryValue(seedQuery);
     },
@@ -309,27 +310,21 @@ export function AutocompleteInput<T extends SearchableItem>({
 
   const clearSelection = (): void => {
     setIsEditing(false);
-    setRemoval(value == null ? null : {item: value, isAccepted: false});
+    setRemovedItem(value);
     onChange(null);
   };
 
-  // Accept a delayed clear only while the user is still in this field.
-  // Restoring the same item (Undo) also ends the previous removal.
-  if (removal != null) {
-    if (value == null && !removal.isAccepted) {
-      setRemoval({...removal, isAccepted: true});
-    } else if (
-      value != null &&
-      (removal.isAccepted || value.id !== removal.item.id)
-    ) {
-      setRemoval(null);
-    }
+  // A controlled clear must be accepted in this update. Otherwise a later
+  // form reset could steal focus and announce an unrelated removal.
+  if (removedItem != null && value != null) {
+    setRemovedItem(null);
   }
+
   useIsomorphicLayoutEffect(() => {
-    if (removal?.isAccepted) {
+    if (removedItem != null) {
       resetRef.current?.();
     }
-  }, [removal]);
+  }, [removedItem]);
 
   useEffect(() => {
     if (!isReadOnly) {
@@ -347,6 +342,7 @@ export function AutocompleteInput<T extends SearchableItem>({
   const wrapper = (
     // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- wrapper delegates focus to the inner input; keyboard users interact with the input directly
     <div
+      {...dataAttributes}
       className={cx(
         inputRecipe({
           size,
@@ -358,14 +354,6 @@ export function AutocompleteInput<T extends SearchableItem>({
         inputGroup != null ? className : undefined,
       )}
       data-testid={dataTestId}
-      onBlurCapture={event => {
-        if (
-          removal != null &&
-          !event.currentTarget.contains(event.relatedTarget)
-        ) {
-          setRemoval(null);
-        }
-      }}
       onClick={() => {
         if (showTag) {
           startEditing(value.label);
@@ -435,9 +423,6 @@ export function AutocompleteInput<T extends SearchableItem>({
         }}
         onOpenChange={onOpenChange}
         onQueryChange={nextQuery => {
-          if (nextQuery !== '') {
-            setRemoval(null);
-          }
           setQueryValue(nextQuery);
           onQueryChange?.(nextQuery);
         }}
@@ -451,23 +436,24 @@ export function AutocompleteInput<T extends SearchableItem>({
         tabIndex={showTag ? -1 : undefined}
         value={value}
       />
-      {hasClear && value != null && !isDisabled && !isReadOnly ? (
-        <Button
-          className={inputStyles.clearButton}
-          icon={X}
-          isIconOnly
-          label={`Clear ${label}`}
-          onClick={event => {
-            event.stopPropagation();
-            clearSelection();
-          }}
-          size="sm"
-          variant="ghost"
-        />
-      ) : null}
+      <InputEndContent
+        clear={
+          hasClear && !isDisabled && !isReadOnly
+            ? {
+                label,
+                isVisible: value != null,
+                onClick: event => {
+                  event.stopPropagation();
+                  clearSelection();
+                },
+              }
+            : undefined
+        }
+        status={status}
+      />
       {hasClear ? (
         <VisuallyHidden aria-atomic="true" aria-live="polite">
-          {removal?.isAccepted ? 'Removed ' + removal.item.label : null}
+          {removedItem != null ? 'Removed ' + removedItem.label : null}
         </VisuallyHidden>
       ) : null}
     </div>

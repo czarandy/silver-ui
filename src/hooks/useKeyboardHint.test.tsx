@@ -1,5 +1,5 @@
 /* eslint-disable testing-library/no-container, testing-library/no-node-access -- the hint is aria-hidden by design, so it is unreachable through role or text queries and has to be found in the DOM */
-import {fireEvent, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen} from '@testing-library/react';
 import {
   afterAll,
   afterEach,
@@ -14,6 +14,7 @@ import useKeyboardHint, {
   type UseKeyboardHintOptions,
 } from 'hooks/useKeyboardHint';
 import {assertNonNull, createPopoverFocusShim} from 'internal/testHelpers';
+import {useEscapeDismiss} from 'internal/useEscapeDismiss';
 
 const shim = createPopoverFocusShim();
 
@@ -42,6 +43,11 @@ function Harness(options: UseKeyboardHintOptions = {}): React.JSX.Element {
       <button type="button">Outside</button>
     </div>
   );
+}
+
+function EscapeLayer({onEscape}: {onEscape: () => void}): React.JSX.Element {
+  useEscapeDismiss({isEnabled: true, onEscape});
+  return <Harness />;
 }
 
 function renderHarness(options: UseKeyboardHintOptions = {}) {
@@ -127,6 +133,42 @@ describe('useKeyboardHint', () => {
     },
   );
 
+  it('dismisses only the hint on Escape, keeping focus and the enclosing layer', () => {
+    const onEscape = vi.fn();
+    render(<EscapeLayer onEscape={onEscape} />);
+    const first = screen.getByRole('tab', {name: 'One'});
+    act(() => first.focus());
+    expect(shim.showPopover).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(first, {key: 'Escape'});
+
+    expect(shim.hidePopover).toHaveBeenCalledTimes(1);
+    expect(first).toHaveFocus();
+    expect(onEscape).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(first, {key: 'Escape'});
+
+    expect(onEscape).toHaveBeenCalledTimes(1);
+  });
+
+  it('dismisses a visible hint when it becomes disabled', () => {
+    const {rerender} = renderHarness();
+    fireEvent.focus(screen.getByRole('tab', {name: 'One'}));
+
+    rerender(<Harness isEnabled={false} />);
+
+    expect(shim.hidePopover).toHaveBeenCalledTimes(1);
+  });
+
+  it('still shows the hint once a widget that started disabled is enabled', () => {
+    const {rerender} = renderHarness({isEnabled: false});
+
+    rerender(<Harness isEnabled />);
+    fireEvent.focus(screen.getByRole('tab', {name: 'One'}));
+
+    expect(shim.showPopover).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves the hint up for non-arrow keys', () => {
     renderHarness();
     fireEvent.focus(screen.getByRole('tab', {name: 'One'}));
@@ -182,6 +224,15 @@ describe('useKeyboardHint', () => {
 
     afterEach(() => {
       vi.useRealTimers();
+    });
+
+    it('has no time limit by default', () => {
+      renderHarness();
+      fireEvent.focus(screen.getByRole('tab', {name: 'One'}));
+
+      vi.advanceTimersByTime(60_000);
+
+      expect(shim.hidePopover).not.toHaveBeenCalled();
     });
 
     it('dismisses the hint after the timeout elapses', () => {

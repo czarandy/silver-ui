@@ -167,7 +167,8 @@ function ClipboardDemo(): React.JSX.Element {
 /**
  * `useClipboard` gives custom copy affordances the same copied-state timing and
  * accessible announcements as `CopyButton`. `copy` resolves to `false` instead
- * of throwing when the Clipboard API is unavailable or rejects the write.
+ * of throwing when neither the Clipboard API nor the browser's legacy copy
+ * command can write the value.
  */
 export const Clipboard: Story = {
   render: () => <ClipboardDemo />,
@@ -303,7 +304,7 @@ function KeyboardHintDemo(): React.JSX.Element {
       <Text type="supporting">
         Tab into the toolbar to see the hint. It appears only for keyboard
         focus, so clicking a command never surfaces it, and it dismisses on the
-        first arrow press, after three seconds, or when focus leaves.
+        first arrow press, on Escape, or when focus leaves.
       </Text>
       <Text type="supporting">
         Reload the story to see it again — a hint teaches once per instance.

@@ -1,12 +1,16 @@
 'use client';
 
-import type {CSSProperties, ReactNode, Ref} from 'react';
+import type {CSSProperties, HTMLAttributes, ReactNode, Ref} from 'react';
 import {tableRecipe} from 'components/Table/Table.recipe';
 import {useTableContext} from 'components/Table/TableContext';
 import {useTableSection} from 'internal/TableSectionContext';
 import {cx} from 'utils/cx';
 
-export interface TableRowProps {
+export interface TableRowProps extends HTMLAttributes<HTMLTableRowElement> {
+  /**
+   * Custom data attributes applied to the tr.
+   */
+  [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
   /**
    * Cell elements rendered inside the row.
    */
@@ -40,6 +44,7 @@ export function TableRow({
   'data-testid': dataTestId,
   ref,
   style,
+  ...htmlProps
 }: TableRowProps): React.JSX.Element {
   const context = useTableContext();
   const isBodyRow = useTableSection() === 'body';
@@ -50,6 +55,7 @@ export function TableRow({
 
   return (
     <tr
+      {...htmlProps}
       className={cx(classes.row, className)}
       data-part="row"
       data-testid={dataTestId}
