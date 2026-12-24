@@ -240,8 +240,11 @@ export function DateInput({
   const isReadOnly =
     !isDisabled && (isReadOnlyFromProps || fieldset?.isReadOnly === true);
 
-  if ((isDisabled || isReadOnly) && (isOpen || pendingInput != null)) {
+  if ((isDisabled || isReadOnly) && isOpen) {
     setIsOpen(false);
+  }
+  // Disabling a focused input blurs it, which settles the typed text instead.
+  if (isReadOnly && pendingInput != null) {
     setPendingInput(null);
   }
 
