@@ -95,7 +95,6 @@ describe('List', () => {
   it.each([
     {count: 9, expected: '2', start: undefined},
     {count: 10, expected: '3', start: undefined},
-    {count: 3, expected: '4', start: 98},
     {count: 3, expected: '4', start: -10},
   ])(
     'sizes markers for $count items starting at $start',

@@ -135,22 +135,9 @@ describe('List edgeCompensation', () => {
 });
 
 describe('List decimal markers', () => {
-  // The marker text is generated content, which has no box to query. Shrinking
-  // the slot to its content gives the text's own width, and the slot's end
-  // alignment places it against the slot's inline end.
-  function markerOf(label: string): {
-    align: string;
-    slot: DOMRect;
-    textWidth: number;
-  } {
+  function markerOf(label: string): HTMLElement {
     // eslint-disable-next-line testing-library/no-node-access -- the marker is presentational, so there is no query for it
-    const marker = assertNonNull(itemOf(label).querySelector('span'));
-    const slot = boxOf(marker);
-    const align = getComputedStyle(marker).textAlign;
-    marker.style.minWidth = '0';
-    const textWidth = boxOf(marker).width;
-    marker.style.minWidth = '';
-    return {align, slot, textWidth};
+    return assertNonNull(itemOf(label).querySelector('span'));
   }
 
   it.each([
@@ -169,14 +156,13 @@ describe('List decimal markers', () => {
         </List>,
       );
 
-      const first = markerOf(labels[0]);
+      const end = boxOf(markerOf(labels[0])).right;
       for (const label of labels) {
-        const {align, slot, textWidth} = markerOf(label);
-        expect(align).toBe('end');
-        expect(textWidth).toBeGreaterThan(0);
-        expect(textWidth).toBeLessThanOrEqual(first.slot.width);
-        expect(slot.right).toBeCloseTo(first.slot.right);
-        expect(slot.right).toBeLessThan(boxOf(screen.getByText(label)).left);
+        const marker = markerOf(label);
+        expect(getComputedStyle(marker).textAlign).toBe('end');
+        expect(marker.scrollWidth).toBeLessThanOrEqual(marker.clientWidth);
+        expect(boxOf(marker).right).toBeCloseTo(end);
+        expect(end).toBeLessThan(boxOf(screen.getByText(label)).left);
       }
     },
   );

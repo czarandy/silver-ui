@@ -22,6 +22,8 @@ type ListStyleVariables = CSSProperties & {'--list-marker-ch'?: number};
 /**
  * Width of the widest marker in an ordered list, in `ch`: its digits (and
  * minus sign) plus one for the period.
+ * Counts direct children only: items inside a fragment or wrapper component
+ * count as one.
  */
 function getMarkerCh(children: ReactNode, start: number): number {
   // eslint-disable-next-line @eslint-react/no-children-to-array -- only counts the items; unlike Children.count, it skips null and boolean children
