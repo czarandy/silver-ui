@@ -83,10 +83,16 @@ export interface AlertDialogProps {
   width?: SizeValue;
 }
 
-/**
- * A modal confirmation dialog for destructive or irreversible actions.
- */
-export function AlertDialog({
+interface AlertDialogBaseProps extends AlertDialogProps {
+  /**
+   * Changing this allows the action to run again, as `useAlertDialog` does when
+   * `show()` replaces the contents of an open dialog.
+   * @default 0
+   */
+  revision?: number;
+}
+
+export function AlertDialogBase({
   actionLabel,
   actionVariant = 'destructive',
   cancelLabel = 'Cancel',
@@ -98,10 +104,11 @@ export function AlertDialog({
   onAction,
   onOpenChange,
   ref,
+  revision = 0,
   style,
   title,
   width = 400,
-}: AlertDialogProps): React.JSX.Element | null {
+}: AlertDialogBaseProps): React.JSX.Element {
   /**
    * Synchronous guard against rapid double-invocation of onAction.
    * The ref flips immediately on the first call — before React can
@@ -110,17 +117,13 @@ export function AlertDialog({
    */
   const actionFiredRef = useRef(false);
 
+  // Re-arm on open rather than on close: the button stays clickable while the
+  // dialog animates out.
   useEffect(() => {
-    if (!isActionLoading) {
+    if (isOpen && !isActionLoading) {
       actionFiredRef.current = false;
     }
-  }, [isActionLoading]);
-
-  useEffect(() => {
-    if (!isOpen) {
-      actionFiredRef.current = false;
-    }
-  }, [isOpen]);
+  }, [isActionLoading, isOpen, revision]);
 
   const handleAction = useCallback(() => {
     if (actionFiredRef.current) {
@@ -174,6 +177,15 @@ export function AlertDialog({
       />
     </Dialog>
   );
+}
+
+AlertDialogBase.displayName = 'AlertDialogBase';
+
+/**
+ * A modal confirmation dialog for destructive or irreversible actions.
+ */
+export function AlertDialog(props: AlertDialogProps): React.JSX.Element {
+  return <AlertDialogBase {...props} />;
 }
 
 AlertDialog.displayName = 'AlertDialog';

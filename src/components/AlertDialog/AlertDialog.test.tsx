@@ -1,5 +1,6 @@
-import {render, screen, waitFor} from '@testing-library/react';
+import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {useState} from 'react';
 import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {AlertDialog} from 'components/AlertDialog/AlertDialog';
 import {useAlertDialog} from 'components/AlertDialog/useAlertDialog';
@@ -267,6 +268,101 @@ describe('AlertDialog', () => {
     expect(
       screen.queryByRole('alertdialog', {name: 'Delete item'}),
     ).not.toBeInTheDocument();
+  });
+
+  it('ignores a second click on the action while closing, but not after reopening', async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+
+    function Fixture(): React.JSX.Element {
+      const [isOpen, setIsOpen] = useState(true);
+      return (
+        <>
+          <Button label="Reopen" onClick={() => setIsOpen(true)} />
+          <AlertDialog
+            actionLabel="Delete"
+            description="This cannot be undone."
+            isOpen={isOpen}
+            onAction={() => {
+              onAction();
+              setIsOpen(false);
+            }}
+            onOpenChange={setIsOpen}
+            title="Delete item?"
+          />
+        </>
+      );
+    }
+
+    render(<Fixture />);
+    const action = screen.getByRole('button', {name: 'Delete'});
+    await user.click(action);
+    // The closing dialog keeps its button until the exit animation ends.
+    fireEvent.click(action);
+    expect(onAction).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', {name: 'Reopen'}));
+    await user.click(screen.getByRole('button', {name: 'Delete'}));
+    expect(onAction).toHaveBeenCalledTimes(2);
+  });
+
+  it('runs the action again after loading ends', async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    const renderDialog = (isActionLoading: boolean) => (
+      <AlertDialog
+        actionLabel="Delete"
+        description="This cannot be undone."
+        isActionLoading={isActionLoading}
+        isOpen
+        onAction={onAction}
+        onOpenChange={() => {}}
+        title="Delete item?"
+      />
+    );
+    const {rerender} = render(renderDialog(false));
+    await user.click(screen.getByRole('button', {name: 'Delete'}));
+    rerender(renderDialog(true));
+    rerender(renderDialog(false));
+    await user.click(screen.getByRole('button', {name: 'Delete'}));
+    expect(onAction).toHaveBeenCalledTimes(2);
+  });
+
+  it("runs the action of a dialog shown from another dialog's action", async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+
+    function Fixture(): React.JSX.Element {
+      const alert = useAlertDialog();
+      return (
+        <>
+          <Button
+            label="Open"
+            onClick={() =>
+              alert.show({
+                actionLabel: 'Delete',
+                description: 'Delete this?',
+                onAction: () =>
+                  alert.show({
+                    actionLabel: 'Delete everything',
+                    description: 'This also deletes its history.',
+                    onAction: onConfirm,
+                    title: 'Are you sure?',
+                  }),
+                title: 'Delete item?',
+              })
+            }
+          />
+          {alert.element}
+        </>
+      );
+    }
+
+    render(<Fixture />);
+    await user.click(screen.getByRole('button', {name: 'Open'}));
+    await user.click(screen.getByRole('button', {name: 'Delete'}));
+    await user.click(screen.getByRole('button', {name: 'Delete everything'}));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
   it('forwards className and style to the dialog', () => {

@@ -2,7 +2,7 @@
 
 import {useCallback, useState, type ReactNode} from 'react';
 import {
-  AlertDialog,
+  AlertDialogBase,
   type AlertDialogProps,
 } from 'components/AlertDialog/AlertDialog';
 
@@ -34,8 +34,11 @@ export function useAlertDialog(): UseAlertDialogReturn {
   const [isOpen, setIsOpen] = useState(false);
   const [options, setOptions] = useState<AlertDialogOptions | null>(null);
 
+  const [revision, setRevision] = useState(0);
+
   const show = useCallback((nextOptions: AlertDialogOptions) => {
     setOptions(nextOptions);
+    setRevision(previous => previous + 1);
     setIsOpen(true);
   }, []);
   const hide = useCallback(() => {
@@ -45,7 +48,12 @@ export function useAlertDialog(): UseAlertDialogReturn {
 
   const element: ReactNode =
     options == null ? null : (
-      <AlertDialog {...options} isOpen={isOpen} onOpenChange={setIsOpen} />
+      <AlertDialogBase
+        {...options}
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
+        revision={revision}
+      />
     );
 
   return {element, hide, isOpen, show};
