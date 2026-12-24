@@ -441,9 +441,9 @@ export function MultiSelect({
   } = useSelectListbox({
     description,
     hasEntriesOnFocus,
+    hasSearch,
     isDisabled,
     getTypeaheadActiveValue: () => typeaheadValueRef.current,
-    isHighlightClearedOnCommit: false,
     isLoading,
     isReadOnly,
     isOpen,

@@ -192,10 +192,12 @@ describe('trigger focus', () => {
 
       expect(trigger.matches(':focus-visible')).toBe(false);
       const apple = screen.getByRole('option', {name: 'Apple'});
+      const banana = screen.getByRole('option', {name: 'Banana'});
+      expect(trigger).toHaveAttribute('aria-activedescendant', apple.id);
       await act(async () => {
         await browserUser.keyboard('{ArrowDown}');
       });
-      expect(trigger).toHaveAttribute('aria-activedescendant', apple.id);
+      expect(trigger).toHaveAttribute('aria-activedescendant', banana.id);
       await act(async () => {
         await browserUser.keyboard('{Enter}');
         if (component === 'MultiSelect') {
@@ -204,7 +206,7 @@ describe('trigger focus', () => {
       });
       expect(onChange).toHaveBeenCalledTimes(1);
       expect(onChange.mock.calls[0][0]).toEqual(
-        component === 'Select' ? 'Apple' : ['Apple'],
+        component === 'Select' ? 'Banana' : ['Banana'],
       );
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
       expect(trigger).toHaveFocus();
@@ -420,7 +422,7 @@ describe('focus on dismiss', () => {
     await press('{ArrowDown}');
     expect(trigger).toHaveAttribute(
       'aria-activedescendant',
-      screen.getByRole('option', {name: 'Apple'}).id,
+      screen.getByRole('option', {name: 'Banana'}).id,
     );
   });
   it('keeps the MultiSelect keyboard target after clicking an option', async () => {
@@ -434,5 +436,51 @@ describe('focus on dismiss', () => {
       'aria-activedescendant',
       screen.getByRole('option', {name: 'Banana'}).id,
     );
+  });
+});
+
+describe.each(['Select', 'MultiSelect'])('%s highlight on open', kind => {
+  const options = Array.from({length: 60}, (_, index) => `Option ${index + 1}`);
+
+  function renderField(value: string | null, onChange = vi.fn()): void {
+    const common = {label: 'Field', onChange, options};
+    render(
+      kind === 'Select' ? (
+        <Select {...common} value={value} />
+      ) : (
+        <MultiSelect {...common} value={value == null ? [] : [value]} />
+      ),
+    );
+  }
+
+  it('does not commit while the Enter that opened the list is held', async () => {
+    const onChange = vi.fn();
+    renderField(null, onChange);
+    const trigger = screen.getByRole('combobox', {name: 'Field'});
+    act(() => trigger.focus());
+    await act(async () => {
+      await browserUser.keyboard('{Enter>4/}');
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(onChange).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await browserUser.keyboard('{Enter}');
+    });
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it('scrolls the selected option into view', async () => {
+    renderField('Option 50');
+    const trigger = screen.getByRole('combobox', {name: 'Field'});
+    await act(async () => {
+      await browserUser.click(trigger);
+    });
+    const list = screen.getByRole('listbox').getBoundingClientRect();
+    const option = screen
+      .getByRole('option', {name: 'Option 50'})
+      .getBoundingClientRect();
+    expect(option.top).toBeGreaterThanOrEqual(list.top - 1);
+    expect(option.bottom).toBeLessThanOrEqual(list.bottom + 1);
   });
 });

@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useMemo,
   useState,
   type Dispatch,
@@ -10,6 +11,7 @@ import {
 } from 'react';
 import {resolveListboxKeyAction} from 'internal/listboxKeyboard';
 import {scrollOptionIntoView} from 'internal/scrollOptionIntoView';
+import useLatest from 'internal/useLatest';
 
 export type ListboxNavigationOption = {
   isDisabled?: boolean;
@@ -17,9 +19,13 @@ export type ListboxNavigationOption = {
 };
 
 export type UseListboxNavigationOptions = {
-  shouldClearOnCommit?: boolean;
   inputId: string;
   isDisabled?: boolean;
+  /**
+   * Whether every way of opening the listbox highlights an option, rather than
+   * only the arrow keys.
+   */
+  isHighlightedOnOpen?: boolean;
   isOpen: boolean;
   onCommit: (value: string) => void;
   onOpenChange: (isOpen: boolean) => void;
@@ -40,12 +46,12 @@ export type UseListboxNavigationResult = {
 export function useListboxNavigation({
   inputId,
   isDisabled = false,
+  isHighlightedOnOpen = false,
   isOpen,
   onCommit,
   onOpenChange,
   options,
   selectedValues,
-  shouldClearOnCommit = true,
 }: UseListboxNavigationOptions): UseListboxNavigationResult {
   const [storedHighlightedValue, setStoredHighlightedValue] = useState<
     string | null
@@ -106,6 +112,27 @@ export function useListboxNavigation({
     [enabledOptions, getEdgeHighlight, selectedValues],
   );
 
+  // The listbox can open and close without going through this hook (a click, a
+  // light dismiss), so the highlight follows `isOpen` itself. An arrow key that
+  // opened the listbox has already picked its own highlight.
+  const [wasOpen, setWasOpen] = useState(false);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (!isOpen) {
+      setStoredHighlightedValue(null);
+    } else if (isHighlightedOnOpen && storedHighlightedValue == null) {
+      setStoredHighlightedValue(getInitialHighlight('first'));
+    }
+  }
+
+  // Only on open: later moves scroll themselves, and hovering must not scroll.
+  const latestActiveDescendantId = useLatest(activeDescendantId);
+  useEffect(() => {
+    if (isOpen) {
+      scrollOptionIntoView(latestActiveDescendantId.current);
+    }
+  }, [isOpen, latestActiveDescendantId]);
+
   const getNextHighlight = useCallback(
     (currentValue: string | null, direction: 1 | -1): string | null => {
       if (enabledOptions.length === 0) {
@@ -164,9 +191,9 @@ export function useListboxNavigation({
             return;
           }
           event.preventDefault();
-          onCommit(highlightedValue);
-          if (shouldClearOnCommit) {
-            setStoredHighlightedValue(null);
+          // Holding the Enter that opened the listbox must not also commit.
+          if (!event.repeat) {
+            onCommit(highlightedValue);
           }
           return;
         }
@@ -182,7 +209,6 @@ export function useListboxNavigation({
       onCommit,
       onOpenChange,
       scrollHighlightIntoView,
-      shouldClearOnCommit,
     ],
   );
 
