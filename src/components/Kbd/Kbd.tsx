@@ -30,8 +30,10 @@ export interface KbdProps {
   /**
    * Keyboard shortcut string. Use "+" to separate keys.
    *
-   * Special keys: mod, ctrl, alt, shift, enter, backspace, escape, tab, up,
-   * down, left, right, plus.
+   * Special keys: mod, ctrl, alt, shift, meta, enter, backspace, escape, tab,
+   * up, down, left, right, plus.
+   *
+   * Modifiers render as symbols on Apple platforms and as text elsewhere.
    */
   keys: string;
   /**
@@ -51,18 +53,28 @@ export interface KbdProps {
 }
 
 const keyDisplay = new Map<string, string>([
-  ['alt', '⌥'],
+  ['alt', 'Alt'],
   ['backspace', '⌫'],
-  ['ctrl', '⌃'],
+  ['ctrl', 'Ctrl'],
   ['down', '↓'],
   ['enter', '↵'],
   ['escape', 'Esc'],
   ['left', '←'],
+  ['meta', 'Win'],
+  ['mod', 'Ctrl'],
   ['plus', '+'],
   ['right', '→'],
-  ['shift', '⇧'],
+  ['shift', 'Shift'],
   ['tab', '⇥'],
   ['up', '↑'],
+]);
+
+const appleKeyDisplay = new Map<string, string>([
+  ['alt', '⌥'],
+  ['ctrl', '⌃'],
+  ['meta', '⌘'],
+  ['mod', '⌘'],
+  ['shift', '⇧'],
 ]);
 
 const keyLabel = new Map<string, string>([
@@ -73,11 +85,18 @@ const keyLabel = new Map<string, string>([
   ['enter', 'Enter'],
   ['escape', 'Escape'],
   ['left', 'Left Arrow'],
+  ['meta', 'Windows'],
+  ['mod', 'Control'],
   ['plus', 'Plus'],
   ['right', 'Right Arrow'],
   ['shift', 'Shift'],
   ['tab', 'Tab'],
   ['up', 'Up Arrow'],
+]);
+
+const appleKeyLabel = new Map<string, string>([
+  ['meta', 'Command'],
+  ['mod', 'Command'],
 ]);
 
 const subscribePlatform = (): (() => void) => () => {};
@@ -95,17 +114,19 @@ function useIsMac(): boolean {
 }
 
 function getKeyDisplay(key: string, isMac: boolean): string {
-  if (key === 'mod') {
-    return isMac ? '⌘' : 'Ctrl';
-  }
-  return keyDisplay.get(key) ?? key.toUpperCase();
+  return (
+    (isMac ? appleKeyDisplay.get(key) : undefined) ??
+    keyDisplay.get(key) ??
+    key.toUpperCase()
+  );
 }
 
 function getKeyLabel(key: string, isMac: boolean): string {
-  if (key === 'mod') {
-    return isMac ? 'Command' : 'Control';
-  }
-  return keyLabel.get(key) ?? key.toUpperCase();
+  return (
+    (isMac ? appleKeyLabel.get(key) : undefined) ??
+    keyLabel.get(key) ??
+    key.toUpperCase()
+  );
 }
 
 /**

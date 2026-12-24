@@ -76,9 +76,10 @@ export const AllSpecialKeys: Story = {
     <div className={styles.list}>
       {[
         ['mod', 'mod (⌘ on Mac, Ctrl elsewhere)'],
-        ['ctrl', 'ctrl'],
-        ['alt', 'alt'],
-        ['shift', 'shift'],
+        ['ctrl', 'ctrl (⌃ on Mac, Ctrl elsewhere)'],
+        ['alt', 'alt (⌥ on Mac, Alt elsewhere)'],
+        ['shift', 'shift (⇧ on Mac, Shift elsewhere)'],
+        ['meta', 'meta (⌘ on Mac, Win elsewhere)'],
         ['enter', 'enter'],
         ['backspace', 'backspace'],
         ['escape', 'escape'],
@@ -133,7 +134,7 @@ export const PlatformAdaptive: Story = {
     docs: {
       description: {
         story:
-          'The `mod` key renders as ⌘ (Command) on Mac and Ctrl on other platforms.',
+          'The `mod` key renders as ⌘ (Command) on Mac and Ctrl on other platforms. The other modifiers also render as symbols on Mac and as text elsewhere.',
       },
     },
   },
