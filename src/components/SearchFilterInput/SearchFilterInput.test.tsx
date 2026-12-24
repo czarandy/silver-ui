@@ -811,6 +811,64 @@ describe('edit popover focus', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('clears the value when a group operator changes to a different type', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SearchFilterInput
+        config={{
+          fields: [
+            {
+              key: 'group',
+              label: 'Group',
+              operators: [
+                {key: 'and', label: 'All of', value: {type: 'nested'}},
+                {key: 'contains', label: 'contains', value: {type: 'string'}},
+              ],
+            },
+          ],
+          name: 'MixedOperatorTestConfig',
+        }}
+        filters={[
+          {field: 'group', operator: 'and', value: {type: 'nested', value: []}},
+        ]}
+        onChange={onChange}
+      />,
+    );
+
+    await user.click(screen.getByText(/Group/));
+    await user.click(
+      await screen.findByRole('combobox', {name: 'Group operator'}),
+    );
+    await user.click(screen.getByRole('option', {name: 'contains'}));
+
+    expect(screen.getByRole('button', {name: 'Apply'})).toBeDisabled();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps the value when the current field is picked again', async () => {
+    const user = userEvent.setup();
+    render(
+      <SearchFilterInput
+        config={config}
+        filters={[
+          {
+            field: 'name',
+            operator: 'contains',
+            value: {type: 'string', value: 'John'},
+          },
+        ]}
+        onChange={() => {}}
+      />,
+    );
+
+    await user.click(screen.getByText(/Name/));
+    await user.click(await screen.findByRole('combobox', {name: 'Field'}));
+    await user.click(screen.getByRole('option', {name: 'Name'}));
+
+    expect(screen.getByDisplayValue('John')).toBeInTheDocument();
+  });
+
   it('preserves a changed group operator when a nested sub-filter is edited', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
