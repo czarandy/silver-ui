@@ -206,8 +206,8 @@ export function AppShell({
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const hasTopNav = isNonEmptyReactNode(topNav);
   const hasSideNav = isNonEmptyReactNode(sideNav);
-  const topNavPresence = useSlotPresence(hasTopNav);
-  const sideNavPresence = useSlotPresence(hasSideNav);
+  const topNavPresence = useSlotPresence();
+  const sideNavPresence = useSlotPresence();
   const hasTopNavContent = hasTopNav && topNavPresence.hasContent;
   const hasSideNavContent = hasSideNav && sideNavPresence.hasContent;
   const hasNavContent = hasTopNavContent || hasSideNavContent;

@@ -17,16 +17,15 @@ function hasChildContent(element: HTMLElement): boolean {
 }
 
 /**
- * Whether a slot renders anything, which its node alone cannot say: a component
- * may render null. While the slot is unmounted this keeps the last known
- * answer, since the content may be about to mount elsewhere (AppShell moves it
- * when crossing the mobile breakpoint).
+ * Whether a slot's component actually rendered something; it may return null.
+ * Assumes so until measured, and keeps the last answer while the slot is
+ * unmounted, since AppShell moves slots when crossing the mobile breakpoint.
  */
-export function useSlotPresence(initialValue = false): {
+export function useSlotPresence(): {
   hasContent: boolean;
   ref: RefCallback<HTMLDivElement>;
 } {
-  const [hasContent, setHasContent] = useState(initialValue);
+  const [hasContent, setHasContent] = useState(true);
 
   const ref = useCallback((node: HTMLDivElement | null) => {
     if (node == null) {

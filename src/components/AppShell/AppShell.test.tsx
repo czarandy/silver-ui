@@ -435,18 +435,32 @@ describe('AppShell', () => {
     });
   });
 
-  it('drops the menu toggle when the navigation is removed on mobile', () => {
+  it('follows the side nav being added and removed on mobile', async () => {
     stubViewport(true);
-    const {rerender} = render(
-      <AppShell sideNav={sideNav} topNav={topNav}>
+    const example = (hasSideNav: boolean) => (
+      <AppShell
+        sideNav={hasSideNav ? sideNav : undefined}
+        topNav={
+          <TopNav
+            heading={<TopNavHeading heading="Silver" />}
+            label="Main navigation"
+          />
+        }>
         Content
-      </AppShell>,
+      </AppShell>
     );
+    const {rerender} = render(example(false));
     expect(
-      screen.getByRole('button', {name: /navigation/i}),
+      screen.queryByRole('button', {name: /navigation/i}),
+    ).not.toBeInTheDocument();
+
+    rerender(example(true));
+    await userEvent.click(screen.getByRole('button', {name: /navigation/i}));
+    expect(
+      within(screen.getByRole('dialog')).getByRole('link', {name: 'Home'}),
     ).toBeInTheDocument();
 
-    rerender(<AppShell>Content</AppShell>);
+    rerender(example(false));
     expect(
       screen.queryByRole('button', {name: /navigation/i}),
     ).not.toBeInTheDocument();
