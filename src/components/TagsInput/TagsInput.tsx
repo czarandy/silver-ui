@@ -396,6 +396,7 @@ export function TagsInput<T extends SearchableItem>({
   // focusable while the layer is still closed.
   const layer = useLayer({isLazy: false});
   const layerContentRef = useRef<HTMLDivElement>(null);
+  const valueRef = useLatest(value);
   const selectedIDsRef = useLatest(new Set(value.map(item => item.id)));
   const isAtMax = maxEntries != null && value.length >= maxEntries;
   const isAtMaxRef = useLatest(isAtMax);
@@ -456,17 +457,21 @@ export function TagsInput<T extends SearchableItem>({
   );
 
   // The "Create …" suggestion for the typed text, unless creation is off, the
-  // text is blank or declined, or a listed result already has that label.
+  // text is blank or declined, or it would duplicate a listed or selected item.
   const getCreateSuggestions = useCallback(
     (searchQuery: string, results: T[]): T[] => {
       const trimmedQuery = searchQuery.trim();
       if (!hasCreate || trimmedQuery === '' || isAtMaxRef.current) {
         return [];
       }
-      const existing = results.some(
+      const existing = [...valueRef.current, ...results].some(
         item => item.label.toLowerCase() === trimmedQuery.toLowerCase(),
       );
-      if (existing || buildCreatedItem(searchQuery) == null) {
+      if (existing) {
+        return [];
+      }
+      const createdItem = buildCreatedItem(searchQuery);
+      if (createdItem == null || selectedIDsRef.current.has(createdItem.id)) {
         return [];
       }
       return [
@@ -509,7 +514,6 @@ export function TagsInput<T extends SearchableItem>({
     [isReadOnly],
   );
 
-  const valueRef = useLatest(value);
   const onChangeRef = useLatest(onChange);
 
   const removeItem = useCallback(
@@ -713,9 +717,12 @@ export function TagsInput<T extends SearchableItem>({
                 ? String(item.auxiliaryData.value)
                 : item.label;
             const createdItem = buildCreatedItem(rawValue);
-            // The search leaves out the suggestion for declined text, so this
-            // only guards a `createItem` that changed its answer since.
-            if (createdItem == null) {
+            // No suggestion is offered for declined text or a selected item, so
+            // this only guards a `createItem` that changed its answer since.
+            if (
+              createdItem == null ||
+              selectedIDsRef.current.has(createdItem.id)
+            ) {
               return;
             }
             onChangeRef.current([...valueRef.current, createdItem], {
