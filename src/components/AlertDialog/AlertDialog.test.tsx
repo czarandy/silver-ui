@@ -1,4 +1,4 @@
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {useState} from 'react';
 import {beforeAll, describe, expect, it, vi} from 'vitest';
@@ -20,6 +20,36 @@ beforeAll(() => {
     },
   });
 });
+
+function ChainedAlerts({
+  onConfirm,
+}: {
+  onConfirm: () => void;
+}): React.JSX.Element {
+  const alert = useAlertDialog();
+  return (
+    <>
+      <Button
+        label="Open"
+        onClick={() =>
+          alert.show({
+            actionLabel: 'Delete',
+            description: 'Delete this?',
+            onAction: () =>
+              alert.show({
+                actionLabel: 'Delete everything',
+                description: 'This also deletes its history.',
+                onAction: onConfirm,
+                title: 'Are you sure?',
+              }),
+            title: 'Delete item?',
+          })
+        }
+      />
+      {alert.element}
+    </>
+  );
+}
 
 describe('AlertDialog', () => {
   it('renders an alertdialog with actions', async () => {
@@ -328,41 +358,31 @@ describe('AlertDialog', () => {
     expect(onAction).toHaveBeenCalledTimes(2);
   });
 
-  it("runs the action of a dialog shown from another dialog's action", async () => {
+  it('ignores a double-click that lands on the action of a chained dialog', async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();
-
-    function Fixture(): React.JSX.Element {
-      const alert = useAlertDialog();
-      return (
-        <>
-          <Button
-            label="Open"
-            onClick={() =>
-              alert.show({
-                actionLabel: 'Delete',
-                description: 'Delete this?',
-                onAction: () =>
-                  alert.show({
-                    actionLabel: 'Delete everything',
-                    description: 'This also deletes its history.',
-                    onAction: onConfirm,
-                    title: 'Are you sure?',
-                  }),
-                title: 'Delete item?',
-              })
-            }
-          />
-          {alert.element}
-        </>
-      );
-    }
-
-    render(<Fixture />);
+    render(<ChainedAlerts onConfirm={onConfirm} />);
     await user.click(screen.getByRole('button', {name: 'Open'}));
-    await user.click(screen.getByRole('button', {name: 'Delete'}));
+    await user.dblClick(screen.getByRole('button', {name: 'Delete'}));
+    expect(onConfirm).not.toHaveBeenCalled();
+
     await user.click(screen.getByRole('button', {name: 'Delete everything'}));
     expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves focus to Cancel when an action opens a chained dialog', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    render(<ChainedAlerts onConfirm={onConfirm} />);
+    await user.click(screen.getByRole('button', {name: 'Open'}));
+    act(() => screen.getByRole('button', {name: 'Delete'}).focus());
+    await user.keyboard('{Enter}');
+
+    expect(
+      screen.getByRole('alertdialog', {name: 'Are you sure?'}),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'Cancel'})).toHaveFocus();
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it('forwards className and style to the dialog', () => {

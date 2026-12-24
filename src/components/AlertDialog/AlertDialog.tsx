@@ -1,10 +1,10 @@
 'use client';
 
 import {
-  useCallback,
   useEffect,
   useRef,
   type CSSProperties,
+  type MouseEvent,
   type Ref,
 } from 'react';
 import {Button} from 'components/Button';
@@ -85,11 +85,10 @@ export interface AlertDialogProps {
 
 interface AlertDialogBaseProps extends AlertDialogProps {
   /**
-   * Changing this allows the action to run again, as `useAlertDialog` does when
-   * `show()` replaces the contents of an open dialog.
-   * @default 0
+   * Changing this treats the contents as a new dialog, as `useAlertDialog` does
+   * when `show()` replaces the contents of an open one.
    */
-  revision?: number;
+  revision?: unknown;
 }
 
 export function AlertDialogBase({
@@ -104,7 +103,7 @@ export function AlertDialogBase({
   onAction,
   onOpenChange,
   ref,
-  revision = 0,
+  revision,
   style,
   title,
   width = 400,
@@ -116,22 +115,32 @@ export function AlertDialogBase({
    * in the same event-loop tick is ignored.
    */
   const actionFiredRef = useRef(false);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const revisionRef = useRef(revision);
 
   // Re-arm on open rather than on close: the button stays clickable while the
   // dialog animates out.
   useEffect(() => {
-    if (isOpen && !isActionLoading) {
-      actionFiredRef.current = false;
+    if (!isOpen || isActionLoading) {
+      return;
     }
+    // The action was replaced by another one, so don't leave focus on it: a
+    // repeated Enter would confirm something the user hasn't read.
+    if (actionFiredRef.current && revisionRef.current !== revision) {
+      cancelRef.current?.focus();
+    }
+    actionFiredRef.current = false;
+    revisionRef.current = revision;
   }, [isActionLoading, isOpen, revision]);
 
-  const handleAction = useCallback(() => {
-    if (actionFiredRef.current) {
+  const handleAction = (event: MouseEvent) => {
+    // The second click of a double-click may land on a replaced action.
+    if (actionFiredRef.current || event.detail > 1) {
       return;
     }
     actionFiredRef.current = true;
     onAction();
-  }, [onAction]);
+  };
 
   return (
     <Dialog
@@ -167,6 +176,7 @@ export function AlertDialogBase({
                 data-autofocus="true"
                 label={cancelLabel}
                 onClick={() => onOpenChange(false)}
+                ref={cancelRef}
                 variant="ghost"
               />
             }
