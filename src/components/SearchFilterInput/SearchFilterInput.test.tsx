@@ -64,6 +64,25 @@ const emptyOperatorConfig = {
 } as const satisfies SearchFilterInputConfig;
 
 describe('SearchFilterInput', () => {
+  it('does not mark a button in the field as the editor trigger', () => {
+    render(
+      <SearchFilterInput
+        config={config}
+        filters={[
+          {
+            field: 'name',
+            operator: 'contains',
+            value: {type: 'string', value: 'John'},
+          },
+        ]}
+        onChange={() => {}}
+      />,
+    );
+    for (const button of screen.getAllByRole('button')) {
+      expect(button).not.toHaveAttribute('aria-haspopup');
+    }
+  });
+
   it.each([
     ['built-in', undefined],
     ['explicit', {string: {Tag: SearchFilterInputTag}}],

@@ -613,6 +613,8 @@ export function SearchFilterInput({
         hasAutoFocus={false}
         hasCloseButton={false}
         isDismissable={false}
+        // The anchor only positions the editor; its buttons are not triggers.
+        isEnabled={false}
         isOpen={popoverState.type !== 'idle'}
         onOpenChange={isOpen => {
           if (!isOpen) {
