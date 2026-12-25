@@ -167,8 +167,8 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
   // - The focus a close hands straight back to the trigger -- the popover
   //   restores focus when it had taken it for an in-popover search field --
   //   which would immediately re-open the listbox. Closing therefore disarms
-  //   focus-to-open, and `handleTriggerBlur` re-arms it once focus has settled
-  //   outside the field.
+  //   focus-to-open. `rearmFocusOpenOnceSettled` runs on close and on blur, and
+  //   re-arms it once focus has settled outside the field.
   const isPointerPressRef = useRef(false);
   const openedOnFocusRef = useRef(false);
   const isFocusOpenAllowedRef = useRef(true);
@@ -189,18 +189,30 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
   const triggerRef = useRef<HTMLDivElement>(null);
   const previousIsOpenRef = useRef(isOpen);
 
+  const rearmFocusOpenOnceSettled = useCallback((): void => {
+    // Focus moving into the popover -- or being handed straight back by a close
+    // -- is not focus leaving the field. Waiting a frame lets the whole gesture
+    // settle (a click outside dismisses the listbox after the blur), so this
+    // only re-arms once focus really is somewhere else.
+    requestAnimationFrame(() => {
+      const {activeElement} = document;
+      if (
+        triggerRef.current?.contains(activeElement) !== true &&
+        activeElement?.closest('[popover]') == null
+      ) {
+        isFocusOpenAllowedRef.current = true;
+      }
+    });
+  }, []);
+
   useEffect(() => {
     if (previousIsOpenRef.current && !isOpen) {
+      isFocusOpenAllowedRef.current = false;
       // Light dismiss can finish after focus has already left the field.
-      const {activeElement, body} = document;
-      isFocusOpenAllowedRef.current =
-        activeElement != null &&
-        activeElement !== body &&
-        triggerRef.current?.contains(activeElement) !== true &&
-        activeElement.closest('[popover]') == null;
+      rearmFocusOpenOnceSettled();
     }
     previousIsOpenRef.current = isOpen;
-  }, [isOpen]);
+  }, [isOpen, rearmFocusOpenOnceSettled]);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listboxId = `${inputId}-listbox`;
   const selectableOptions = useMemo(
@@ -415,22 +427,6 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
     requestOpenChange,
   ]);
 
-  const handleTriggerBlur = useCallback((): void => {
-    // Focus moving into the popover -- or being handed straight back by a close
-    // -- is not focus leaving the field. Waiting a frame lets the whole gesture
-    // settle (a click outside dismisses the listbox after the blur), so this
-    // only re-arms once focus really is somewhere else.
-    requestAnimationFrame(() => {
-      const {activeElement} = document;
-      if (
-        triggerRef.current?.contains(activeElement) !== true &&
-        activeElement?.closest('[popover]') == null
-      ) {
-        isFocusOpenAllowedRef.current = true;
-      }
-    });
-  }, []);
-
   return {
     activeDescendantId,
     buttonRef,
@@ -441,7 +437,7 @@ export function useSelectListbox<TOption extends SelectListboxOptionData>({
     handleKeyboardNavigation,
     handleOptionClick,
     handleOptionMouseEnter,
-    handleTriggerBlur,
+    handleTriggerBlur: rearmFocusOpenOnceSettled,
     focusButton,
     handleTriggerClick,
     handleTriggerFocus,
