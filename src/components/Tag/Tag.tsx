@@ -3,6 +3,7 @@
 import {X} from 'lucide-react';
 import type {
   CSSProperties,
+  KeyboardEventHandler,
   MouseEvent,
   MouseEventHandler,
   ReactNode,
@@ -70,6 +71,10 @@ export interface TagProps {
    * Click handler.
    */
   onClick?: MouseEventHandler<HTMLElement>;
+  /**
+   * Keyboard handler for the tag's button action.
+   */
+  onKeyDown?: KeyboardEventHandler<HTMLElement>;
   /**
    * Called when the remove button is clicked. When provided, a remove button is shown.
    */
@@ -168,6 +173,7 @@ export function Tag({
   isLabelHidden = false,
   label,
   onClick,
+  onKeyDown,
   onRemove,
   ref,
   size = 'md',
@@ -241,7 +247,8 @@ export function Tag({
         <ActionElement
           className={classes.body}
           isDisabled={isDisabled}
-          onClick={onClick}>
+          onClick={onClick}
+          onKeyDown={onKeyDown}>
           <TagBody {...bodyProps} />
         </ActionElement>
         <RemoveButton
@@ -258,6 +265,7 @@ export function Tag({
         {...sharedProps}
         isDisabled={isDisabled}
         onClick={onClick}
+        onKeyDown={onKeyDown}
         ref={ref}>
         <TagBody {...bodyProps} />
       </ActionElement>
