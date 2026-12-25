@@ -68,6 +68,29 @@ describe('useChatNewMessages', () => {
     expect(result.current.hasNewMessages).toBe(false);
   });
 
+  it('flags a replaced last message, but not a removed one', () => {
+    const content = document.createElement('div');
+    appendMessage(content);
+    appendMessage(content);
+    const {rerender, result} = renderHook(
+      ({isLocked}: {isLocked: boolean}) => useChatNewMessages({isLocked}),
+      {initialProps: {isLocked: true}},
+    );
+    act(() => result.current.contentRef(content));
+    fireResize(content);
+    rerender({isLocked: false});
+
+    content.lastElementChild?.remove();
+    fireResize(content);
+    expect(result.current.hasNewMessages).toBe(false);
+
+    // For example, a typing placeholder that becomes the reply.
+    content.lastElementChild?.remove();
+    appendMessage(content);
+    fireResize(content);
+    expect(result.current.hasNewMessages).toBe(true);
+  });
+
   it('clears the flag when scrolling re-locks', () => {
     const content = document.createElement('div');
     const {rerender, result} = renderHook(
