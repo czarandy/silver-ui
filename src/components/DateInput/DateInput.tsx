@@ -240,16 +240,18 @@ export function DateInput({
   const isReadOnly =
     !isDisabled && (isReadOnlyFromProps || fieldset?.isReadOnly === true);
 
+  if ((isDisabled || isReadOnly) && isOpen) {
+    setIsOpen(false);
+  }
+  // Disabling a focused input blurs it, which settles the typed text instead.
+  if (isReadOnly && pendingInput != null) {
+    setPendingInput(null);
+  }
+
   useEffect(() => {
-    if (!isReadOnly) {
-      return;
+    if (isReadOnly) {
+      inputRef.current?.blur();
     }
-    inputRef.current?.blur();
-    const animationFrame = requestAnimationFrame(() => {
-      setIsOpen(false);
-      setPendingInput(null);
-    });
-    return () => cancelAnimationFrame(animationFrame);
   }, [isReadOnly]);
 
   const displayValue = pendingInput ?? formatDate(value, format);
