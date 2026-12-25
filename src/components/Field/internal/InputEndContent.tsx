@@ -8,6 +8,7 @@ import {inputStyles} from 'components/Field/inputStyles';
 import {getStatusIcon} from 'components/Field/inputUtils';
 import {Spinner} from 'components/Spinner';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+import {cx} from 'utils/cx';
 
 interface Props {
   clear?: {
@@ -45,11 +46,10 @@ export function InputEndContent({
       ) : null}
       {clear != null && (clear.isVisible || reserve) ? (
         <Button
-          className={
-            isNonEmptyReactNode(trailingContent)
-              ? undefined
-              : inputStyles.clearButton
-          }
+          className={cx(
+            inputStyles.iconButton,
+            !isNonEmptyReactNode(trailingContent) && inputStyles.clearButton,
+          )}
           icon={X}
           isDisabled={!clear.isVisible}
           isIconOnly

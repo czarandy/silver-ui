@@ -8,6 +8,7 @@ import {
 } from 'components/AutocompleteInput';
 import {DateInput} from 'components/DateInput/DateInput';
 import {DateRangeInput} from 'components/DateRangeInput/DateRangeInput';
+import {FileInput} from 'components/FileInput';
 import {InputGroup} from 'components/InputGroup';
 import {MultiSelect} from 'components/MultiSelect';
 import {NumberInput} from 'components/NumberInput/NumberInput';
@@ -17,6 +18,7 @@ import {
 } from 'components/SearchFilterInput';
 import {Select} from 'components/Select';
 import {TagsInput} from 'components/TagsInput';
+import {TextInput} from 'components/TextInput';
 import {TimeInput} from 'components/TimeInput/TimeInput';
 import {plainDateCreate} from 'internal/plainDate';
 import {Temporal} from 'internal/temporal';
@@ -231,6 +233,52 @@ describe('status icon', () => {
       expect(
         frame.getBoundingClientRect().right - getStatusIconRect(frame).right,
       ).toBeCloseTo(13, 0);
+    },
+  );
+});
+
+describe('sm height', () => {
+  const items = [{id: 'ada', label: 'Ada'}];
+  const source = createStaticSearchSource(items);
+  const shared = {...props, size: 'sm'} as const;
+  const fields: Record<string, React.ReactElement> = {
+    AutocompleteInput: (
+      <AutocompleteInput {...shared} searchSource={source} value={items[0]} />
+    ),
+    DateInput: <DateInput {...shared} value={start} />,
+    DateRangeInput: <DateRangeInput {...shared} value={range} />,
+    FileInput: (
+      <FileInput
+        label="Value"
+        onChange={() => {}}
+        size="sm"
+        value={new File([], 'ada.txt')}
+      />
+    ),
+    MultiSelect: <MultiSelect {...shared} options={['Ada']} value={['Ada']} />,
+    NumberInput: <NumberInput {...shared} value={42} />,
+    Select: <Select {...shared} options={['Ada']} value="Ada" />,
+    TagsInput: <TagsInput {...shared} searchSource={source} value={items} />,
+    TextInput: <TextInput {...shared} value="Ada" />,
+    TimeInput: <TimeInput {...shared} value={time} />,
+  };
+
+  it.each(Object.keys(fields))(
+    'is not stretched by the Clear button in %s',
+    name => {
+      render(fields[name]);
+      const clear = screen.getByRole('button', {name: 'Clear Value'});
+      // The bordered wrapper has no role, and Clear's depth in it varies.
+      let wrapper: HTMLElement = clear;
+      while (getComputedStyle(wrapper).borderTopWidth !== '1px') {
+        // eslint-disable-next-line testing-library/no-node-access
+        wrapper = wrapper.parentElement!;
+      }
+      const {height, top} = wrapper.getBoundingClientRect();
+      const button = clear.getBoundingClientRect();
+      expect(height).toBeCloseTo(28);
+      expect(button.height).toBeCloseTo(28);
+      expect(button.top).toBeCloseTo(top);
     },
   );
 });

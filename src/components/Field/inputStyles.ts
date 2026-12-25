@@ -121,7 +121,11 @@ export const inputRecipe = cva({
     {
       hasStartButton: true,
       size: 'sm',
-      css: {paddingInlineStart: '0'},
+      css: {
+        paddingInlineStart: '0',
+        // The button's popover anchor; see `inputStyles.iconButton`.
+        '& > :first-child': {marginBlock: '-0.5'},
+      },
     },
     {
       hasStartButton: true,
@@ -260,6 +264,13 @@ export const inputStyles = {
     marginInlineEnd: '-2',
   }),
   control: css(inputControlStyles),
+  /**
+   * For `sm` icon buttons inside an input wrapper. They are as tall as an `sm`
+   * wrapper, so its border and padding would make them stretch it.
+   */
+  iconButton: css({
+    marginBlock: '-0.5',
+  }),
   iconSlot: css({
     display: 'inline-flex',
     alignItems: 'center',
