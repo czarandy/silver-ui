@@ -1,4 +1,5 @@
 import {act, fireEvent, render, screen} from '@testing-library/react';
+import {useState} from 'react';
 import {describe, expect, it} from 'vitest';
 import {userEvent} from 'vitest/browser';
 import {TreeView} from 'components/TreeView/TreeView';
@@ -28,11 +29,29 @@ async function pressKeys(keys: string): Promise<void> {
   });
 }
 
+async function clickElement(element: Element): Promise<void> {
+  // eslint-disable-next-line testing-library/no-unnecessary-act -- Native browser pointer events update React state.
+  await act(async () => {
+    await userEvent.click(element);
+  });
+}
+
 // The element that draws a row's focus ring.
 function getRowContent(name: string): Element | null {
   return screen
     .getByRole('treeitem', {name})
     .querySelector('.silver-tree-view-item');
+}
+
+function ArchiveButton(): React.JSX.Element {
+  const [isArchived, setIsArchived] = useState(false);
+  return isArchived ? (
+    <span>Archived</span>
+  ) : (
+    <button onClick={() => setIsArchived(true)} type="button">
+      Archive
+    </button>
+  );
 }
 
 describe('TreeView focus after item changes', () => {
@@ -389,5 +408,64 @@ describe('TreeView focus after item changes', () => {
     rerender(<TreeView items={[]} />);
     rerender(<TreeView items={[first]} />);
     expect(document.body).toHaveFocus();
+  });
+
+  describe('when a focused control removes itself', () => {
+    const archivable = {...leaf, endContent: <ArchiveButton />};
+    const view = (treeItems: TreeViewItemData[]) => (
+      <>
+        <TreeView items={treeItems} />
+        <input aria-label="Outside" />
+        <p>Text</p>
+      </>
+    );
+    const renderAndArchive = () => {
+      const {rerender} = render(view([first, archivable]));
+      const button = screen.getByRole('button', {name: 'Archive'});
+      act(() => button.focus());
+      fireEvent.click(button);
+      expect(document.body).toHaveFocus();
+      return {rerender};
+    };
+
+    it('recovers focus on the next update', () => {
+      const {rerender} = renderAndArchive();
+      rerender(view([first]));
+      expect(screen.getByRole('treeitem', {name: 'First'})).toHaveFocus();
+    });
+
+    it('does not take focus back after the user clicks outside', async () => {
+      const {rerender} = renderAndArchive();
+      await clickElement(screen.getByText('Text'));
+      rerender(view([first]));
+      expect(document.body).toHaveFocus();
+    });
+
+    it('does not take focus back after the user leaves an outside field', () => {
+      const {rerender} = renderAndArchive();
+      const input = screen.getByRole('textbox', {name: 'Outside'});
+      act(() => input.focus());
+      act(() => input.blur());
+      rerender(view([first]));
+      expect(document.body).toHaveFocus();
+    });
+  });
+
+  it('recovers after a press outside that leaves focus on the row', async () => {
+    const view = (treeItems: TreeViewItemData[]) => (
+      <>
+        <TreeView items={treeItems} />
+        <button onMouseDown={event => event.preventDefault()} type="button">
+          Refresh
+        </button>
+      </>
+    );
+    const {rerender} = render(view(items));
+    await pressKeys('{Tab}{End}');
+    const row = screen.getByRole('treeitem', {name: 'Leaf'});
+    await clickElement(screen.getByRole('button', {name: 'Refresh'}));
+    expect(row).toHaveFocus();
+    rerender(view([first]));
+    expect(screen.getByRole('treeitem', {name: 'First'})).toHaveFocus();
   });
 });
