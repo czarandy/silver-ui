@@ -85,8 +85,9 @@ const jsonLd = {
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!--
-      Load fonts without blocking render: preload the stylesheet, then apply it
-      on load by flipping the media from "print" to "all".
+      Load the theme-preset fonts without blocking render: preload the
+      stylesheet, then apply it on load by flipping the media from "print" to
+      "all". The page itself uses the system font, so nothing shifts on load.
     -->
     <link rel="preload" as="style" href={fontsHref} />
     <link rel="stylesheet" href={fontsHref} media="print" onload="this.media = 'all'" />
