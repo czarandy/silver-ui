@@ -10,6 +10,7 @@ import {
   type CSSProperties,
   type FocusEvent,
   type KeyboardEvent,
+  type PointerEvent,
   type ReactNode,
   type Ref,
 } from 'react';
@@ -601,12 +602,12 @@ export function TagsInput<T extends SearchableItem>({
     [commitTypedText, isFocusInTagsInput, isLayerMode, layer, onBlur],
   );
 
-  const handleWrapperPointerDown = useCallback(() => {
-    if (!isDisabled && !isReadOnly) {
-      if (isLayerMode) {
-        layer.show();
-        setIsFocusedWithin(true);
+  const handleWrapperPointerDown = useCallback(
+    (pointerEvent: PointerEvent<HTMLDivElement>) => {
+      if (isDisabled || isReadOnly) {
+        return;
       }
+      const pressedElement = pointerEvent.currentTarget;
       isPressFocusPendingRef.current = true;
       document.addEventListener(
         'click',
@@ -619,15 +620,22 @@ export function TagsInput<T extends SearchableItem>({
           // would steal focus back and briefly re-open the input's surface.
           if (
             isPressFocusPendingRef.current &&
-            isFocusInTagsInput(event.target)
+            event.target instanceof Node &&
+            pressedElement.contains(event.target)
           ) {
+            if (isLayerMode) {
+              // The input is in the layer, so it can't take focus until shown.
+              layer.show();
+              setIsFocusedWithin(true);
+            }
             requestAnimationFrame(() => inputRef.current?.focus());
           }
         },
         {once: true},
       );
-    }
-  }, [isDisabled, isFocusInTagsInput, isLayerMode, isReadOnly, layer]);
+    },
+    [isDisabled, isLayerMode, isReadOnly, layer],
+  );
 
   useEffect(() => {
     if (!isReadOnly) {
@@ -662,6 +670,22 @@ export function TagsInput<T extends SearchableItem>({
       )}
     </span>
   ));
+
+  const truncatedTokens = (
+    <OverflowList
+      behavior="observeParent"
+      gap={1}
+      // Focusing the pressed tag would expand the field, which replaces the tag
+      // before its click. The click expands the field instead.
+      onMouseDown={event => event.preventDefault()}
+      overflowRenderer={overflowItems => (
+        <span className={classes.overflowText}>
+          +{overflowItems.length} more
+        </span>
+      )}>
+      {tokens}
+    </OverflowList>
+  );
 
   // In layer mode the in-flow element is the collapsed placeholder, so that is
   // the group's item and owns className/style; wrapperContent then lives inside
@@ -700,20 +724,7 @@ export function TagsInput<T extends SearchableItem>({
           <Icon color="secondary" icon={startIcon} size="sm" />
         </span>
       ) : null}
-      {isTruncated ? (
-        <OverflowList
-          behavior="observeParent"
-          gap={1}
-          overflowRenderer={overflowItems => (
-            <span className={classes.overflowText}>
-              +{overflowItems.length} more
-            </span>
-          )}>
-          {tokens}
-        </OverflowList>
-      ) : (
-        tokens
-      )}
+      {isTruncated ? truncatedTokens : tokens}
       <BaseAutocompleteInput
         anchorRef={wrapperRef}
         ariaDescribedBy={describedBy}
@@ -849,16 +860,7 @@ export function TagsInput<T extends SearchableItem>({
                 <Icon color="secondary" icon={startIcon} size="sm" />
               </span>
             ) : null}
-            <OverflowList
-              behavior="observeParent"
-              gap={1}
-              overflowRenderer={overflowItems => (
-                <span className={classes.overflowText}>
-                  +{overflowItems.length} more
-                </span>
-              )}>
-              {tokens}
-            </OverflowList>
+            {truncatedTokens}
           </>
         ) : null}
         <span className={classes.endContent}>

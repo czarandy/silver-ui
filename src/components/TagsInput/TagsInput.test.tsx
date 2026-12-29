@@ -1281,6 +1281,58 @@ describe('TagsInput', () => {
     expect(hidePopover).toHaveBeenCalled();
   });
 
+  it.each(['unfocusedInline', 'unfocusedLayer'] as const)(
+    'removes a tag on the first click with tagOverflowBehavior %s',
+    async tagOverflowBehavior => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <TagsInput
+          label="Team"
+          onChange={onChange}
+          searchSource={emptySource}
+          tagOverflowBehavior={tagOverflowBehavior}
+          value={[items[0]]}
+        />,
+      );
+
+      await user.click(
+        screen.getByRole('button', {name: 'Remove Ada Lovelace'}),
+      );
+
+      expect(onChange).toHaveBeenCalledWith([], {
+        item: items[0],
+        type: 'remove',
+      });
+    },
+  );
+
+  it.each(['unfocusedInline', 'unfocusedLayer'] as const)(
+    'focuses the input when a tag is clicked with tagOverflowBehavior %s',
+    async tagOverflowBehavior => {
+      const user = userEvent.setup();
+      render(
+        <TagsInput
+          label="Team"
+          onChange={() => {}}
+          renderTag={item => <span data-testid="tag">{item.label}</span>}
+          searchSource={emptySource}
+          tagOverflowBehavior={tagOverflowBehavior}
+          value={[items[0]]}
+        />,
+      );
+
+      // The first copy is the hidden one OverflowList measures.
+      await user.click(screen.getAllByTestId('tag')[1]);
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('combobox', {name: 'Team', hidden: true}),
+        ).toHaveFocus(),
+      );
+    },
+  );
+
   it('re-bootstraps results after selecting an item with hasEntriesOnFocus', async () => {
     const user = userEvent.setup();
     const source = createStaticSearchSource(items);

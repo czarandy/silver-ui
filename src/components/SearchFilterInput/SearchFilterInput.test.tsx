@@ -1113,6 +1113,29 @@ describe('edit popover focus', () => {
     await waitFor(() => expect(input).toHaveFocus());
   });
 
+  it.each(['none', 'unfocusedInline', 'unfocusedLayer'] as const)(
+    'opens only the editor on the first click of a tag with tagOverflowBehavior %s',
+    async tagOverflowBehavior => {
+      const user = userEvent.setup();
+      render(
+        <SearchFilterInput
+          config={config}
+          filters={[nameFilter]}
+          onChange={() => {}}
+          tagOverflowBehavior={tagOverflowBehavior}
+        />,
+      );
+
+      await user.click(screen.getByRole('button', {name: /^Name contains/}));
+      await flushFrames(2);
+
+      expect(screen.getByRole('button', {name: 'Apply'})).toBeVisible();
+      expect(
+        screen.queryByRole('listbox', {name: 'Search results'}),
+      ).not.toBeInTheDocument();
+    },
+  );
+
   it('closes the editor when the input is clicked', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
