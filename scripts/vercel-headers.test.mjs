@@ -1,6 +1,8 @@
 import {describe, expect, it} from 'vitest';
 import vercelConfig from '../vercel.json';
 
+// Vercel compiles `source` with path-to-regexp; treating it as a RegExp is only
+// equivalent for plain `(group)` patterns like the current ones.
 function cacheControl(path) {
   return vercelConfig.headers
     .filter(({source}) => new RegExp(`^${source}$`).test(path))
@@ -23,11 +25,15 @@ describe('vercel.json cache headers', () => {
   it.each(['/favicon.ico', '/logo.svg', '/og-image.png'])(
     'caches %s for a day, since its URL is stable',
     path => {
-      expect(cacheControl(path)).toEqual([
-        'public, max-age=86400, stale-while-revalidate=604800',
-      ]);
+      expect(cacheControl(path)).toEqual(['public, max-age=86400']);
     },
   );
+
+  it('caches swatches for 30 days, since the filename is the color', () => {
+    expect(cacheControl('/swatches/0f7a76.svg')).toEqual([
+      'public, max-age=2592000',
+    ]);
+  });
 
   it.each([
     '/',
