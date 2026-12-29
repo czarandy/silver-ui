@@ -167,9 +167,8 @@ export function TreeView({
 }: TreeViewProps): React.JSX.Element {
   const headerId = useId();
   const itemElementsRef = useRef(new Map<string, HTMLLIElement>());
-  // Retain the ID of a detached row until focus recovery, without exposing it in the DOM.
-  const rowIdsRef = useRef(new WeakMap<HTMLElement, string>());
-  const focusedRowRef = useRef<HTMLElement | null>(null);
+  // The row that holds focus, or held it until it was removed or disabled.
+  const focusedRowIdRef = useRef<string | null>(null);
   const inputModalityRef = useRef<'keyboard' | 'pointer'>('keyboard');
   const expandedKeysFromProps = useMemo(
     () => new Set(collectExpandedKeys(items)),
@@ -225,11 +224,13 @@ export function TreeView({
   const focusItem = useCallback((id: string, options?: FocusOptions) => {
     // eslint-disable-next-line @eslint-react/set-state-in-effect -- keep the tab stop in sync with recovered DOM focus before paint
     setFocusedId(id);
+    // Browsers may not send a focus event while the window is in the background.
+    focusedRowIdRef.current = id;
     itemElementsRef.current.get(id)?.focus(options);
   }, []);
 
   const clearTreeFocus = useCallback(() => {
-    focusedRowRef.current = null;
+    focusedRowIdRef.current = null;
     // A removed DOM node may never fire blur. Clear both indicators before paint.
     // eslint-disable-next-line @eslint-react/set-state-in-effect -- derived from the post-commit active element
     setHasFocusWithin(false);
@@ -240,36 +241,33 @@ export function TreeView({
   useIsomorphicLayoutEffect(() => {
     const previous = previousVisibleItemsRef.current;
     previousVisibleItemsRef.current = visibleItems;
-    const row = focusedRowRef.current;
-    if (row == null) {
-      return;
-    }
-    const id = rowIdsRef.current.get(row);
+    const id = focusedRowIdRef.current;
     if (id == null) {
       return;
     }
-    const {activeElement, body} = row.ownerDocument;
-    if (
-      activeElement != null &&
-      activeElement !== body &&
-      !row.contains(activeElement)
-    ) {
-      // An autofocus target in the same commit takes precedence.
-      clearTreeFocus();
-      return;
-    }
-    // Other controls in a disabled row still work, so they keep focus.
-    if (
-      activeElement != null &&
-      activeElement !== body &&
-      (row.getAttribute('aria-disabled') !== 'true' ||
-        !activeElement.matches(':disabled, [aria-disabled="true"]'))
-    ) {
-      return;
+    const {activeElement, body} = document;
+    const focused = activeElement === body ? null : activeElement;
+    if (focused != null) {
+      const row = itemElementsRef.current.get(id);
+      if (row?.contains(focused) !== true) {
+        // An autofocus target in the same commit takes precedence.
+        clearTreeFocus();
+        return;
+      }
+      // Working controls keep focus, even in a disabled row. In an enabled row
+      // that includes aria-disabled controls, which are focusable on purpose.
+      const isRowDisabled = row.getAttribute('aria-disabled') === 'true';
+      if (
+        !focused.matches(
+          isRowDisabled ? ':disabled, [aria-disabled="true"]' : ':disabled',
+        )
+      ) {
+        return;
+      }
     }
     if (focusableItems.length === 0) {
       // A disabled row can still hold focus until an enabled row is available.
-      if (activeElement === body || activeElement == null) {
+      if (focused == null) {
         clearTreeFocus();
       }
       return;
@@ -310,8 +308,11 @@ export function TreeView({
 
   const handleFocusCapture = useCallback(
     (event: FocusEvent<HTMLDivElement>) => {
-      focusedRowRef.current =
-        event.target.closest<HTMLElement>('[role="treeitem"]');
+      const row = event.target.closest('[role="treeitem"]');
+      focusedRowIdRef.current =
+        [...itemElementsRef.current].find(
+          ([, element]) => element === row,
+        )?.[0] ?? null;
       setHasFocusWithin(true);
     },
     [],
@@ -330,9 +331,7 @@ export function TreeView({
       // Window blur keeps the active element in the tree.
       if (
         nextFocusedElement == null &&
-        event.currentTarget.contains(
-          event.currentTarget.ownerDocument.activeElement,
-        )
+        event.currentTarget.contains(document.activeElement)
       ) {
         return;
       }
@@ -502,7 +501,6 @@ export function TreeView({
                 itemElementsRef.current.delete(item.id);
               } else {
                 itemElementsRef.current.set(item.id, element);
-                rowIdsRef.current.set(element, item.id);
               }
             }}
             renderedChildren={renderedChildren}

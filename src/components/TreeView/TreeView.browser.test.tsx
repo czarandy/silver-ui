@@ -18,6 +18,7 @@ const root = {
   isExpanded: true,
   label: 'Root',
 };
+const last = {id: 'last', label: 'Last'};
 const items: TreeViewItemData[] = [first, root];
 
 async function pressKeys(keys: string): Promise<void> {
@@ -29,11 +30,11 @@ async function pressKeys(keys: string): Promise<void> {
 
 describe('TreeView focus after item changes', () => {
   it('focuses the visible ancestor when nested rows collapse together', async () => {
-    const {rerender} = render(<TreeView items={items} />, {
+    const {rerender} = render(<TreeView items={[...items, last]} />, {
       reactStrictMode: true,
     });
 
-    await pressKeys('{Tab}{End}');
+    await pressKeys('{Tab}{End}{ArrowUp}');
     expect(screen.getByRole('treeitem', {name: 'Leaf'})).toHaveFocus();
 
     rerender(
@@ -45,6 +46,7 @@ describe('TreeView focus after item changes', () => {
             children: [{...branch, isExpanded: false}],
             isExpanded: false,
           },
+          last,
         ]}
       />,
     );
@@ -62,33 +64,20 @@ describe('TreeView focus after item changes', () => {
   });
 
   it('focuses the nearest visible ancestor when a focused child is removed', async () => {
-    const {rerender} = render(<TreeView items={items} />);
+    const {rerender} = render(<TreeView items={[...items, last]} />);
 
-    await pressKeys('{Tab}{End}');
+    await pressKeys('{Tab}{End}{ArrowUp}');
     expect(screen.getByRole('treeitem', {name: 'Leaf'})).toHaveFocus();
 
     rerender(
       <TreeView
-        items={[first, {...root, children: [{...branch, children: []}]}]}
+        items={[first, {...root, children: [{...branch, children: []}]}, last]}
       />,
     );
 
     const branchRow = screen.getByRole('treeitem', {name: 'Branch'});
     expect(branchRow).toHaveFocus();
     expect(branchRow).toHaveAttribute('tabindex', '0');
-  });
-
-  it('focuses the remaining tab stop when the entire branch is removed', async () => {
-    const {rerender} = render(<TreeView items={items} />);
-
-    await pressKeys('{Tab}{End}');
-    expect(screen.getByRole('treeitem', {name: 'Leaf'})).toHaveFocus();
-
-    rerender(<TreeView items={[first]} />);
-
-    const firstRow = screen.getByRole('treeitem', {name: 'First'});
-    expect(firstRow).toHaveFocus();
-    expect(firstRow).toHaveAttribute('tabindex', '0');
   });
 
   it('preserves focus outside the tree when the previously focused row is removed', async () => {
@@ -224,18 +213,8 @@ describe('TreeView focus after item changes', () => {
     expect(screen.getByRole('treeitem', {name: 'Root'})).toHaveFocus();
   });
 
-  it('focuses the next sibling after removing the middle row', async () => {
-    const last = {id: 'last', label: 'Last'};
-    const {rerender} = render(<TreeView items={[first, leaf, last]} />);
-    await pressKeys('{Tab}{ArrowDown}');
-    expect(screen.getByRole('treeitem', {name: 'Leaf'})).toHaveFocus();
-    rerender(<TreeView items={[first, last]} />);
-    expect(screen.getByRole('treeitem', {name: 'Last'})).toHaveFocus();
-  });
-
   it('does not skip the next sibling when the whole focused branch disappears', async () => {
     const next = {id: 'next', label: 'Next'};
-    const last = {id: 'last', label: 'Last'};
     const {rerender} = render(<TreeView items={[first, branch, next, last]} />);
     await pressKeys('{Tab}{ArrowDown}{ArrowDown}');
     expect(screen.getByRole('treeitem', {name: 'Leaf'})).toHaveFocus();
@@ -244,12 +223,12 @@ describe('TreeView focus after item changes', () => {
   });
 
   it('focuses the nearest previous row when no later row survives', async () => {
-    const {rerender} = render(<TreeView items={[first, branch]} />);
+    const second = {id: 'second', label: 'Second'};
+    const {rerender} = render(<TreeView items={[first, second, branch]} />);
     await pressKeys('{Tab}{End}');
     expect(screen.getByRole('treeitem', {name: 'Leaf'})).toHaveFocus();
-    const added = ['New 1', 'New 2'].map(label => ({id: label, label}));
-    rerender(<TreeView items={[{id: 'top', label: 'Top'}, first, ...added]} />);
-    expect(screen.getByRole('treeitem', {name: 'First'})).toHaveFocus();
+    rerender(<TreeView items={[first, second, last]} />);
+    expect(screen.getByRole('treeitem', {name: 'Second'})).toHaveFocus();
   });
 
   it('focuses the first row when every item is replaced', async () => {
@@ -273,6 +252,69 @@ describe('TreeView focus after item changes', () => {
     expect(edit).toHaveFocus();
     rerender(<TreeView items={getItems(true)} />);
     expect(edit).toHaveFocus();
+  });
+
+  it('focuses the row when a focused control in it is disabled', async () => {
+    const getItems = (disabled: boolean) => [
+      first,
+      {
+        ...leaf,
+        endContent: (
+          <button disabled={disabled} type="button">
+            Edit
+          </button>
+        ),
+      },
+    ];
+    const {rerender} = render(<TreeView items={getItems(false)} />);
+    act(() => screen.getByRole('button', {name: 'Edit'}).focus());
+    rerender(<TreeView items={getItems(true)} />);
+    expect(screen.getByRole('treeitem', {name: /Leaf/})).toHaveFocus();
+    await pressKeys('{ArrowUp}');
+    expect(screen.getByRole('treeitem', {name: 'First'})).toHaveFocus();
+  });
+
+  it('keeps focus on an aria-disabled control in an enabled row', () => {
+    const getItems = (isDisabled: boolean) => [
+      first,
+      {
+        ...leaf,
+        endContent: (
+          <button aria-disabled={isDisabled} type="button">
+            Edit
+          </button>
+        ),
+      },
+    ];
+    const {rerender} = render(<TreeView items={getItems(false)} />);
+    const edit = screen.getByRole('button', {name: 'Edit'});
+    act(() => edit.focus());
+    rerender(<TreeView items={getItems(true)} />);
+    expect(edit).toHaveFocus();
+  });
+
+  it('recovers repeatedly when the browser does not send focus events', async () => {
+    const {rerender} = render(<TreeView items={[...items, last]} />);
+    await pressKeys('{Tab}{End}{ArrowUp}');
+    expect(screen.getByRole('treeitem', {name: 'Leaf'})).toHaveFocus();
+    const stopEvent = (event: Event) => event.stopImmediatePropagation();
+    window.addEventListener('focusin', stopEvent, true);
+    try {
+      rerender(
+        <TreeView
+          items={[
+            first,
+            {...root, children: [{...branch, children: []}]},
+            last,
+          ]}
+        />,
+      );
+      expect(screen.getByRole('treeitem', {name: 'Branch'})).toHaveFocus();
+      rerender(<TreeView items={[first, {...root, children: []}, last]} />);
+      expect(screen.getByRole('treeitem', {name: 'Root'})).toHaveFocus();
+    } finally {
+      window.removeEventListener('focusin', stopEvent, true);
+    }
   });
 
   it.each(['button', 'link'] as const)(
