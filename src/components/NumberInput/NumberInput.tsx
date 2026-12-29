@@ -651,6 +651,7 @@ export function NumberInput({
               <button
                 aria-label="Increment value"
                 className={numberInputStyles.stepperButton}
+                data-silver-toolbar-skip
                 disabled={isIncrementDisabled}
                 onClick={() => {
                   inputRef.current?.focus({preventScroll: true});
@@ -666,6 +667,7 @@ export function NumberInput({
               <button
                 aria-label="Decrement value"
                 className={numberInputStyles.stepperButton}
+                data-silver-toolbar-skip
                 disabled={isDecrementDisabled}
                 onClick={() => {
                   inputRef.current?.focus({preventScroll: true});

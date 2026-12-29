@@ -125,8 +125,9 @@ function getFocusableItems(
 
 /**
  * Whether a child has opted the element out of keyboard navigation, such as
- * the input AutocompleteInput hides while its tag is shown. `tabindex="-1"`
- * can't signal this, because the toolbar sets it on its own inactive items.
+ * the input AutocompleteInput hides while its tag is shown, or NumberInput's
+ * stepper buttons. `tabindex="-1"` can't signal this, because the toolbar sets
+ * it on its own inactive items.
  */
 function isSkipped(element: HTMLElement): boolean {
   return element.hasAttribute('data-silver-toolbar-skip');
