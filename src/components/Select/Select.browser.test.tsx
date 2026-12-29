@@ -338,7 +338,7 @@ describe('focus on dismiss', () => {
         expect(trigger).toHaveAttribute('aria-expanded', 'false'),
       );
       // Focus-to-open is re-armed a frame after the close.
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise(resolve => requestAnimationFrame(resolve));
 
       act(() => trigger.focus());
       await waitFor(() =>
