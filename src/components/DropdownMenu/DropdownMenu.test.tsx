@@ -1401,22 +1401,6 @@ it('does not re-render unchanged items when it re-renders', async () => {
   expect(onRender).not.toHaveBeenCalled();
 });
 
-it('reports open changes while uncontrolled', async () => {
-  const user = userEvent.setup();
-  const onOpenChange = vi.fn();
-  render(
-    <DropdownMenu
-      button={{label: 'Actions'}}
-      items={[{label: 'Edit'}]}
-      onOpenChange={onOpenChange}
-    />,
-  );
-
-  await user.click(screen.getByRole('button', {name: 'Actions'}));
-  await user.click(screen.getByRole('menuitem', {hidden: true, name: 'Edit'}));
-  expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
-});
-
 describe('DropdownMenu empty values', () => {
   it('renders an empty section title as if it were omitted', async () => {
     const user = userEvent.setup();

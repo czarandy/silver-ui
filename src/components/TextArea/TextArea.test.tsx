@@ -426,6 +426,20 @@ describe('TextArea', () => {
       stub.reset();
     });
 
+    it('goes back to a fixed height when auto-grow is turned off', () => {
+      mockTextareaSize({scrollHeight: () => 120});
+      const {rerender} = render(
+        <TextArea label="Notes" minRows={2} onChange={() => {}} value="Long" />,
+      );
+      rerender(
+        <TextArea label="Notes" onChange={() => {}} rows={8} value="Long" />,
+      );
+
+      const textarea = screen.getByRole('textbox', {name: 'Notes'});
+      expect(textarea).toHaveAttribute('rows', '8');
+      expect(textarea).not.toHaveAttribute('style');
+    });
+
     it('rejects rows combined with minRows or maxRows', () => {
       render(
         // @ts-expect-error -- rows is fixed-height; minRows turns on auto-grow

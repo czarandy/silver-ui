@@ -182,7 +182,8 @@ export type SelectProps<TAuxiliaryData = unknown> = {
    */
   isLabelHidden?: boolean;
   /**
-   * Whether the selector is loading.
+   * Whether the selector is loading. The options close and the value can't be
+   * changed until loading ends.
    * @default false
    */
   isLoading?: boolean;
@@ -417,12 +418,14 @@ export function BaseSelect<TAuxiliaryData = unknown>({
   );
 
   useEffect(() => {
-    if (isReadOnly) {
+    if (isInteractionDisabled || isReadOnly) {
       hidePopover();
       setQuery('');
+    }
+    if (isReadOnly) {
       buttonRef.current?.blur();
     }
-  }, [buttonRef, hidePopover, isReadOnly, setQuery]);
+  }, [buttonRef, hidePopover, isInteractionDisabled, isReadOnly, setQuery]);
 
   const selectedOption = useMemo(
     () => selectableOptions.find(option => option.value === value),
@@ -629,7 +632,7 @@ export function BaseSelect<TAuxiliaryData = unknown>({
           hasClear && !isDisabled && !isReadOnly
             ? {
                 label,
-                isVisible: selectedOption != null,
+                isVisible: selectedOption != null && !isLoading,
                 onClick: event => {
                   event.stopPropagation();
                   onChange(null, null);

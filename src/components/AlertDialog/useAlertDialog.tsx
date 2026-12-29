@@ -2,7 +2,7 @@
 
 import {useCallback, useState, type ReactNode} from 'react';
 import {
-  AlertDialog,
+  AlertDialogBase,
   type AlertDialogProps,
 } from 'components/AlertDialog/AlertDialog';
 
@@ -45,7 +45,12 @@ export function useAlertDialog(): UseAlertDialogReturn {
 
   const element: ReactNode =
     options == null ? null : (
-      <AlertDialog {...options} isOpen={isOpen} onOpenChange={setIsOpen} />
+      <AlertDialogBase
+        {...options}
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
+        revision={options}
+      />
     );
 
   return {element, hide, isOpen, show};

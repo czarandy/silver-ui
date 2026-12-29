@@ -158,11 +158,21 @@ export function Lightbox({
       : Math.min(Math.max(index, 0), mediaItems.length - 1);
   const currentItem =
     mediaItems.length === 0 ? undefined : mediaItems[currentIndex];
-  const hasMedia = currentItem != null;
+  // The closed dialog stays mounted but hidden, which doesn't pause media, so
+  // unmount the media to stop playback.
+  const isMediaShown = isOpen && currentItem != null;
   const isGallery = mediaItems.length > 1;
   const mediaType = currentItem?.type ?? 'image';
   const isLoading = currentItem?.isLoading === true || currentItem?.src == null;
   const isZoomable = hasZoom && !isLoading && mediaType === 'image';
+  // Start each view of an image unzoomed.
+  const viewKey = `${isOpen}|${isZoomable}|${currentIndex}|${currentItem?.src ?? ''}`;
+  const [previousViewKey, setPreviousViewKey] = useState(viewKey);
+  if (viewKey !== previousViewKey) {
+    setPreviousViewKey(viewKey);
+    setZoom(1);
+    setPan({x: 0, y: 0});
+  }
   const canPrev = isGallery && currentIndex > 0;
   const canNext = isGallery && currentIndex < mediaItems.length - 1;
   const imageTransform =
@@ -189,7 +199,7 @@ export function Lightbox({
   // Keyed off the displayed index so controlled galleries announce what is
   // actually shown; opening the lightbox is not itself announced.
   useEffect(() => {
-    if (!isOpen) {
+    if (!isOpen || mediaItems.length === 0) {
       announcedIndexRef.current = null;
       clearAnnouncement();
       return;
@@ -225,14 +235,7 @@ export function Lightbox({
   );
 
   useEffect(() => {
-    // eslint-disable-next-line @eslint-react/set-state-in-effect
-    setZoom(1);
-    // eslint-disable-next-line @eslint-react/set-state-in-effect
-    setPan({x: 0, y: 0});
-  }, [currentIndex, currentItem?.src, isOpen]);
-
-  useEffect(() => {
-    if (!isGallery) {
+    if (!isOpen || !isGallery) {
       return;
     }
 
@@ -252,7 +255,7 @@ export function Lightbox({
       const image = new Image();
       image.src = item.src;
     }
-  }, [currentIndex, isGallery, mediaItems]);
+  }, [currentIndex, isGallery, isOpen, mediaItems]);
 
   useIsomorphicLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -283,9 +286,11 @@ export function Lightbox({
     const handlePointerUp = () => setIsDragging(false);
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
     return () => {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
     };
   }, [isDragging]);
 
@@ -348,18 +353,20 @@ export function Lightbox({
               onClick={close}
             />
           </div>
-          {canPrev ? (
+          {isGallery ? (
             <div className={lightboxRecipe({position: 'prev'}).nav}>
               <Button
                 className={classes.controlButton}
                 icon={LogicalChevronStart}
+                isDisabled={!canPrev}
+                isFocusableWhenDisabled
                 isIconOnly
                 label="Previous"
                 onClick={goPrev}
               />
             </div>
           ) : null}
-          {hasMedia ? (
+          {isMediaShown ? (
             <div className={classes.mediaGroup}>
               {/* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- media viewport supports image zoom/pan gestures */}
               <div
@@ -372,7 +379,7 @@ export function Lightbox({
                   setPan({x: 0, y: 0});
                 }}
                 onPointerDown={event => {
-                  if (!isZoomable || zoom <= 1) {
+                  if (!isZoomable || zoom <= 1 || event.button !== 0) {
                     return;
                   }
                   setIsDragging(true);
@@ -432,11 +439,13 @@ export function Lightbox({
               ) : null}
             </div>
           ) : null}
-          {canNext ? (
+          {isGallery ? (
             <div className={lightboxRecipe({position: 'next'}).nav}>
               <Button
                 className={classes.controlButton}
                 icon={LogicalChevronEnd}
+                isDisabled={!canNext}
+                isFocusableWhenDisabled
                 isIconOnly
                 label="Next"
                 onClick={goNext}

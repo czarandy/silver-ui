@@ -308,7 +308,6 @@ export function Schedule({
     [highlightDate, timezoneID],
   );
   const interactionState = useMemo(() => createScheduleInteractionState(), []);
-  useEffect(() => () => interactionState.dispose(), [interactionState]);
   useImperativeHandle(
     handleRef,
     () => ({

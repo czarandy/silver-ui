@@ -19,6 +19,7 @@ import {
   type InputSize,
   type InputStatus,
 } from 'components/Field';
+import {inputStyles} from 'components/Field/inputStyles';
 import {
   getDescribedBy,
   getStatusIcon,
@@ -447,6 +448,7 @@ export function FileInput({
         </Text>
         {fileNames != null && !isDisabled && !isReadOnly && !isLoading ? (
           <Button
+            className={inputStyles.iconButton}
             icon={X}
             isIconOnly
             label={`Clear ${label}`}

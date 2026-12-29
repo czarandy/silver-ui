@@ -3979,6 +3979,7 @@ describe('Schedule', () => {
       vi.spyOn(document, 'hasFocus').mockReturnValue(false);
       render(<ScheduleWithEventCreate onCreate={vi.fn()} />);
 
+      vi.spyOn(document, 'hasFocus').mockReturnValue(true);
       // Some browsers deliver window focus before the pointerdown that caused
       // it, so exercise that ordering as well as the initially unfocused state.
       fireEvent(window, new FocusEvent('focus'));
@@ -4000,6 +4001,23 @@ describe('Schedule', () => {
         pointerId: 2,
       });
       releasePointer({clientY: 0, pointerId: 2});
+
+      expect(
+        screen.getByTestId('schedule-event-create-ghost'),
+      ).toBeInTheDocument();
+    });
+
+    it('creates on the first press after focus was in an iframe', () => {
+      render(<ScheduleWithEventCreate onCreate={vi.fn()} />);
+
+      // Moving focus into an iframe blurs the window but not the document.
+      fireEvent(window, new FocusEvent('blur'));
+      fireEvent.pointerDown(getCell(10), {
+        button: 0,
+        clientY: 0,
+        pointerId: 1,
+      });
+      releasePointer({clientY: 0, pointerId: 1});
 
       expect(
         screen.getByTestId('schedule-event-create-ghost'),

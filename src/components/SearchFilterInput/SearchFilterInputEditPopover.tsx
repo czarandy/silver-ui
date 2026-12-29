@@ -184,7 +184,7 @@ function NestedSubFilterRow({
           isLabelHidden
           label="Field"
           onChange={fieldKey => {
-            if (fieldKey == null) {
+            if (fieldKey == null || fieldKey === subFilter.field) {
               return;
             }
             const defaultOperator = config.getDefaultOperator(fieldKey);
@@ -271,7 +271,7 @@ function NestedEditor({
 }: {
   config: InternalSearchFilterInputConfig;
   isReadOnly: boolean;
-  onOperatorChange: (operatorKey: string) => void;
+  onOperatorChange: (operatorKey: string | null) => void;
   onPartialFilterChange: Dispatch<SetStateAction<PartialFilter>>;
   operatorOptions: {label: string; value: string}[];
   partialFilter: PartialFilter;
@@ -356,11 +356,7 @@ function NestedEditor({
           isDisabled={isReadOnly}
           isLabelHidden
           label="Group operator"
-          onChange={operatorKey => {
-            if (operatorKey != null) {
-              onOperatorChange(operatorKey);
-            }
-          }}
+          onChange={onOperatorChange}
           options={operatorOptions}
           value={partialFilter.operator ?? null}
         />
@@ -487,7 +483,7 @@ export function SearchFilterInputEditPopover({
   };
 
   const handleFieldChange = (fieldKey: string | null) => {
-    if (fieldKey == null) {
+    if (fieldKey == null || fieldKey === partialFilter.field) {
       return;
     }
     const defaultOperator = config.getDefaultOperator(fieldKey);
@@ -618,12 +614,7 @@ export function SearchFilterInputEditPopover({
             <NestedEditor
               config={config}
               isReadOnly={isReadOnly}
-              onOperatorChange={operatorKey =>
-                setPartialFilter(previous => ({
-                  ...previous,
-                  operator: operatorKey,
-                }))
-              }
+              onOperatorChange={handleOperatorChange}
               onPartialFilterChange={setPartialFilter}
               operatorOptions={operatorOptions}
               partialFilter={partialFilter}

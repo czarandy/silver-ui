@@ -825,6 +825,50 @@ describe('Calendar', () => {
     ).toHaveFocus();
   });
 
+  it('focuses the day in its own month when the next month also shows it', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <Calendar
+        numberOfMonths={2}
+        onChange={() => {}}
+        viewDate={plainDateCreate(2026, 5, 1)}
+      />,
+    );
+
+    const [mayGrid] = screen.getAllByRole('grid');
+    act(() =>
+      within(assertNonNull(mayGrid))
+        .getByRole('gridcell', {name: /May 30, 2026/})
+        .focus(),
+    );
+
+    // July's first row also holds June 30, as an outside day.
+    await user.keyboard('{PageDown}');
+    expect(screen.getByText('June 2026 - July 2026')).toBeInTheDocument();
+    const [juneGrid] = screen.getAllByRole('grid');
+    expect(
+      within(assertNonNull(juneGrid)).getByRole('gridcell', {
+        name: /June 30, 2026/,
+      }),
+    ).toHaveFocus();
+  });
+
+  it('keeps focus in the grid when paging from an outside day', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <Calendar onChange={() => {}} viewDate={plainDateCreate(2026, 5, 1)} />,
+    );
+
+    act(() => screen.getByRole('gridcell', {name: /June 6, 2026/}).focus());
+
+    // The view moves to June, where July 6 is only an outside day.
+    await user.keyboard('{PageDown}');
+    expect(screen.getByText('June 2026')).toBeInTheDocument();
+    expect(screen.getByRole('gridcell', {name: /July 6, 2026/})).toHaveFocus();
+  });
+
   it('clamps a year move to max and keeps the view inside the max month', async () => {
     const user = userEvent.setup();
 

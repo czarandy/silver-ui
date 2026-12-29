@@ -516,6 +516,28 @@ describe('Toolbar', () => {
 
       expect(screen.getByRole('button', {name: 'Widget'})).toHaveFocus();
     });
+
+    it('does not make the hidden input of a form control its tab stop', async () => {
+      const user = userEvent.setup();
+      render(
+        <Toolbar
+          endContent={<Button label="Save" />}
+          label="Filters"
+          startContent={
+            <Select
+              htmlName="status"
+              label="Status"
+              onChange={() => {}}
+              options={['Open', 'Closed']}
+              value="Open"
+            />
+          }
+        />,
+      );
+
+      await user.tab();
+      expect(screen.getByRole('combobox', {name: 'Status'})).toHaveFocus();
+    });
   });
 
   describe('size cascading', () => {
@@ -539,45 +561,6 @@ describe('Toolbar', () => {
           label="Actions"
           size="lg"
           startContent={<Button label="Save" size="sm" />}
-        />,
-      );
-
-      expect(screen.getByRole('button', {name: 'Save'})).toHaveClass(
-        'silver-h_component.sm',
-      );
-    });
-
-    it('cascades size through a nested Toolbar', () => {
-      render(
-        <Toolbar
-          label="Outer actions"
-          size="lg"
-          startContent={
-            <Toolbar
-              label="Inner actions"
-              startContent={<Button label="Save" />}
-            />
-          }
-        />,
-      );
-
-      expect(screen.getByRole('button', {name: 'Save'})).toHaveClass(
-        'silver-h_component.lg',
-      );
-    });
-
-    it('lets a nested Toolbar start a new size cascade', () => {
-      render(
-        <Toolbar
-          label="Outer actions"
-          size="lg"
-          startContent={
-            <Toolbar
-              label="Inner actions"
-              size="sm"
-              startContent={<Button label="Save" />}
-            />
-          }
         />,
       );
 

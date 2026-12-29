@@ -259,6 +259,16 @@ export const AutoDismiss: Story = {
       <AutoDismissStory />
     </ToastViewport>
   ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The timer pauses while the toast is hovered or focused, and while ' +
+          'the window is unfocused or its tab is hidden, so a toast is not ' +
+          'missed while you are away.',
+      },
+    },
+  },
 };
 
 export const WithEndContent: Story = {

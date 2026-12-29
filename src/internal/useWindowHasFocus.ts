@@ -2,30 +2,36 @@
 
 import {useEffect, useRef, useState} from 'react';
 
-function getInitialWindowFocus(): boolean {
-  return typeof document === 'undefined' || document.hasFocus();
+function getWindowHasFocus(): boolean {
+  return (
+    typeof document === 'undefined' || (document.hasFocus() && !document.hidden)
+  );
 }
 
 /**
- * Reports whether the window was focused before the current browser event.
+ * Reports whether the window was focused, and its tab visible, before the
+ * current browser event. Focus inside an embedded iframe counts as focused.
  * Regaining focus is deferred by one frame so the pointer press that activates
  * an unfocused window still observes `false`.
  */
 export function useWindowHasFocus(): boolean {
-  const [hasFocus, setHasFocus] = useState(getInitialWindowFocus);
+  const [hasFocus, setHasFocus] = useState(getWindowHasFocus);
   const focusFrameRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const handleBlur = () => {
+    const cancelFocusFrame = () => {
       if (focusFrameRef.current != null) {
         cancelAnimationFrame(focusFrameRef.current);
         focusFrameRef.current = null;
       }
-      setHasFocus(false);
     };
-    const handleFocus = () => {
-      if (focusFrameRef.current != null) {
-        cancelAnimationFrame(focusFrameRef.current);
+    const handleChange = () => {
+      cancelFocusFrame();
+      // Read the document rather than trust the event: the window also blurs
+      // when focus moves into an iframe, while the document keeps focus.
+      if (!getWindowHasFocus()) {
+        setHasFocus(false);
+        return;
       }
       // Browsers may report window focus before the pointerdown that activated
       // it. Wait a frame so that activation press still sees `false`.
@@ -35,14 +41,14 @@ export function useWindowHasFocus(): boolean {
       });
     };
 
-    window.addEventListener('blur', handleBlur);
-    window.addEventListener('focus', handleFocus);
+    window.addEventListener('blur', handleChange);
+    window.addEventListener('focus', handleChange);
+    document.addEventListener('visibilitychange', handleChange);
     return () => {
-      window.removeEventListener('blur', handleBlur);
-      window.removeEventListener('focus', handleFocus);
-      if (focusFrameRef.current != null) {
-        cancelAnimationFrame(focusFrameRef.current);
-      }
+      window.removeEventListener('blur', handleChange);
+      window.removeEventListener('focus', handleChange);
+      document.removeEventListener('visibilitychange', handleChange);
+      cancelFocusFrame();
     };
   }, []);
 

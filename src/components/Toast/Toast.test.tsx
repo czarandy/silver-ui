@@ -1,7 +1,22 @@
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {useEffect, useRef, useState} from 'react';
-import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
+import {
+  createRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {Button} from 'components/Button';
 import {Dialog} from 'components/Dialog/Dialog';
 import {Toast} from 'components/Toast/Toast';
@@ -36,7 +51,14 @@ beforeAll(() => {
   });
 });
 
+// jsdom reports an unfocused document until an element is focused, which would
+// keep every auto-hide timer paused.
+beforeEach(() => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+});
+
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -84,6 +106,85 @@ function IgnoreFixture(): React.JSX.Element {
       />
     </>
   );
+}
+
+function SameTickDismissFixture({
+  onHide,
+}: Pick<ToastOptions, 'onHide'>): React.JSX.Element {
+  const toast = useToast();
+  return (
+    <Button
+      label="Show and dismiss"
+      onClick={() => {
+        const dismiss = toast({
+          body: 'Short-lived',
+          isAutoHide: false,
+          onHide,
+        });
+        dismiss();
+      }}
+    />
+  );
+}
+
+function MoveFocusFixture(): React.JSX.Element {
+  const toast = useToast();
+  const [isEditing, setIsEditing] = useState(false);
+  const show = (): void => {
+    toast({
+      autoHideDuration: 2000,
+      body: 'Item deleted',
+      endContent: (
+        <Button
+          label="Edit"
+          onClick={() => {
+            toast({autoHideDuration: 2000, body: 'Editing', uniqueID: 'item'});
+            setIsEditing(true);
+          }}
+        />
+      ),
+      uniqueID: 'item',
+    });
+  };
+  return (
+    <>
+      <Button label="Show" onClick={show} />
+      {/* eslint-disable-next-line jsx-a11y-x/no-autofocus -- moves focus in the commit that removes the toast's button */}
+      {isEditing ? <input aria-label="Name" autoFocus /> : null}
+    </>
+  );
+}
+
+function MoveFocusFromToastFixture({
+  onDismiss,
+}: {
+  onDismiss: () => void;
+}): React.JSX.Element {
+  const [isEditing, setIsEditing] = useState(false);
+  return (
+    <>
+      {/* eslint-disable-next-line jsx-a11y-x/no-autofocus -- moves focus in the commit that removes the toast's button */}
+      {isEditing ? <input aria-label="Name" autoFocus /> : null}
+      <Toast
+        autoHideDuration={2000}
+        body="Item deleted"
+        endContent={
+          isEditing ? null : (
+            <Button label="Edit" onClick={() => setIsEditing(true)} />
+          )
+        }
+        isAutoHide
+        onDismiss={onDismiss}
+        type="info"
+      />
+    </>
+  );
+}
+
+function ToastFnFixture({toastRef}: {toastRef: Ref<ShowToastFn>}): null {
+  const toast = useToast();
+  useImperativeHandle(toastRef, () => toast, [toast]);
+  return null;
 }
 
 function DismissFnFixture({
@@ -652,6 +753,105 @@ describe('Toast', () => {
     });
   });
 
+  it('dismisses a toast in the same tick it was shown', async () => {
+    vi.useFakeTimers();
+    const onHide = vi.fn();
+    render(
+      <ToastViewport>
+        <SameTickDismissFixture onHide={onHide} />
+      </ToastViewport>,
+    );
+
+    fireEvent.click(screen.getByRole('button', {name: 'Show and dismiss'}));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+
+    expect(onHide).toHaveBeenCalledExactlyOnceWith('manual');
+    expect(screen.queryByText('Short-lived')).not.toBeInTheDocument();
+  });
+
+  it('resumes auto-hide when its focused control is removed as focus moves elsewhere', async () => {
+    vi.useFakeTimers();
+    const onDismiss = vi.fn();
+    render(<MoveFocusFromToastFixture onDismiss={onDismiss} />);
+
+    const edit = screen.getByRole('button', {name: 'Edit'});
+    act(() => edit.focus());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(onDismiss).not.toHaveBeenCalled();
+
+    fireEvent.click(edit);
+    expect(screen.getByRole('textbox', {name: 'Name'})).toHaveFocus();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    expect(onDismiss).toHaveBeenCalledExactlyOnceWith('auto');
+  });
+
+  it.each([
+    {expected: 'resumes', focused: 'dismissed', name: 'First'},
+    {expected: 'keeps pausing', focused: 'other', name: 'Second'},
+  ])(
+    '$expected the other toasts when one is dismissed with the $focused one focused',
+    async ({focused, name}) => {
+      vi.useFakeTimers();
+      const toastRef = createRef<ShowToastFn>();
+      render(
+        <ToastViewport isTopLayer={false}>
+          <ToastFnFixture toastRef={toastRef} />
+        </ToastViewport>,
+      );
+      let dismissFirst: ToastDismissFn | undefined;
+      act(() => {
+        dismissFirst = toastRef.current?.({
+          body: 'First',
+          endContent: <Button label="First action" />,
+          isAutoHide: false,
+        });
+        toastRef.current?.({
+          autoHideDuration: 2000,
+          body: 'Second',
+          endContent: <Button label="Second action" />,
+        });
+      });
+      act(() => screen.getByRole('button', {name: `${name} action`}).focus());
+
+      act(() => dismissFirst?.());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+
+      expect(screen.queryByText('First')).not.toBeInTheDocument();
+      expect(screen.queryAllByText('Second')).toHaveLength(
+        focused === 'dismissed' ? 0 : 1,
+      );
+    },
+  );
+
+  it('resumes the viewport when a focused control is removed as focus moves elsewhere', async () => {
+    vi.useFakeTimers();
+    render(
+      <ToastViewport isTopLayer={false}>
+        <MoveFocusFixture />
+      </ToastViewport>,
+    );
+    fireEvent.click(screen.getByRole('button', {name: 'Show'}));
+
+    const edit = screen.getByRole('button', {name: 'Edit'});
+    act(() => edit.focus());
+    fireEvent.click(edit);
+    expect(screen.getByRole('textbox', {name: 'Name'})).toHaveFocus();
+    expect(screen.getByText('Editing')).toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2500);
+    });
+    expect(screen.queryByText('Editing')).not.toBeInTheDocument();
+  });
+
   it('auto-dismisses info toasts by default', async () => {
     vi.useFakeTimers();
 
@@ -742,6 +942,80 @@ describe('Toast', () => {
     expect(onDismiss).toHaveBeenCalledWith('auto');
 
     vi.useRealTimers();
+  });
+
+  describe('while the window is in the background', () => {
+    function setupToast(): ReturnType<typeof vi.fn> {
+      const onDismiss = vi.fn();
+      render(
+        <Toast
+          autoHideDuration={5000}
+          body="Saved"
+          isAutoHide
+          onDismiss={onDismiss}
+          type="info"
+        />,
+      );
+      return onDismiss;
+    }
+
+    async function advance(milliseconds: number): Promise<void> {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(milliseconds);
+      });
+    }
+
+    function setWindowFocused(isFocused: boolean): void {
+      vi.spyOn(document, 'hasFocus').mockReturnValue(isFocused);
+      fireEvent(window, new FocusEvent(isFocused ? 'focus' : 'blur'));
+    }
+
+    function setDocumentVisible(isVisible: boolean): void {
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(!isVisible);
+      fireEvent(document, new Event('visibilitychange'));
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    it.each([
+      ['window is unfocused', setWindowFocused],
+      ['document is hidden', setDocumentVisible],
+    ])('holds a toast raised while the %s', async (_, setForeground) => {
+      setForeground(false);
+      const onDismiss = setupToast();
+
+      await advance(10000);
+      expect(onDismiss).not.toHaveBeenCalled();
+
+      setForeground(true);
+      // Regained focus is reported on the next animation frame.
+      await advance(16);
+      await advance(4900);
+      expect(onDismiss).not.toHaveBeenCalled();
+      await advance(200);
+      expect(onDismiss).toHaveBeenCalledWith('auto');
+    });
+
+    it.each([
+      ['window loses focus', setWindowFocused],
+      ['document is hidden', setDocumentVisible],
+    ])('pauses a running timer when the %s', async (_, setForeground) => {
+      const onDismiss = setupToast();
+
+      await advance(2000);
+      setForeground(false);
+      await advance(10000);
+      expect(onDismiss).not.toHaveBeenCalled();
+
+      setForeground(true);
+      await advance(16);
+      await advance(2900);
+      expect(onDismiss).not.toHaveBeenCalled();
+      await advance(200);
+      expect(onDismiss).toHaveBeenCalledWith('auto');
+    });
   });
 
   it('calls onHide once when a toast is dismissed repeatedly', async () => {
@@ -877,10 +1151,6 @@ describe('Toast', () => {
 });
 
 describe('ToastViewport top layer ordering', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   function spyOnPopover() {
     const events: string[] = [];
     const show = vi
@@ -1044,10 +1314,6 @@ describe('ToastViewport top layer ordering', () => {
 });
 
 describe('ToastViewport modal hosting', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   /**
    * An app with a toast trigger and two dialogs, the second opened from inside
    * the first. Every control stays reachable from the test even though a real

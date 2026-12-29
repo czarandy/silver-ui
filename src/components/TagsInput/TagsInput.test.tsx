@@ -81,6 +81,28 @@ function getMenuLayer(): HTMLElement {
 }
 
 describe('TagsInput', () => {
+  it('does not open the menu when a tag is removed', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <TagsInput
+        label="People"
+        onChange={onChange}
+        searchSource={emptySource}
+        value={items.slice(0, 2)}
+      />,
+    );
+
+    const remove = screen.getByRole('button', {name: 'Remove Ada Lovelace'});
+    showPopover.mockClear();
+    await user.click(remove);
+    await act(tick);
+
+    expect(onChange).toHaveBeenCalledOnce();
+    expect(showPopover).not.toHaveBeenCalled();
+    expect(remove).not.toHaveAttribute('aria-haspopup');
+  });
+
   it('inherits the ambient size', () => {
     render(
       <SizeContext value="lg">

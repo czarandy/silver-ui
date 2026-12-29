@@ -1,5 +1,6 @@
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {useState} from 'react';
 import {
   afterAll,
   beforeAll,
@@ -309,6 +310,37 @@ describe('HoverCard', () => {
       );
     },
   );
+
+  it('stays open when shown while hover is disabled', () => {
+    showPopoverMock.mockClear();
+    hidePopoverMock.mockClear();
+
+    function ManualHoverCard(): React.JSX.Element {
+      const [isShown, setIsShown] = useState(false);
+      const hoverCard = useHoverCard({
+        isEnabled: false,
+        onHide: () => setIsShown(false),
+        onShow: () => setIsShown(true),
+      });
+      return (
+        <>
+          <Button
+            label={isShown ? 'Shown' : 'Show'}
+            onClick={hoverCard.show}
+            ref={hoverCard.ref}
+          />
+          {hoverCard.renderHoverCard('Details')}
+        </>
+      );
+    }
+
+    render(<ManualHoverCard />);
+    fireEvent.click(screen.getByRole('button', {name: 'Show'}));
+
+    expect(screen.getByRole('button', {name: 'Shown'})).toBeInTheDocument();
+    expect(showPopoverMock).toHaveBeenCalledOnce();
+    expect(hidePopoverMock).not.toHaveBeenCalled();
+  });
 
   it('allows an explicit role to override the default', () => {
     function CustomRoleHoverCard(): React.JSX.Element {

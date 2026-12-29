@@ -1,4 +1,4 @@
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import {DateRangeInput} from 'components/DateRangeInput/DateRangeInput';
@@ -30,6 +30,54 @@ const defaultRange = {
 };
 
 describe('DateRangeInput', () => {
+  it('gives up focus when it becomes read-only', () => {
+    const {rerender} = render(
+      <DateRangeInput label="When" onChange={() => {}} value={null} />,
+    );
+    const field = screen.getByRole('combobox', {name: 'When'});
+    act(() => field.focus());
+    expect(field).toHaveFocus();
+
+    rerender(
+      <DateRangeInput
+        isReadOnly
+        label="When"
+        onChange={() => {}}
+        value={null}
+      />,
+    );
+    expect(field).not.toHaveFocus();
+  });
+
+  it.each([{isDisabled: true}, {isReadOnly: true}])(
+    'closes the calendar when the field changes to %o',
+    async props => {
+      const user = userEvent.setup();
+      const {rerender} = render(
+        <DateRangeInput label="When" onChange={() => {}} value={null} />,
+      );
+      const field = screen.getByRole('combobox', {name: 'When'});
+      await user.click(field);
+      expect(field).toHaveAttribute('aria-expanded', 'true');
+
+      rerender(
+        <DateRangeInput
+          label="When"
+          onChange={() => {}}
+          value={null}
+          {...props}
+        />,
+      );
+      expect(field).toHaveAttribute('aria-expanded', 'false');
+
+      // It stays closed once the field can be edited again.
+      rerender(
+        <DateRangeInput label="When" onChange={() => {}} value={null} />,
+      );
+      expect(field).toHaveAttribute('aria-expanded', 'false');
+    },
+  );
+
   it('insets the calendar icon to match its block inset', () => {
     render(<DateRangeInput label="Dates" onChange={vi.fn()} value={null} />);
 

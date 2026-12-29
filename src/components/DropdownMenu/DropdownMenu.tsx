@@ -205,7 +205,6 @@ export function DropdownMenu({
     trigger == null && buttonProp != null ? buttonProp : defaultButton;
   const generatedId = useId();
   const triggerId = button.id ?? generatedId;
-  const isControlled = isMenuOpen !== undefined;
   const menuSize: ButtonSize = button.size ?? 'md';
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLElement>(null);
@@ -240,14 +239,7 @@ export function DropdownMenu({
   });
   useControlledPopover(popover, isMenuOpen);
 
-  const {hide: hidePopover} = popover;
-  const hide = useCallback(() => {
-    if (isControlled) {
-      onOpenChange?.(false);
-    } else {
-      hidePopover();
-    }
-  }, [hidePopover, isControlled, onOpenChange]);
+  const {hide} = popover;
 
   const handleMenuKeyDown = useMenuKeyboard(menuRef, hide, triggerRef);
 

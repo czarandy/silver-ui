@@ -222,19 +222,24 @@ export function Popover({
 
   const mergedWrapperRef = useMergeRefs(wrapperRef, triggerRef);
 
-  const handleTriggerClick = useCallback(() => {
-    if (!isEnabled) {
-      return;
-    }
+  const handleTriggerClick = useCallback(
+    (event: Event) => {
+      const trigger = event.currentTarget as HTMLElement;
+      // A disabled Button that stays focusable still receives clicks.
+      if (trigger.getAttribute('aria-disabled') === 'true') {
+        return;
+      }
 
-    togglePopover();
-  }, [isEnabled, togglePopover]);
+      togglePopover();
+    },
+    [togglePopover],
+  );
 
   const handleTriggerKeyDown = useCallback(
     (event: KeyboardEvent) => {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
-        handleTriggerClick();
+        handleTriggerClick(event);
       }
     },
     [handleTriggerClick],

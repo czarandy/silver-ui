@@ -108,14 +108,20 @@ export const listItemRecipe = sva({
       bg: 'transparent',
       transform: `translateY(calc(${markerSize} / 2 - 0.35em))`,
     },
+    // End-aligned tabular digits line the periods up. List sets
+    // `--list-marker-ch` to fit its widest number; a min-width still keeps a
+    // wider marker from overlapping the label.
     number: {
       alignSelf: 'baseline',
       flexShrink: 0,
+      fontVariantNumeric: 'tabular-nums',
+      textAlign: 'end',
+      whiteSpace: 'nowrap',
       color: 'inherit',
       fontFamily: 'body',
       fontSize: 'md',
       lineHeight: '1.5',
-      w: '4',
+      minW: 'calc(var(--list-marker-ch) * 1ch)',
       _before: {
         content: 'counter(silver-list) "."',
       },

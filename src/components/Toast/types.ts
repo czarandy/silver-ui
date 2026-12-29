@@ -7,7 +7,8 @@ export type ToastDismissReason = 'auto' | 'manual';
 
 export interface ToastOptions {
   /**
-   * Auto-dismiss duration in milliseconds.
+   * Auto-dismiss duration in milliseconds. The timer pauses while the toast is
+   * hovered or focused, and while the window is in the background.
    * @default 5000
    */
   autoHideDuration?: number;

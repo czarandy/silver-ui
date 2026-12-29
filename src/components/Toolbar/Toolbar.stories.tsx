@@ -193,8 +193,8 @@ export const SizeCascadeConsumers: Story = {
 };
 
 /**
- * A nested Toolbar inherits the outer size. Opening the Popover shows the
- * boundary rule: controls on the new surface restart at the md default.
+ * The bar's controls inherit its size. Opening the Popover shows the boundary
+ * rule: controls on the new surface restart at the md default.
  */
 export const SizeCascadeBoundaries: Story = {
   render: () => (
@@ -215,18 +215,13 @@ export const SizeCascadeBoundaries: Story = {
           <Button label="Open md overlay" variant="secondary" />
         </Popover>
       }
-      label="Outer toolbar"
+      label="Large toolbar"
       size="lg"
       startContent={
-        <Toolbar
-          label="Nested toolbar"
-          startContent={
-            <>
-              <Button label="Inherited action" />
-              <ToggleButton label="Inherited toggle" />
-            </>
-          }
-        />
+        <>
+          <Button label="Inherited action" />
+          <ToggleButton label="Inherited toggle" />
+        </>
       }
     />
   ),

@@ -1,6 +1,6 @@
 'use client';
 
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useState, type RefCallback} from 'react';
 
 function hasChildContent(element: HTMLElement): boolean {
   for (const node of element.childNodes) {
@@ -16,33 +16,27 @@ function hasChildContent(element: HTMLElement): boolean {
   return false;
 }
 
-export function useSlotPresence(initialValue = false): {
+/**
+ * Whether a slot's component actually rendered something; it may return null.
+ * Assumes so until measured, and keeps the last answer while the slot is
+ * unmounted, since AppShell moves slots when crossing the mobile breakpoint.
+ */
+export function useSlotPresence(): {
   hasContent: boolean;
-  ref: (node: HTMLDivElement | null) => void;
+  ref: RefCallback<HTMLDivElement>;
 } {
-  const [hasContent, setHasContent] = useState(initialValue);
-  const observerRef = useRef<MutationObserver | null>(null);
+  const [hasContent, setHasContent] = useState(true);
 
   const ref = useCallback((node: HTMLDivElement | null) => {
-    observerRef.current?.disconnect();
-    observerRef.current = null;
-
     if (node == null) {
-      setHasContent(false);
-      return;
+      return undefined;
     }
 
-    setHasContent(hasChildContent(node));
-
-    const observer = new MutationObserver(() => {
-      setHasContent(hasChildContent(node));
-    });
+    const update = (): void => setHasContent(hasChildContent(node));
+    update();
+    const observer = new MutationObserver(update);
     observer.observe(node, {childList: true});
-    observerRef.current = observer;
-  }, []);
-
-  useEffect(() => {
-    return () => observerRef.current?.disconnect();
+    return () => observer.disconnect();
   }, []);
 
   return {hasContent, ref};

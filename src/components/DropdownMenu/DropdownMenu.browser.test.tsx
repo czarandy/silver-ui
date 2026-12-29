@@ -1,5 +1,6 @@
 import {act, render, screen, waitFor} from '@testing-library/react';
 import {Settings} from 'lucide-react';
+import {useState} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {userEvent as browserUser} from 'vitest/browser';
 import {Avatar} from 'components/Avatar';
@@ -306,4 +307,52 @@ it('toggles from a custom trigger and returns focus to it', async () => {
   await click(trigger);
   expect(menu).not.toBeVisible();
   expect(trigger).toHaveAttribute('aria-expanded', 'false');
+});
+
+describe.each(['uncontrolled', 'controlled'])('onOpenChange while %s', mode => {
+  function Example({
+    onOpenChange,
+  }: {
+    onOpenChange: (isOpen: boolean) => void;
+  }): React.JSX.Element {
+    const [isOpen, setIsOpen] = useState(false);
+    return (
+      <>
+        <DropdownMenu
+          button={{label: 'Actions'}}
+          isMenuOpen={mode === 'controlled' ? isOpen : undefined}
+          items={[{label: 'Edit'}]}
+          onOpenChange={isNextOpen => {
+            setIsOpen(isNextOpen);
+            onOpenChange(isNextOpen);
+          }}
+        />
+        <p style={{marginTop: 200}}>Outside</p>
+      </>
+    );
+  }
+
+  it.each<[string, () => Promise<void>]>([
+    ['item selection', async () => click(screen.getByRole('menuitem'))],
+    ['Escape', async () => press('{Escape}')],
+    ['Tab', async () => press('{Tab}')],
+    ['an outside click', async () => click(screen.getByText('Outside'))],
+    [
+      'a trigger click',
+      async () => click(screen.getByRole('button', {name: 'Actions'})),
+    ],
+  ])('reports opening, and closing by %s, once each', async (_, close) => {
+    const onOpenChange = vi.fn();
+    render(<Example onOpenChange={onOpenChange} />);
+
+    await click(screen.getByRole('button', {name: 'Actions'}));
+    await waitFor(() => expect(screen.getByRole('menuitem')).toHaveFocus());
+    expect(onOpenChange.mock.calls).toEqual([[true]]);
+
+    await close();
+    await waitFor(() =>
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+    );
+    expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+  });
 });

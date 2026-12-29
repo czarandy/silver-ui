@@ -3,7 +3,11 @@ import {sva} from 'styled-system/css';
 export const timeInputRecipe = sva({
   slots: ['input', 'panel', 'columns', 'column', 'list', 'option', 'footer'],
   base: {
-    input: {'&::-webkit-calendar-picker-indicator': {display: 'none'}},
+    input: {
+      // WebKit pads the native control, which would stretch an `sm` wrapper.
+      marginBlock: '-0.5',
+      '&::-webkit-calendar-picker-indicator': {display: 'none'},
+    },
     panel: {color: 'fg', fontFamily: 'body'},
     columns: {display: 'flex'},
     column: {

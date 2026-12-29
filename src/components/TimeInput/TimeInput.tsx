@@ -240,11 +240,13 @@ export function TimeInput({
   const isReadOnly =
     !isDisabled && (isReadOnlyFromProps || fieldset?.isReadOnly === true);
 
+  if ((isDisabled || isReadOnly) && isOpen) {
+    setIsOpen(false);
+  }
+
   useEffect(() => {
     if (isDisabled || isReadOnly) {
       inputRef.current?.blur();
-      const frame = requestAnimationFrame(() => setIsOpen(false));
-      return () => cancelAnimationFrame(frame);
     }
   }, [isDisabled, isReadOnly]);
 

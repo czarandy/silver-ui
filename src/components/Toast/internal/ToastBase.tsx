@@ -17,6 +17,7 @@ import useMergeRefs from 'hooks/useMergeRefs';
 import {nowMonotonicMilliseconds} from 'internal/time';
 import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
 import useLatest from 'internal/useLatest';
+import {useWindowHasFocus} from 'internal/useWindowHasFocus';
 import {cx} from 'utils/cx';
 
 export interface ToastProps {
@@ -25,7 +26,8 @@ export interface ToastProps {
    */
   [dataAttribute: `data-${string}`]: boolean | number | string | undefined;
   /**
-   * Auto-dismiss duration in milliseconds.
+   * Auto-dismiss duration in milliseconds. The timer pauses while the toast is
+   * hovered or focused, and while the window is in the background.
    */
   autoHideDuration: number;
   /**
@@ -76,12 +78,19 @@ export interface ToastProps {
   type: ToastType;
 }
 
+type PauseReason = 'external' | 'focus' | 'hover';
+
 const assertiveTypes: Partial<Record<ToastType, true>> = {
   error: true,
   warning: true,
 };
 
 interface ToastBaseProps extends ToastProps {
+  /**
+   * Called when the focused control was removed and focus is now outside the
+   * toast, which fires no blur event.
+   */
+  onFocusLost?: () => void;
   /**
    * Changing this restarts the auto-hide timer, as `ToastViewport` does when
    * a toast is updated in place.
@@ -104,6 +113,7 @@ export function ToastBase({
   isExiting = false,
   isPaused = false,
   onDismiss: onDismissFromProps,
+  onFocusLost,
   ref,
   revision = 0,
   style,
@@ -117,11 +127,12 @@ export function ToastBase({
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startedAtRef = useRef<number | null>(null);
   const remainingRef = useRef(autoHideDuration);
-  const pauseReasonsRef = useRef<Set<'external' | 'focus' | 'hover'>>(
-    new Set(),
-  );
+  const pauseReasonsRef = useRef<Set<PauseReason>>(new Set());
   const isTimerPausedRef = useRef(false);
   const onDismissRef = useLatest(onDismissFromProps);
+  const windowHasFocus = useWindowHasFocus();
+  // A toast must not expire while the user is away and cannot see it.
+  const isExternallyPaused = isPaused || !windowHasFocus;
 
   const startTimer = useCallback(() => {
     if (!isAutoHide) {
@@ -161,7 +172,7 @@ export function ToastBase({
   }, [isAutoHide, startTimer]);
 
   const addPauseReason = useCallback(
-    (reason: 'external' | 'focus' | 'hover') => {
+    (reason: PauseReason) => {
       pauseReasonsRef.current.add(reason);
       updatePausedState();
     },
@@ -169,7 +180,7 @@ export function ToastBase({
   );
 
   const removePauseReason = useCallback(
-    (reason: 'external' | 'focus' | 'hover') => {
+    (reason: PauseReason) => {
       pauseReasonsRef.current.delete(reason);
       updatePausedState();
     },
@@ -193,7 +204,8 @@ export function ToastBase({
 
   // Removing the focused element fires no blur React can see, so focus would
   // fall to the body, for instance when an update drops the control the user
-  // was on. Keep it in the toast, on the dismiss button.
+  // was on. Keep it in the toast, on the dismiss button, unless something else
+  // has already taken it.
   useIsomorphicLayoutEffect(() => {
     const lastFocused = lastFocusedRef.current;
     const root = rootRef.current;
@@ -204,6 +216,9 @@ export function ToastBase({
     const {activeElement, body} = root.ownerDocument;
     if (activeElement == null || activeElement === body) {
       dismissButtonRef.current?.focus({preventScroll: true});
+    } else if (!root.contains(activeElement)) {
+      removePauseReason('focus');
+      onFocusLost?.();
     }
   });
 
@@ -220,12 +235,12 @@ export function ToastBase({
   }, [autoHideDuration, revision, startTimer, updatePausedState]);
 
   useEffect(() => {
-    if (isPaused) {
+    if (isExternallyPaused) {
       addPauseReason('external');
     } else {
       removePauseReason('external');
     }
-  }, [addPauseReason, isPaused, removePauseReason]);
+  }, [addPauseReason, isExternallyPaused, removePauseReason]);
 
   const classes = toastRecipe({type, isExiting});
 

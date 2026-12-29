@@ -7,7 +7,7 @@ const FOCUSABLE_PARTS = [
   'a[href]',
   'area[href]',
   'button',
-  'input',
+  'input:not([type="hidden"])',
   'select',
   'textarea',
   '[tabindex]',

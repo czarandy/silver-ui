@@ -325,6 +325,8 @@ export function TextArea({
           data-testid={dataTestId}
           disabled={isDisabled}
           id={inputId}
+          // Remount to drop the inline height that auto-grow leaves behind.
+          key={isAutoGrow ? 'auto-grow' : 'fixed'}
           maxLength={maxLength}
           name={htmlName}
           onBlur={onBlur}

@@ -101,6 +101,23 @@ describe('useChatStreamScroll', () => {
     expect(animationFrame).not.toHaveBeenCalled();
   });
 
+  it('keeps the scroll position when a threshold changes', () => {
+    const {element, state} = createScrollContainer(METRICS);
+    const scrollRef = {current: element};
+    const {rerender, result} = renderHook(
+      ({buttonThreshold}) => useChatStreamScroll({buttonThreshold, scrollRef}),
+      {initialProps: {buttonThreshold: 100}},
+    );
+    state.scrollTop = 550;
+    dispatchScroll(element);
+    expect(result.current.isScrolledUp).toBe(false);
+
+    rerender({buttonThreshold: 20});
+    expect(state.scrollTop).toBe(550);
+    dispatchScroll(element);
+    expect(result.current.isScrolledUp).toBe(true);
+  });
+
   it('unlocks when the user scrolls up', () => {
     const {element, state} = createScrollContainer(METRICS);
     state.scrollTop = 600;
