@@ -1,0 +1,76 @@
+import {act, render, screen} from '@testing-library/react';
+import {describe, expect, it} from 'vitest';
+import {userEvent, type UserEventClickOptions} from 'vitest/browser';
+import {SearchFilterInput} from 'components/SearchFilterInput/SearchFilterInput';
+import {createSearchFilterInputConfig} from 'components/SearchFilterInput/useSearchFilterInputConfig';
+
+const {config} = createSearchFilterInputConfig([
+  {key: 'name', label: 'Name', type: 'string'},
+  {key: 'age', label: 'Age', type: 'number'},
+] as const);
+
+const filters = [
+  {
+    field: 'name',
+    operator: 'contains',
+    value: {type: 'string', value: 'John'},
+  },
+] as const;
+
+const modes = ['none', 'unfocusedInline', 'unfocusedLayer'] as const;
+
+async function click(
+  element: Element,
+  options?: UserEventClickOptions,
+): Promise<void> {
+  // eslint-disable-next-line testing-library/no-unnecessary-act -- Vitest's browser userEvent, unlike Testing Library's, does not wrap itself in act
+  await act(async () => {
+    await userEvent.click(element, options);
+    // Let the frames that move focus after a click run.
+    await new Promise(resolve => setTimeout(resolve, 100));
+  });
+}
+
+// Native presses move focus between mousedown and click, which can open the
+// suggestions or replace the pressed tag; jsdom does not reproduce that fully.
+describe('SearchFilterInput tag clicks', () => {
+  it.each(
+    modes.flatMap(mode => [
+      {isFocusedFirst: false, mode},
+      {isFocusedFirst: true, mode},
+    ]),
+  )(
+    'opens only the editor on every click (mode $mode, focused first: $isFocusedFirst)',
+    async ({isFocusedFirst, mode}) => {
+      render(
+        <SearchFilterInput
+          config={config}
+          filters={filters}
+          onChange={() => {}}
+          tagOverflowBehavior={mode}
+        />,
+      );
+
+      if (isFocusedFirst) {
+        // The end of the row holds no tag, so this focuses the input.
+        const box = screen
+          .getByRole('button', {name: /^Name contains/})
+          .getBoundingClientRect();
+        await click(document.body, {
+          position: {x: box.right + 100, y: box.top + box.height / 2},
+        });
+        await screen.findByRole('combobox', {name: 'Search', expanded: true});
+      }
+
+      for (let count = 0; count < 3; count++) {
+        await click(screen.getByRole('button', {name: /^Name contains/}), {
+          delay: 50,
+        });
+        expect(screen.getByRole('button', {name: 'Apply'})).toBeVisible();
+        expect(
+          screen.getByRole('combobox', {name: 'Search', hidden: true}),
+        ).toHaveAttribute('aria-expanded', 'false');
+      }
+    },
+  );
+});
