@@ -410,6 +410,16 @@ describe('TreeView focus after item changes', () => {
     expect(document.body).toHaveFocus();
   });
 
+  it('keeps the focus ring and recovery when the focused row is reordered', async () => {
+    const {rerender} = render(<TreeView items={[first, leaf, last]} />);
+    await pressKeys('{Tab}');
+    rerender(<TreeView items={[leaf, last, first]} />);
+    expect(screen.getByRole('treeitem', {name: 'First'})).toHaveFocus();
+    expect(getRowContent('First')).toHaveStyle({outlineStyle: 'solid'});
+    rerender(<TreeView items={[leaf, last]} />);
+    expect(screen.getByRole('treeitem', {name: 'Last'})).toHaveFocus();
+  });
+
   describe('when a focused control removes itself', () => {
     const archivable = {...leaf, endContent: <ArchiveButton />};
     const view = (treeItems: TreeViewItemData[]) => (

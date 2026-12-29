@@ -298,10 +298,12 @@ export function TreeView({
   useEffect(() => {
     const forgetUnfocusedRow = () => {
       const id = focusedRowIdRef.current;
+      // React refocuses a row it moves while the row's ref is detached. Only a
+      // registered row can tell whether focus has left it.
       if (
         id != null &&
-        itemElementsRef.current.get(id)?.contains(document.activeElement) !==
-          true
+        itemElementsRef.current.get(id)?.contains(document.activeElement) ===
+          false
       ) {
         clearTreeFocus();
       }
