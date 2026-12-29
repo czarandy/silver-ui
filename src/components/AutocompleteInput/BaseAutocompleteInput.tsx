@@ -172,7 +172,8 @@ interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   style?: CSSProperties;
   /**
-   * Tab order of the input. Use -1 when a selected tag takes its place.
+   * Tab order of the input. Use -1 when a selected tag takes its place, which
+   * also makes a surrounding Toolbar skip the input.
    */
   tabIndex?: number;
   /**
@@ -482,6 +483,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
         autoFocus={hasAutoFocus && !isReadOnly}
         className={cx(styles.input, className)}
         data-autofocus={(hasAutoFocus && !isReadOnly) || undefined}
+        data-silver-toolbar-skip={tabIndex === -1 || undefined}
         data-testid={dataTestId}
         disabled={isDisabled}
         id={resolvedInputId}

@@ -10,6 +10,11 @@ import {
   it,
   vi,
 } from 'vitest';
+import {
+  AutocompleteInput,
+  createStaticSearchSource,
+  type SearchableItem,
+} from 'components/AutocompleteInput';
 import {Button} from 'components/Button';
 import {ButtonGroup} from 'components/ButtonGroup';
 import {
@@ -537,6 +542,96 @@ describe('Toolbar', () => {
 
       await user.tab();
       expect(screen.getByRole('combobox', {name: 'Status'})).toHaveFocus();
+    });
+  });
+
+  describe('with an AutocompleteInput', () => {
+    const person = {id: 'ada', label: 'Ada Lovelace'};
+    const searchSource = createStaticSearchSource([person]);
+
+    function Example({
+      initialValue,
+    }: {
+      initialValue: SearchableItem | null;
+    }): React.JSX.Element {
+      const [value, setValue] = useState(initialValue);
+      return (
+        <>
+          <Toolbar
+            label="Actions"
+            startContent={
+              <>
+                <Button label="Bold" />
+                <AutocompleteInput
+                  label="Assignee"
+                  onChange={setValue}
+                  searchSource={searchSource}
+                  value={value}
+                />
+                <Button label="Italic" />
+              </>
+            }
+          />
+          <button type="button">After</button>
+        </>
+      );
+    }
+
+    const getButton = (name: string): HTMLElement =>
+      screen.getByRole('button', {name});
+
+    async function pickOption(): Promise<void> {
+      await userEvent.tab();
+      await userEvent.keyboard('{ArrowRight}Ada');
+      await screen.findByRole('option', {hidden: true});
+      await userEvent.keyboard('{Enter}');
+      expect(getButton('Ada Lovelace')).toBeInTheDocument();
+      expect(screen.getByRole('combobox')).toHaveFocus();
+    }
+
+    it('moves past the hidden input in both directions', async () => {
+      render(<Example initialValue={person} />);
+      await userEvent.tab();
+      const names = ['Bold', 'Ada Lovelace', 'Clear Assignee', 'Italic'];
+      expect(getButton('Bold')).toHaveFocus();
+      for (const name of [...names.slice(1), 'Bold']) {
+        await userEvent.keyboard('{ArrowRight}');
+        expect(getButton(name)).toHaveFocus();
+      }
+      for (const name of [...names].reverse()) {
+        await userEvent.keyboard('{ArrowLeft}');
+        expect(getButton(name)).toHaveFocus();
+      }
+      expect(screen.getByRole('combobox')).toHaveAttribute('tabindex', '-1');
+    });
+
+    it.each([
+      ['ArrowRight', 'Clear Assignee'],
+      ['ArrowLeft', 'Ada Lovelace'],
+    ])('moves on with %s after picking an option', async (key, name) => {
+      render(<Example initialValue={null} />);
+      await pickOption();
+      await userEvent.keyboard(`{${key}}`);
+      expect(getButton(name)).toHaveFocus();
+    });
+
+    it('makes the tag the tab stop after picking an option', async () => {
+      render(<Example initialValue={null} />);
+      await pickOption();
+      await userEvent.tab();
+      expect(getButton('After')).toHaveFocus();
+      await userEvent.tab({shift: true});
+      expect(getButton('Ada Lovelace')).toHaveFocus();
+    });
+
+    it('makes the input the tab stop again after a clear', async () => {
+      render(<Example initialValue={person} />);
+      await userEvent.tab();
+      await userEvent.keyboard('{ArrowRight}{Delete}');
+      const input = screen.getByRole('combobox');
+      expect(input).toHaveFocus();
+      await waitFor(() => expect(input).toHaveAttribute('tabindex', '0'));
+      expect(getButton('Bold')).toHaveAttribute('tabindex', '-1');
     });
   });
 

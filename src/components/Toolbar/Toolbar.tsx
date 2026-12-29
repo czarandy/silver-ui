@@ -91,6 +91,15 @@ export interface ToolbarProps {
 }
 
 /**
+ * Whether a child has opted the element out of the toolbar's items, such as
+ * the input AutocompleteInput hides while its tag is shown. `tabindex="-1"`
+ * can't signal this, because the toolbar sets it on its own inactive items.
+ */
+function isSkipped(element: HTMLElement): boolean {
+  return element.hasAttribute('data-silver-toolbar-skip');
+}
+
+/**
  * Focusable toolbar items, in DOM order. Disabled elements are excluded
  * whether disablement is native (`:disabled`) or ARIA (`aria-disabled`, used
  * by controls that stay focusable while disabled), as is anything inside a
@@ -98,9 +107,13 @@ export interface ToolbarProps {
  * a popover *around* the whole toolbar does not disqualify anything). A
  * focusable element that wraps other items (a tablist or radiogroup
  * container) is not itself an item; its controls are.
+ *
+ * An element marked `data-silver-toolbar-skip` is an item only while it is
+ * `focusedElement`, so that arrow keys can move away from it but never to it.
  */
 function getFocusableItems(
   container: HTMLElement | null,
+  focusedElement?: Element | null,
 ): ReadonlyArray<HTMLElement> {
   if (container == null) {
     return [];
@@ -110,7 +123,8 @@ function getFocusableItems(
   ).filter(element => {
     if (
       element.matches(':disabled') ||
-      element.getAttribute('aria-disabled') === 'true'
+      element.getAttribute('aria-disabled') === 'true' ||
+      (isSkipped(element) && element !== focusedElement)
     ) {
       return false;
     }
@@ -124,15 +138,27 @@ function getFocusableItems(
 }
 
 /**
- * Makes `activeItem` the toolbar's single tab stop, falling back to the first
- * item when it is absent, per the WAI-ARIA toolbar pattern.
+ * Makes `activeItem` the toolbar's single tab stop, per the WAI-ARIA toolbar
+ * pattern. Falls back to the item before it when it is skipped, and to the
+ * first item when it is absent.
  */
 function applyRovingTabStops(
   items: ReadonlyArray<HTMLElement>,
   activeItem: HTMLElement | null,
 ): void {
-  const tabStop =
-    activeItem != null && items.includes(activeItem) ? activeItem : items[0];
+  let tabStop: HTMLElement | undefined = items[0];
+  if (activeItem != null && items.includes(activeItem)) {
+    tabStop = activeItem;
+  } else if (activeItem != null && isSkipped(activeItem)) {
+    tabStop =
+      items
+        .filter(
+          item =>
+            item.compareDocumentPosition(activeItem) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        )
+        .at(-1) ?? tabStop;
+  }
   for (const item of items) {
     const tabIndex = item === tabStop ? 0 : -1;
     // Only write on change (comparing the attribute, since the `tabIndex`
@@ -151,6 +177,9 @@ function applyRovingTabStops(
  * focus.
  */
 function usesArrowKeys(element: HTMLElement): boolean {
+  if (isSkipped(element)) {
+    return false;
+  }
   if (
     element.matches(
       'select, textarea, [contenteditable]:not([contenteditable="false"])',
@@ -208,7 +237,7 @@ export function Toolbar({
   const lastFocusedRef = useRef<HTMLElement | null>(null);
 
   const getItems = useCallback(
-    () => getFocusableItems(containerRef.current),
+    () => getFocusableItems(containerRef.current, document.activeElement),
     [],
   );
   const {handleKeyDown: handleListKeyDown} = useListFocus({
@@ -293,7 +322,7 @@ export function Toolbar({
       return;
     }
     const items = getFocusableItems(containerRef.current);
-    if (items.includes(target)) {
+    if (items.includes(target) || isSkipped(target)) {
       // The last-focused item stays the tab stop, so tabbing back into the
       // toolbar returns to where the user left off.
       lastFocusedRef.current = target;
