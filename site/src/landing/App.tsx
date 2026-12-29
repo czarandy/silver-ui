@@ -49,6 +49,7 @@ import {
 import {Analytics} from '@vercel/analytics/react';
 import {SpeedInsights} from '@vercel/speed-insights/react';
 
+import wordmarkUrl from '../assets/wordmark.svg?url';
 import {LINKS, NAV_LINKS} from '../nav-links';
 
 const INSTALL_CMD = 'npm install silver-ui';
@@ -292,7 +293,7 @@ export function App(): JSX.Element {
                     alt="silver-ui"
                     className="brand__wordmark"
                     height={417}
-                    src="/wordmark.svg"
+                    src={wordmarkUrl}
                     width={1700}
                   />
                 }
