@@ -8,9 +8,11 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent,
   type ReactNode,
   type Ref,
 } from 'react';
+import {flushSync} from 'react-dom';
 import {AutocompleteInputItem} from 'components/AutocompleteInput/AutocompleteInputItem';
 import {BaseAutocompleteInput} from 'components/AutocompleteInput/BaseAutocompleteInput';
 import type {
@@ -31,6 +33,7 @@ import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {useInputGroup} from 'components/InputGroup';
 import {Tag} from 'components/Tag';
+import {VisuallyHidden} from 'components/VisuallyHidden';
 import useMergeRefs from 'hooks/useMergeRefs';
 import {useResolvedSize} from 'internal/SizeContext';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
@@ -267,6 +270,8 @@ export function AutocompleteInput<T extends SearchableItem>({
   const inputRef = useRef<HTMLInputElement>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [queryValue, setQueryValue] = useState('');
+  const resetRef = useRef<() => void>(null);
+  const [removedItem, setRemovedItem] = useState<T | null>(null);
   const showTag = value != null && !isEditing;
   const fieldStatus = useMemo(
     () =>
@@ -290,18 +295,60 @@ export function AutocompleteInput<T extends SearchableItem>({
       if (isDisabled || isReadOnly) {
         return;
       }
-      setIsEditing(true);
-      setQueryValue(seedQuery);
-      requestAnimationFrame(() => {
-        const input = inputRef.current;
-        if (input != null) {
-          input.focus();
-          input.setSelectionRange(seedQuery.length, seedQuery.length);
-        }
+      // Render the label before moving focus: the input's focus handler reads
+      // the query, and the cursor goes at the end of the text.
+      // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- a later focus would leave a moment with focus on <body>
+      flushSync(() => {
+        setIsEditing(true);
+        setQueryValue(seedQuery);
       });
+      const input = inputRef.current;
+      input?.focus();
+      input?.setSelectionRange(seedQuery.length, seedQuery.length);
     },
     [isDisabled, isReadOnly],
   );
+
+  const clearSelection = (): void => {
+    setIsEditing(false);
+    setRemovedItem(value);
+    onChange(null);
+    resetRef.current?.();
+  };
+
+  // Used by the tag, and by the hidden input, which keeps focus after an option
+  // is picked.
+  const handleRemovalKey = (event: KeyboardEvent<HTMLElement>): void => {
+    if (
+      !showTag ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.metaKey ||
+      (event.key !== 'Backspace' && event.key !== 'Delete')
+    ) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    if (hasClear) {
+      clearSelection();
+    } else {
+      startEditing(value.label);
+    }
+  };
+
+  // Without a value there is no tag to edit. Otherwise the next value the
+  // parent sets would not show as a tag.
+  if (value == null && isEditing) {
+    setIsEditing(false);
+  }
+
+  // Announce the removal only if the parent clears the value in this update.
+  // Otherwise a later form reset would announce an unrelated removal.
+  if (removedItem != null && value != null) {
+    setRemovedItem(null);
+  }
 
   useEffect(() => {
     if (!isReadOnly) {
@@ -351,12 +398,20 @@ export function AutocompleteInput<T extends SearchableItem>({
         </span>
       ) : null}
       {showTag ? (
-        <span className={styles.tagSlot}>
+        // The input carries the field's label, description and status, but it
+        // is out of the tab order while the tag is shown. The name includes
+        // "Required" because a group can't be aria-required.
+        <span
+          aria-describedby={describedBy}
+          aria-label={isRequired === true ? `${label} Required` : label}
+          className={styles.tagSlot}
+          role="group">
           <Tag
             className={styles.tag}
             isDisabled={isDisabled}
             label={value.label}
             onClick={() => startEditing(value.label)}
+            onKeyDown={handleRemovalKey}
             size={size}
           />
         </span>
@@ -380,8 +435,14 @@ export function AutocompleteInput<T extends SearchableItem>({
           setQueryValue('');
           onChange(item);
         }}
+        onKeyDown={handleRemovalKey}
         onOpenChange={onOpenChange}
         onQueryChange={nextQuery => {
+          // The hidden input can have focus, such as after a rejected clear.
+          // Show what the user types there.
+          if (showTag && nextQuery !== '') {
+            setIsEditing(true);
+          }
           setQueryValue(nextQuery);
           onQueryChange?.(nextQuery);
         }}
@@ -389,8 +450,10 @@ export function AutocompleteInput<T extends SearchableItem>({
         query={queryValue}
         ref={inputRef}
         renderItem={renderSearchItem}
+        resetRef={resetRef}
         searchSource={searchSource}
         size={size}
+        tabIndex={showTag ? -1 : undefined}
         value={value}
       />
       <InputEndContent
@@ -401,15 +464,18 @@ export function AutocompleteInput<T extends SearchableItem>({
                 isVisible: value != null,
                 onClick: event => {
                   event.stopPropagation();
-                  setIsEditing(false);
-                  onChange(null);
-                  inputRef.current?.focus();
+                  clearSelection();
                 },
               }
             : undefined
         }
         status={status}
       />
+      {hasClear ? (
+        <VisuallyHidden aria-atomic="true" aria-live="polite" as="div">
+          {removedItem != null ? 'Removed ' + removedItem.label : null}
+        </VisuallyHidden>
+      ) : null}
     </div>
   );
 

@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useImperativeHandle,
   useRef,
   useState,
   type CSSProperties,
@@ -149,6 +150,11 @@ interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   renderItem?: (item: T) => ReactNode;
   /**
+   * Receives a function that empties the query, as if the user had deleted
+   * the text, and focuses the input.
+   */
+  resetRef?: Ref<() => void>;
+  /**
    * Provides results for the menu: `createStaticSearchSource` for a fixed
    * list, `createRemoteSearchSource` for server search (with its debounce and
    * minimum query length), `createPreloadedSearchSource` for server search
@@ -165,6 +171,10 @@ interface BaseAutocompleteInputProps<T extends SearchableItem> {
    * Inline styles applied to the input.
    */
   style?: CSSProperties;
+  /**
+   * Tab order of the input. Use -1 when a selected tag takes its place.
+   */
+  tabIndex?: number;
   /**
    * Adjusts the results before they are capped at `maxMenuItems`, such as
    * TagsInput leaving out selected tags and adding its "Create …" suggestion.
@@ -201,6 +211,8 @@ const styles = {
  */
 export function BaseAutocompleteInput<T extends SearchableItem>({
   anchorRef,
+  resetRef,
+  tabIndex,
   ariaDescribedBy,
   ariaLabel,
   className,
@@ -324,6 +336,20 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
     [clear, hasEntriesOnFocus, isReadOnly, onQueryChange, setOpen, startQuery],
   );
 
+  useImperativeHandle(
+    resetRef,
+    () => () => {
+      updateQuery('');
+      // The focus handler would otherwise reopen the previous results before
+      // the empty controlled query has rendered.
+      preload();
+      selectingRef.current = true;
+      inputRef.current?.focus();
+      selectingRef.current = false;
+    },
+    [preload, updateQuery],
+  );
+
   const selectItem = useCallback(
     (item: T) => {
       if (isReadOnly || item.isDisabled === true) {
@@ -355,17 +381,19 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   );
 
   useEffect(() => {
-    if (!isReadOnly) {
+    if (!isDisabled && !isReadOnly) {
       return;
     }
     cancel();
-    inputRef.current?.blur();
+    if (isReadOnly) {
+      inputRef.current?.blur();
+    }
     const animationFrame = requestAnimationFrame(() => {
       setIsMenuOpen(false);
       setHighlightedID(null);
     });
     return () => cancelAnimationFrame(animationFrame);
-  }, [cancel, isReadOnly]);
+  }, [cancel, isDisabled, isReadOnly]);
 
   const menuClasses = autocompleteMenuRecipe({size});
 
@@ -584,7 +612,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
         ref={mergedRef}
         role="combobox"
         style={style}
-        tabIndex={isReadOnly ? -1 : undefined}
+        tabIndex={isReadOnly ? -1 : tabIndex}
         type="text"
         value={query}
       />

@@ -7,6 +7,28 @@ import {tagRecipe} from 'components/Tag/Tag.recipe';
 import {assertNonNull} from 'internal/testHelpers';
 
 describe('Tag', () => {
+  it.each([true, false])(
+    'forwards key events to the action with a remove button present: %s',
+    async withRemove => {
+      const user = userEvent.setup();
+      const onKeyDown = vi.fn();
+      render(
+        <Tag
+          label="Filter"
+          onClick={vi.fn()}
+          onKeyDown={onKeyDown}
+          onRemove={withRemove ? vi.fn() : undefined}
+        />,
+      );
+      await user.tab();
+      expect(screen.getByRole('button', {name: 'Filter'})).toHaveFocus();
+      await user.keyboard('{Delete}');
+      expect(onKeyDown).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({key: 'Delete'}),
+      );
+    },
+  );
+
   it('renders a label', () => {
     render(<Tag label="Urgent" />);
 
