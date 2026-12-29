@@ -419,6 +419,33 @@ describe('TagsInput', () => {
     );
   });
 
+  it('leaves focus where onChange moved it and keeps the menu closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <TagsInput
+          hasEntriesOnFocus
+          label="Team"
+          onChange={() => screen.getByRole('button', {name: 'Next'}).focus()}
+          searchSource={createStaticSearchSource(items)}
+          value={[]}
+        />
+        <button type="button">Next</button>
+      </>,
+    );
+    const input = screen.getByRole('combobox', {name: 'Team'});
+
+    await user.tab();
+    await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'true'));
+    await user.keyboard('{Enter}');
+    await act(async () => {
+      await tick();
+    });
+
+    expect(screen.getByRole('button', {name: 'Next'})).toHaveFocus();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+  });
+
   describe('when the tags change after a search', () => {
     const query = vi.fn();
     const staticSource = createStaticSearchSource(items);
@@ -1252,6 +1279,81 @@ describe('TagsInput', () => {
 
     fireEvent.focusOut(wrapper, {relatedTarget: document.body});
     expect(hidePopover).toHaveBeenCalled();
+  });
+
+  it.each(['unfocusedInline', 'unfocusedLayer'] as const)(
+    'removes a tag on the first click with tagOverflowBehavior %s',
+    async tagOverflowBehavior => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <TagsInput
+          label="Team"
+          onChange={onChange}
+          searchSource={emptySource}
+          tagOverflowBehavior={tagOverflowBehavior}
+          value={[items[0]]}
+        />,
+      );
+
+      await user.click(
+        screen.getByRole('button', {name: 'Remove Ada Lovelace'}),
+      );
+
+      expect(onChange).toHaveBeenCalledWith([], {
+        item: items[0],
+        type: 'remove',
+      });
+    },
+  );
+
+  it.each(['unfocusedInline', 'unfocusedLayer'] as const)(
+    'focuses the input when a tag is clicked with tagOverflowBehavior %s',
+    async tagOverflowBehavior => {
+      const user = userEvent.setup();
+      render(
+        <TagsInput
+          label="Team"
+          onChange={() => {}}
+          renderTag={item => <span data-testid="tag">{item.label}</span>}
+          searchSource={emptySource}
+          tagOverflowBehavior={tagOverflowBehavior}
+          value={[items[0]]}
+        />,
+      );
+
+      // The first copy is the hidden one OverflowList measures.
+      await user.click(screen.getAllByTestId('tag')[1]);
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('combobox', {name: 'Team', hidden: true}),
+        ).toHaveFocus(),
+      );
+    },
+  );
+
+  it('does not open a layer that could not close when clicked at maxEntries', async () => {
+    const user = userEvent.setup();
+    render(
+      <TagsInput
+        label="Team"
+        maxEntries={1}
+        onChange={() => {}}
+        renderTag={item => <span data-testid="tag">{item.label}</span>}
+        searchSource={emptySource}
+        tagOverflowBehavior="unfocusedLayer"
+        value={[items[0]]}
+      />,
+    );
+
+    // The first copy is the hidden one OverflowList measures.
+    await user.click(screen.getAllByTestId('tag')[1]);
+    await act(async () => {
+      await tick();
+    });
+
+    expect(showPopover).not.toHaveBeenCalled();
   });
 
   it('re-bootstraps results after selecting an item with hasEntriesOnFocus', async () => {

@@ -358,11 +358,17 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
 
       clear();
       onQueryChange('');
-      onChange(item);
       selectingRef.current = true;
       inputRef.current?.focus();
       selectingRef.current = false;
-      if (hasReopenOnSelect && hasEntriesOnFocus) {
+      // After focusing, so `onChange` can move focus on, such as to an editor
+      // for the new item. The menu must not reopen over it.
+      onChange(item);
+      if (
+        hasReopenOnSelect &&
+        hasEntriesOnFocus &&
+        document.activeElement === inputRef.current
+      ) {
         fetch('');
       } else {
         setOpen(false);
