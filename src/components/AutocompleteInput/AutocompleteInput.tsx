@@ -260,7 +260,6 @@ export function AutocompleteInput<T extends SearchableItem>({
   const statusType = status?.type ?? inputGroup?.statusType;
 
   const inputId = useId();
-  const labelId = `${inputId}-label`;
   const descriptionID = isNonEmptyReactNode(description)
     ? `${inputId}-description`
     : undefined;
@@ -371,18 +370,11 @@ export function AutocompleteInput<T extends SearchableItem>({
       ) : null}
       {showTag ? (
         // The input carries the field's label, description and status, but it
-        // is out of the tab order while the tag is shown. The Field label also
-        // contains the "Required" text, since a group can't be aria-required.
+        // is out of the tab order while the tag is shown. The name includes
+        // "Required" because a group can't be aria-required.
         <span
           aria-describedby={describedBy}
-          aria-label={
-            inputGroup == null
-              ? undefined
-              : isRequired === true
-                ? `${label} Required`
-                : label
-          }
-          aria-labelledby={inputGroup == null ? labelId : undefined}
+          aria-label={isRequired === true ? `${label} Required` : label}
           className={styles.tagSlot}
           role="group">
           <Tag
@@ -433,6 +425,11 @@ export function AutocompleteInput<T extends SearchableItem>({
         }}
         onOpenChange={onOpenChange}
         onQueryChange={nextQuery => {
+          // The hidden input can have focus, such as after a rejected clear.
+          // Show what the user types there.
+          if (showTag && nextQuery !== '') {
+            setIsEditing(true);
+          }
           setQueryValue(nextQuery);
           onQueryChange?.(nextQuery);
         }}
@@ -462,7 +459,7 @@ export function AutocompleteInput<T extends SearchableItem>({
         status={status}
       />
       {hasClear ? (
-        <VisuallyHidden aria-atomic="true" aria-live="polite">
+        <VisuallyHidden aria-atomic="true" aria-live="polite" as="div">
           {removedItem != null ? 'Removed ' + removedItem.label : null}
         </VisuallyHidden>
       ) : null}
@@ -486,7 +483,6 @@ export function AutocompleteInput<T extends SearchableItem>({
       label={label}
       labelEnd={labelEnd}
       labelIcon={labelIcon}
-      labelId={labelId}
       labelTooltip={labelTooltip}
       ref={ref}
       status={fieldStatus}

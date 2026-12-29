@@ -150,8 +150,8 @@ interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   renderItem?: (item: T) => ReactNode;
   /**
-   * Receives a function that empties the query and results, closes the menu
-   * and focuses the input.
+   * Receives a function that empties the query, as if the user had deleted
+   * the text, and focuses the input.
    */
   resetRef?: Ref<() => void>;
   /**
@@ -339,20 +339,15 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   useImperativeHandle(
     resetRef,
     () => () => {
-      clear();
-      onQueryChange('');
-      setOpen(false);
+      updateQuery('');
       // The focus handler would otherwise reopen the previous results before
       // the empty controlled query has rendered.
       preload();
       selectingRef.current = true;
       inputRef.current?.focus();
       selectingRef.current = false;
-      if (hasEntriesOnFocus) {
-        startQuery('');
-      }
     },
-    [clear, onQueryChange, setOpen, preload, hasEntriesOnFocus, startQuery],
+    [preload, updateQuery],
   );
 
   const selectItem = useCallback(

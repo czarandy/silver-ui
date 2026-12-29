@@ -1192,17 +1192,13 @@ async function renderWithFocusedTag(hasClear: boolean) {
   return {input: screen.getByRole('combobox', {name: 'Assignee'}), onChange};
 }
 
-async function pressRemovalKey(key: string): Promise<void> {
-  await userEvent.keyboard('{' + key + '}');
-}
-
 describe('AutocompleteInput selected value keyboard shortcuts', () => {
   it.each(['Backspace', 'Delete'])(
     '%s clears and announces the selection and focuses the empty input',
     async key => {
       const {input, onChange} = await renderWithFocusedTag(true);
 
-      await pressRemovalKey(key);
+      await userEvent.keyboard(`{${key}}`);
 
       expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
       expect(input).toHaveFocus();
@@ -1221,7 +1217,7 @@ describe('AutocompleteInput selected value keyboard shortcuts', () => {
     async key => {
       const {input, onChange} = await renderWithFocusedTag(false);
 
-      await pressRemovalKey(key);
+      await userEvent.keyboard(`{${key}}`);
 
       await waitFor(() => expect(input).toHaveFocus());
       expect(input).toHaveValue(person.label);
@@ -1293,7 +1289,7 @@ describe('AutocompleteInput selected value keyboard shortcuts', () => {
     expect(screen.getByRole('button', {name: person.label})).toBeDisabled();
   });
 
-  it('prevents deletion of a read-only selection', async () => {
+  it('prevents deletion of a read-only selection', () => {
     const onChange = vi.fn();
     render(
       <AutocompleteInput
@@ -1304,8 +1300,10 @@ describe('AutocompleteInput selected value keyboard shortcuts', () => {
         value={person}
       />,
     );
-    await userEvent.tab();
-    await userEvent.keyboard('{Delete}');
+    // Read-only fields blur on focus, so send the key to the tag directly.
+    fireEvent.keyDown(screen.getByRole('button', {name: person.label}), {
+      key: 'Delete',
+    });
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -1484,6 +1482,64 @@ describe('AutocompleteInput selected value keyboard shortcuts', () => {
     },
   );
 
+  it('shows text typed after a rejected clear', async () => {
+    render(
+      <AutocompleteInput
+        label="Assignee"
+        onChange={vi.fn()}
+        searchSource={searchSource}
+        value={person}
+      />,
+    );
+    await userEvent.tab();
+    await userEvent.keyboard('{Delete}Bo');
+    expect(screen.getByRole('combobox')).toHaveValue('Bo');
+    expect(
+      screen.queryByRole('button', {name: person.label}),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows a value the parent sets after the user typed in an empty field', async () => {
+    const props = {label: 'Assignee', searchSource, onChange: vi.fn()};
+    const {rerender} = render(<AutocompleteInput {...props} value={null} />);
+    await userEvent.type(screen.getByRole('combobox'), 'Bo');
+    rerender(<AutocompleteInput {...props} value={person} />);
+    expect(
+      screen.getByRole('button', {name: person.label}),
+    ).toBeInTheDocument();
+  });
+
+  it('lists the entries after a clear with hasEntriesOnFocus', async () => {
+    const source = {
+      query: vi.fn<typeof searchSource.query>((_query, {onResults}) => {
+        onResults({isLoading: false, items: [person]});
+      }),
+    };
+    function Example() {
+      const [value, setValue] = useState<SearchableItem | null>(person);
+      return (
+        <AutocompleteInput
+          hasEntriesOnFocus
+          label="Assignee"
+          onChange={setValue}
+          searchSource={source}
+          value={value}
+        />
+      );
+    }
+    render(<Example />);
+    await userEvent.tab();
+    await userEvent.keyboard('{Delete}');
+    expect(source.query).toHaveBeenCalledExactlyOnceWith('', expect.anything());
+    expect(screen.getByRole('combobox')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(
+      screen.getByRole('option', {hidden: true, name: person.label}),
+    ).toBeInTheDocument();
+  });
+
   it('exposes the field context on the selected tag', async () => {
     const props = {label: 'Assignee', searchSource, onChange: vi.fn()};
     const {rerender} = render(
@@ -1495,8 +1551,7 @@ describe('AutocompleteInput selected value keyboard shortcuts', () => {
         value={person}
       />,
     );
-    // jsdom drops the space that the label's flex layout adds to the name.
-    const group = screen.getByRole('group', {name: /^Assignee ?Required$/});
+    const group = screen.getByRole('group', {name: 'Assignee Required'});
     expect(group).toHaveAccessibleDescription('Who owns this User is inactive');
     expect(group).toContainElement(
       screen.getByRole('button', {name: person.label}),
