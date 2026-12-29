@@ -51,11 +51,14 @@ The script will:
 3. **Run the gates** — `typecheck`, `test`, `lint`, `build`, `publint`, `attw`,
    the package smoke test, and `pnpm pack --dry-run` (so you can eyeball the
    tarball contents).
-4. **Bump + tag** — `npm version` updates `package.json` and creates the
+4. **Sync again** — pulls in anything that merged while the gates ran, so it
+   doesn't block the push. Those commits skip the local gates, but CI re-runs
+   every gate before publishing.
+5. **Bump + tag** — `npm version` updates `package.json` and creates the
    `vX.Y.Z` commit and tag.
-5. **Push** the commit and tag to origin (rolls the bump back locally if the
+6. **Push** the commit and tag to origin (rolls the bump back locally if the
    push fails).
-6. **Create the GitHub Release**, which triggers `publish.yml`.
+7. **Create the GitHub Release**, which triggers `publish.yml`.
 
 Then watch CI do the publish:
 
