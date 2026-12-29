@@ -108,7 +108,7 @@ describe('read-only behavior for form controls', () => {
       screen.getByRole('combobox', {name: 'Range'}),
       screen.getByLabelText('Meeting date'),
       screen.getByLabelText('Meeting time'),
-      screen.getByLabelText('Autocomplete'),
+      screen.getByRole('combobox', {name: 'Autocomplete'}),
     ];
 
     for (const control of controls) {

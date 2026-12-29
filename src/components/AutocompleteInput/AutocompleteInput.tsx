@@ -11,6 +11,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
+import {flushSync} from 'react-dom';
 import {AutocompleteInputItem} from 'components/AutocompleteInput/AutocompleteInputItem';
 import {BaseAutocompleteInput} from 'components/AutocompleteInput/BaseAutocompleteInput';
 import type {
@@ -39,7 +40,6 @@ import {
   blurReadOnlyInteraction,
   preventReadOnlyInteraction,
 } from 'internal/readOnlyInteraction';
-import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
 
@@ -260,6 +260,7 @@ export function AutocompleteInput<T extends SearchableItem>({
   const statusType = status?.type ?? inputGroup?.statusType;
 
   const inputId = useId();
+  const labelId = `${inputId}-label`;
   const descriptionID = isNonEmptyReactNode(description)
     ? `${inputId}-description`
     : undefined;
@@ -294,37 +295,32 @@ export function AutocompleteInput<T extends SearchableItem>({
       if (isDisabled || isReadOnly) {
         return;
       }
-      setIsEditing(true);
-      setQueryValue(seedQuery);
+      // Render the label before moving focus: the input's focus handler reads
+      // the query, and the cursor goes at the end of the text.
+      // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- a later focus would leave a moment with focus on <body>
+      flushSync(() => {
+        setIsEditing(true);
+        setQueryValue(seedQuery);
+      });
+      const input = inputRef.current;
+      input?.focus();
+      input?.setSelectionRange(seedQuery.length, seedQuery.length);
     },
     [isDisabled, isReadOnly],
   );
-
-  useIsomorphicLayoutEffect(() => {
-    if (isEditing) {
-      const input = inputRef.current;
-      input?.focus();
-      input?.setSelectionRange(input.value.length, input.value.length);
-    }
-  }, [isEditing]);
 
   const clearSelection = (): void => {
     setIsEditing(false);
     setRemovedItem(value);
     onChange(null);
+    resetRef.current?.();
   };
 
-  // A controlled clear must be accepted in this update. Otherwise a later
-  // form reset could steal focus and announce an unrelated removal.
+  // Announce the removal only if the parent clears the value in this update.
+  // Otherwise a later form reset would announce an unrelated removal.
   if (removedItem != null && value != null) {
     setRemovedItem(null);
   }
-
-  useIsomorphicLayoutEffect(() => {
-    if (removedItem != null) {
-      resetRef.current?.();
-    }
-  }, [removedItem]);
 
   useEffect(() => {
     if (!isReadOnly) {
@@ -374,7 +370,21 @@ export function AutocompleteInput<T extends SearchableItem>({
         </span>
       ) : null}
       {showTag ? (
-        <span className={styles.tagSlot}>
+        // The input carries the field's label, description and status, but it
+        // is out of the tab order while the tag is shown. The Field label also
+        // contains the "Required" text, since a group can't be aria-required.
+        <span
+          aria-describedby={describedBy}
+          aria-label={
+            inputGroup == null
+              ? undefined
+              : isRequired === true
+                ? `${label} Required`
+                : label
+          }
+          aria-labelledby={inputGroup == null ? labelId : undefined}
+          className={styles.tagSlot}
+          role="group">
           <Tag
             className={styles.tag}
             isDisabled={isDisabled}
@@ -476,6 +486,7 @@ export function AutocompleteInput<T extends SearchableItem>({
       label={label}
       labelEnd={labelEnd}
       labelIcon={labelIcon}
+      labelId={labelId}
       labelTooltip={labelTooltip}
       ref={ref}
       status={fieldStatus}

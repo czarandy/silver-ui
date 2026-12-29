@@ -150,7 +150,8 @@ interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   renderItem?: (item: T) => ReactNode;
   /**
-   * Reset the search after a controlled clear was accepted.
+   * Receives a function that empties the query and results, closes the menu
+   * and focuses the input.
    */
   resetRef?: Ref<() => void>;
   /**
@@ -341,9 +342,6 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
       clear();
       onQueryChange('');
       setOpen(false);
-      if (isDisabled || isReadOnly) {
-        return;
-      }
       // The focus handler would otherwise reopen the previous results before
       // the empty controlled query has rendered.
       preload();
@@ -354,16 +352,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
         startQuery('');
       }
     },
-    [
-      clear,
-      onQueryChange,
-      setOpen,
-      isDisabled,
-      isReadOnly,
-      preload,
-      hasEntriesOnFocus,
-      startQuery,
-    ],
+    [clear, onQueryChange, setOpen, preload, hasEntriesOnFocus, startQuery],
   );
 
   const selectItem = useCallback(
@@ -397,17 +386,19 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   );
 
   useEffect(() => {
-    if (!isReadOnly) {
+    if (!isDisabled && !isReadOnly) {
       return;
     }
     cancel();
-    inputRef.current?.blur();
+    if (isReadOnly) {
+      inputRef.current?.blur();
+    }
     const animationFrame = requestAnimationFrame(() => {
       setIsMenuOpen(false);
       setHighlightedID(null);
     });
     return () => cancelAnimationFrame(animationFrame);
-  }, [cancel, isReadOnly]);
+  }, [cancel, isDisabled, isReadOnly]);
 
   const menuClasses = autocompleteMenuRecipe({size});
 
