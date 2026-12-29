@@ -258,9 +258,12 @@ export function TreeView({
       clearTreeFocus();
       return;
     }
+    // Other controls in a disabled row still work, so they keep focus.
     if (
+      activeElement != null &&
       activeElement !== body &&
-      row.getAttribute('aria-disabled') !== 'true'
+      (row.getAttribute('aria-disabled') !== 'true' ||
+        !activeElement.matches(':disabled, [aria-disabled="true"]'))
     ) {
       return;
     }
@@ -282,8 +285,11 @@ export function TreeView({
     if (target == null) {
       const index = previous.findIndex(item => item.id === id);
       // Removing a whole branch can shift the next sibling before the old index.
-      const next = previous.slice(index + 1).find(item => enabled.has(item.id));
-      target = next?.id ?? focusableItems[focusableItems.length - 1].id;
+      const nearest = [
+        ...previous.slice(index + 1),
+        ...previous.slice(0, index).reverse(),
+      ].find(item => enabled.has(item.id));
+      target = nearest?.id ?? focusableItems[0].id;
     }
     focusItem(target, {preventScroll: true});
   }, [clearTreeFocus, focusItem, focusableItems, visibleItems]);

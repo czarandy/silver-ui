@@ -243,6 +243,55 @@ describe('TreeView focus after item changes', () => {
     expect(screen.getByRole('treeitem', {name: 'Next'})).toHaveFocus();
   });
 
+  it('focuses the nearest previous row when no later row survives', async () => {
+    const {rerender} = render(<TreeView items={[first, branch]} />);
+    await pressKeys('{Tab}{End}');
+    expect(screen.getByRole('treeitem', {name: 'Leaf'})).toHaveFocus();
+    const added = ['New 1', 'New 2'].map(label => ({id: label, label}));
+    rerender(<TreeView items={[{id: 'top', label: 'Top'}, first, ...added]} />);
+    expect(screen.getByRole('treeitem', {name: 'First'})).toHaveFocus();
+  });
+
+  it('focuses the first row when every item is replaced', async () => {
+    const {rerender} = render(<TreeView items={[first, leaf]} />);
+    await pressKeys('{Tab}{End}');
+    expect(screen.getByRole('treeitem', {name: 'Leaf'})).toHaveFocus();
+    const added = ['New 1', 'New 2'].map(label => ({id: label, label}));
+    rerender(<TreeView items={added} />);
+    expect(screen.getByRole('treeitem', {name: 'New 1'})).toHaveFocus();
+  });
+
+  it('keeps focus on an enabled control when its row is disabled', () => {
+    const getItems = (isDisabled: boolean) => [
+      first,
+      {...leaf, endContent: <button type="button">Edit</button>, isDisabled},
+    ];
+    const {rerender} = render(<TreeView items={getItems(false)} />);
+    const edit = screen.getByRole('button', {name: 'Edit'});
+    act(() => edit.focus());
+    rerender(<TreeView items={getItems(true)} />);
+    expect(edit).toHaveFocus();
+    rerender(<TreeView items={getItems(true)} />);
+    expect(edit).toHaveFocus();
+  });
+
+  it.each(['button', 'link'] as const)(
+    'moves focus off a primary %s when its row is disabled',
+    kind => {
+      const action = kind === 'button' ? {onClick: () => {}} : {href: '#child'};
+      const {rerender} = render(
+        <TreeView items={[first, {...leaf, ...action}]} />,
+      );
+      const control = screen.getByRole(kind, {name: 'Leaf'});
+      act(() => control.focus());
+      expect(control).toHaveFocus();
+      rerender(
+        <TreeView items={[first, {...leaf, ...action, isDisabled: true}]} />,
+      );
+      expect(screen.getByRole('treeitem', {name: 'First'})).toHaveFocus();
+    },
+  );
+
   it('recovers from collapse through the branch toggle without moving focus first', async () => {
     render(<TreeView items={[first, {...branch, onClick: () => {}}]} />);
     await pressKeys('{Tab}{End}');
