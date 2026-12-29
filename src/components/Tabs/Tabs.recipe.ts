@@ -141,7 +141,9 @@ export const tabsRecipe = sva({
     // Inside a Card the move is capped at the Card's padding so the strip
     // never reaches past the Card's edge. Outside a Card the strip takes the
     // full inset and the caller leaves room for it. The width limit grows to
-    // match, or the end edge would stop short.
+    // match, or the end edge would stop short. A tab reserves the width of its
+    // bold selected label, so unselected text starts at the edge of that space
+    // rather than centering in it.
     edgeCompensation: {
       none: {},
       inline: {
@@ -150,6 +152,7 @@ export const tabsRecipe = sva({
             'min(token(spacing.3), var(--card-padding, token(spacing.3)))',
           marginInline: 'calc(-1 * var(--tabs-edge-offset))',
           maxW: 'calc(100% + 2 * var(--tabs-edge-offset))',
+          '& [role="tab"]': {textAlign: 'start'},
         },
       },
     },

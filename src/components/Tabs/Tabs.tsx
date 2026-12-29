@@ -12,7 +12,6 @@ import {
 import {tabsRecipe} from 'components/Tabs/Tabs.recipe';
 import {
   TabsContext,
-  type TabsEdgeCompensation,
   type TabsLayout,
   type TabsSize,
 } from 'components/Tabs/TabsContext';
@@ -21,6 +20,8 @@ import useListFocus from 'hooks/useListFocus';
 import useMergeRefs from 'hooks/useMergeRefs';
 import {useResolvedSize} from 'internal/SizeContext';
 import {cx} from 'utils/cx';
+
+export type TabsEdgeCompensation = 'none' | 'inline';
 
 export interface TabsProps {
   /**
@@ -42,6 +43,10 @@ export interface TabsProps {
    * the Card's padding, so the strip never reaches past the Card's edge;
    * outside a Card the container must leave room for it. Hover fills, the
    * selected underline and the divider keep their full size.
+   *
+   * With `layout="fill"` the strip's edges move out but labels stay centered in
+   * their tabs. In a row, leave a gap of at least the tab inset (12px) between
+   * the tabs and their neighbors so they don't overlap.
    * @default 'none'
    */
   edgeCompensation?: TabsEdgeCompensation;

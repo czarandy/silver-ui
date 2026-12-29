@@ -90,15 +90,12 @@ describe('Tabs edgeCompensation', () => {
     return element.getBoundingClientRect();
   }
 
-  // Where the tab's label starts and ends: the box inside its padding.
-  function labelOf(name: string): {left: number; right: number} {
-    const tab = screen.getByRole('tab', {name});
-    const {paddingLeft, paddingRight} = getComputedStyle(tab);
-    const box = boxOf(tab);
-    return {
-      left: box.left + Number.parseFloat(paddingLeft),
-      right: box.right - Number.parseFloat(paddingRight),
-    };
+  // The visible label text itself. The tab also renders a hidden bold copy
+  // that reserves the width of the selected style.
+  function labelOf(name: string): DOMRect {
+    const range = document.createRange();
+    range.selectNodeContents(screen.getAllByText(name)[0]);
+    return range.getBoundingClientRect();
   }
 
   function renderTabs(
@@ -144,6 +141,14 @@ describe('Tabs edgeCompensation', () => {
     },
   );
 
+  it('keeps the first label lined up while another tab is selected', () => {
+    renderTabs({edgeCompensation: 'inline', value: 'activity'}, {padding: 4});
+
+    expect(labelOf('Overview').left).toBeCloseTo(
+      boxOf(screen.getByTestId('heading')).left,
+    );
+  });
+
   it('reaches out by the same amount at the end edge with layout="fill"', () => {
     renderTabs({edgeCompensation: 'inline', layout: 'fill'}, {padding: 4});
 
@@ -170,7 +175,10 @@ describe('Tabs edgeCompensation', () => {
   );
 
   it('lines up the first and last labels when the strip overflows', () => {
-    renderTabs({edgeCompensation: 'inline'}, {padding: 4, width: 200});
+    renderTabs(
+      {edgeCompensation: 'inline', value: 'settings'},
+      {padding: 4, width: 200},
+    );
 
     const heading = boxOf(screen.getByTestId('heading'));
     const strip = screen.getByRole('tablist');
