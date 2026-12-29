@@ -85,12 +85,17 @@ describe('SEO static assets', () => {
 
   it('loads only the fonts that are actually used', () => {
     const layout = readSiteFile('src/layouts/LandingLayout.astro');
-    // Used by the body and the theme presets.
+    // Used by the theme presets in the showcase.
     expect(layout).toContain('family=Inter');
     expect(layout).toContain('family=Figtree');
     expect(layout).toContain('family=Roboto');
     // Loaded but never applied (code uses the system "mono" token).
     expect(layout).not.toContain('family=JetBrains');
+  });
+
+  it('does not use web fonts for the page itself, so text does not shift when they load', () => {
+    const css = readSiteFile('src/landing/styles.css');
+    expect(css).not.toMatch(/\b(Inter|Figtree|Roboto)\b/);
   });
 
   it('loads the font stylesheet without blocking render', () => {
@@ -99,7 +104,6 @@ describe('SEO static assets', () => {
     // no-JS fallback, so it does not block first paint.
     expect(layout).toMatch(/media="print"\s+onload="this\.media\s*=\s*'all'"/);
     expect(layout).toContain('<noscript>');
-    expect(layout).toContain('rel="preload"');
   });
 
   it('links favicon, apple-touch-icon, and the web manifest', () => {

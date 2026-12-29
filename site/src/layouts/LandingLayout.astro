@@ -82,13 +82,10 @@ const jsonLd = {
     <meta name="twitter:description" content={socialDescription} />
     <meta name="twitter:image" content={ogImage} />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!--
-      Load fonts without blocking render: preload the stylesheet, then apply it
-      on load by flipping the media from "print" to "all".
+      Fonts for the theme presets only; the page itself uses the system font.
+      Loaded without blocking render by flipping the media from "print" to "all".
     -->
-    <link rel="preload" as="style" href={fontsHref} />
     <link rel="stylesheet" href={fontsHref} media="print" onload="this.media = 'all'" />
     <noscript>
       <link rel="stylesheet" href={fontsHref} />
