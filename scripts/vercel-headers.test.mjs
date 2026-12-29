@@ -18,7 +18,8 @@ describe('vercel.json cache headers', () => {
     '/pagefind/fragment/en_127790f.pf_fragment',
     '/pagefind/index/en_127790f.pf_index',
     '/pagefind/pagefind.en_f5282f4e4a.pf_meta',
-  ])('caches content-hashed %s forever', path => {
+    '/swatches/0f7a76.svg',
+  ])('caches %s forever, since its name identifies its content', path => {
     expect(cacheControl(path)).toEqual(['public, max-age=31536000, immutable']);
   });
 
@@ -28,12 +29,6 @@ describe('vercel.json cache headers', () => {
       expect(cacheControl(path)).toEqual(['public, max-age=86400']);
     },
   );
-
-  it('caches swatches for 30 days, since the filename is the color', () => {
-    expect(cacheControl('/swatches/0f7a76.svg')).toEqual([
-      'public, max-age=2592000',
-    ]);
-  });
 
   it.each([
     '/',
