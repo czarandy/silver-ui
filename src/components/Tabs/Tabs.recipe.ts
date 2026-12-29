@@ -19,7 +19,7 @@ export const tabsRecipe = sva({
     root: {
       display: 'flex',
       alignItems: 'stretch',
-      maxW: 'full',
+      maxW: 'calc(100% + 2 * var(--tabs-edge-offset, 0px))',
       minW: 0,
       overflowX: 'auto',
       scrollbarWidth: 'none',
@@ -95,7 +95,7 @@ export const tabsRecipe = sva({
     layout: {
       hug: {},
       fill: {
-        root: {w: 'full'},
+        root: {w: 'calc(100% + 2 * var(--tabs-edge-offset, 0px))'},
         tab: {flex: 1},
       },
     },
@@ -135,15 +135,9 @@ export const tabsRecipe = sva({
         root: {mb: '-2px'},
       },
     },
-    // Moves the strip out on each inline edge by the tab inset (the tab's
-    // `px` of 3), so the first label lines up with content around the strip
-    // while hover fills, underlines and the divider keep their full size.
-    // Inside a Card the move is capped at the Card's padding so the strip
-    // never reaches past the Card's edge. Outside a Card the strip takes the
-    // full inset and the caller leaves room for it. The width limit grows to
-    // match, or the end edge would stop short. A tab reserves the width of its
-    // bold selected label, so unselected text starts at the edge of that space
-    // rather than centering in it.
+    // Same approach as List's `edgeCompensation`, using the tab's `px` of 3.
+    // The root's width limits grow by `--tabs-edge-offset` to match the
+    // negative margins, or the end edge would stop short.
     edgeCompensation: {
       none: {},
       inline: {
@@ -151,17 +145,17 @@ export const tabsRecipe = sva({
           '--tabs-edge-offset':
             'min(token(spacing.3), var(--card-padding, token(spacing.3)))',
           marginInline: 'calc(-1 * var(--tabs-edge-offset))',
-          maxW: 'calc(100% + 2 * var(--tabs-edge-offset))',
-          '& [role="tab"]': {textAlign: 'start'},
         },
       },
     },
   },
   compoundVariants: [
+    // Each tab reserves the width of its bold selected label. Start-align the
+    // text in that space so an unselected first label still lines up.
     {
-      layout: 'fill',
+      layout: 'hug',
       edgeCompensation: 'inline',
-      css: {root: {w: 'calc(100% + 2 * var(--tabs-edge-offset))'}},
+      css: {root: {'& [role="tab"]': {textAlign: 'start'}}},
     },
   ],
   defaultVariants: {

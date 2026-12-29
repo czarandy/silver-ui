@@ -161,6 +161,16 @@ describe('Tabs edgeCompensation', () => {
     ).toBeCloseTo(heading.right + TAB_INSET);
   });
 
+  it('keeps unselected labels centered in their tabs with layout="fill"', () => {
+    renderTabs({edgeCompensation: 'inline', layout: 'fill'}, {padding: 4});
+
+    const tab = boxOf(screen.getByRole('tab', {name: 'Settings'}));
+    const label = labelOf('Settings');
+    expect((label.left + label.right) / 2).toBeCloseTo(
+      (tab.left + tab.right) / 2,
+    );
+  });
+
   it.each([0, 1] as const)(
     'stops at the edge of a Card with padding %s',
     padding => {
@@ -174,7 +184,7 @@ describe('Tabs edgeCompensation', () => {
     },
   );
 
-  it('lines up the first and last labels when the strip overflows', () => {
+  it('lines up the first and selected last labels when the strip overflows', () => {
     renderTabs(
       {edgeCompensation: 'inline', value: 'settings'},
       {padding: 4, width: 200},
