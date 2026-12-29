@@ -1,6 +1,7 @@
 'use client';
 
 import type {CSSProperties, Ref} from 'react';
+import {Link, type LinkComponent} from 'components/Link';
 import {Text} from 'components/Text';
 import type {TextColor, TextSize, TextType, TextWeight} from 'components/Text';
 import {
@@ -19,6 +20,10 @@ export type {TimestampFormat, TimestampValue};
  * relative to now ("2 hours ago") or as an absolute date/time.
  */
 export interface TimestampProps {
+  /**
+   * Custom link component used when href is set.
+   */
+  as?: LinkComponent;
   /**
    * In `auto` mode, the maximum age in seconds for which a relative string is
    * shown before falling back to an absolute date/time.
@@ -50,6 +55,12 @@ export interface TimestampProps {
    */
   hasTooltip?: boolean;
   /**
+   * Link destination, such as the permalink of a comment. When set, the
+   * timestamp's text is a link, and the tooltip also opens when the link
+   * receives keyboard focus.
+   */
+  href?: string;
+  /**
    * Whether to append the timezone abbreviation to absolute (non-ISO)
    * formats.
    * @default false
@@ -60,6 +71,10 @@ export interface TimestampProps {
    */
   ref?: Ref<HTMLTimeElement>;
   /**
+   * Link relationship. `noopener noreferrer` are added for `_blank` targets.
+   */
+  rel?: string;
+  /**
    * Font size token. Passed through to the underlying `Text`.
    */
   size?: TextSize;
@@ -67,6 +82,10 @@ export interface TimestampProps {
    * Inline styles applied to the element.
    */
   style?: CSSProperties;
+  /**
+   * Link target.
+   */
+  target?: string;
   /**
    * Typographic preset. Passed through to the underlying `Text`.
    * @default 'supporting'
@@ -84,14 +103,18 @@ export interface TimestampProps {
 }
 
 function TimestampContent({
+  as,
   className,
   color = 'secondary',
   'data-testid': dataTestId,
   formattedTimestamp,
   hasTooltip = true,
+  href,
   ref,
+  rel,
   size,
   style,
+  target,
   type = 'supporting',
   weight,
 }: TimestampProps & {
@@ -99,19 +122,21 @@ function TimestampContent({
 }): React.JSX.Element {
   const {absoluteLabel, dateTime, isRelative, text} = formattedTimestamp;
 
+  const isLink = href != null;
   const isTooltipEnabled = hasTooltip && isRelative;
-  const {
-    describedBy,
-    ref: tooltipRef,
-    renderTooltip,
-  } = useTooltip({isEnabled: isTooltipEnabled});
+  const tooltip = useTooltip({isEnabled: isTooltipEnabled});
+  const describedBy = isTooltipEnabled ? tooltip.describedBy : undefined;
 
-  const mergedRef = useMergeRefs<HTMLTimeElement>(ref, tooltipRef);
+  const mergedRef = useMergeRefs<HTMLTimeElement>(
+    ref,
+    isLink ? undefined : tooltip.ref,
+  );
   return (
     <>
       <Text
-        aria-describedby={isTooltipEnabled ? describedBy : undefined}
-        aria-label={isRelative ? absoluteLabel : undefined}
+        aria-describedby={isLink ? undefined : describedBy}
+        // A link is named by its visible text; the tooltip describes it.
+        aria-label={isRelative && !isLink ? absoluteLabel : undefined}
         as="time"
         className={className}
         color={color}
@@ -122,9 +147,25 @@ function TimestampContent({
         style={style}
         type={type}
         weight={weight}>
-        {text}
+        {isLink ? (
+          <Link
+            aria-describedby={describedBy}
+            as={as}
+            color="inherit"
+            display="inline"
+            href={href}
+            ref={tooltip.ref}
+            rel={rel}
+            // Link sets its own font, which would override `type="code"`.
+            style={{fontFamily: 'inherit'}}
+            target={target}>
+            {text}
+          </Link>
+        ) : (
+          text
+        )}
       </Text>
-      {isTooltipEnabled ? renderTooltip(absoluteLabel) : null}
+      {isTooltipEnabled ? tooltip.renderTooltip(absoluteLabel) : null}
     </>
   );
 }
