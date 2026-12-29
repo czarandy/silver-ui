@@ -29,6 +29,8 @@ export interface LayoutContentProps extends ComponentPropsWithRef<'div'> {
   isScrollable?: boolean;
   /**
    * Accessible label. Automatically sets role="region" when provided.
+   * Takes precedence over `aria-label` when both are provided; `aria-label`
+   * alone works as an alias.
    */
   label?: string;
   /**
@@ -48,6 +50,7 @@ export function LayoutContent({
   'data-testid': dataTestId,
   isScrollable = true,
   label,
+  'aria-label': ariaLabelProp,
   padding = 4,
   ref,
   role,
@@ -62,7 +65,11 @@ export function LayoutContent({
     regions != null && !regions.hasDividers ? regions : null;
 
   // An empty label names nothing, so it doesn't make a region.
-  const ariaLabel = isNonEmptyReactNode(label) ? label : undefined;
+  const ariaLabel = isNonEmptyReactNode(label)
+    ? label
+    : isNonEmptyReactNode(ariaLabelProp)
+      ? ariaLabelProp
+      : undefined;
 
   return (
     <Element
