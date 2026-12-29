@@ -623,8 +623,10 @@ export function TagsInput<T extends SearchableItem>({
             event.target instanceof Node &&
             pressedElement.contains(event.target)
           ) {
-            if (isLayerMode) {
-              // The input is in the layer, so it can't take focus until shown.
+            // The input is in the layer, so it can't take focus until shown. At
+            // `maxEntries` it is disabled, and without focus in the layer no
+            // blur would ever close it.
+            if (isLayerMode && !isAtMaxRef.current) {
               layer.show();
               setIsFocusedWithin(true);
             }

@@ -1333,6 +1333,29 @@ describe('TagsInput', () => {
     },
   );
 
+  it('does not open a layer that could not close when clicked at maxEntries', async () => {
+    const user = userEvent.setup();
+    render(
+      <TagsInput
+        label="Team"
+        maxEntries={1}
+        onChange={() => {}}
+        renderTag={item => <span data-testid="tag">{item.label}</span>}
+        searchSource={emptySource}
+        tagOverflowBehavior="unfocusedLayer"
+        value={[items[0]]}
+      />,
+    );
+
+    // The first copy is the hidden one OverflowList measures.
+    await user.click(screen.getAllByTestId('tag')[1]);
+    await act(async () => {
+      await tick();
+    });
+
+    expect(showPopover).not.toHaveBeenCalled();
+  });
+
   it('re-bootstraps results after selecting an item with hasEntriesOnFocus', async () => {
     const user = userEvent.setup();
     const source = createStaticSearchSource(items);
