@@ -1077,3 +1077,159 @@ describe('TreeView empty ariaLabel', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('TreeView controls in item slots', () => {
+  it.each(['startContent', 'endContent'] as const)(
+    'does not activate the row when a %s button is clicked',
+    async slot => {
+      const user = userEvent.setup();
+      const onEdit = vi.fn();
+      const onSelectionChange = vi.fn();
+      const items = [
+        {
+          children: [{id: 'child', label: 'Child'}],
+          id: 'parent',
+          label: 'Parent',
+          [slot]: (
+            <button onClick={onEdit} type="button">
+              Edit
+            </button>
+          ),
+        },
+      ];
+      const {rerender} = render(<TreeView items={items} />);
+
+      await user.click(screen.getByRole('button', {name: 'Edit'}));
+      expect(onEdit).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText('Child')).not.toBeInTheDocument();
+
+      rerender(
+        <TreeView items={items} onSelectionChange={onSelectionChange} />,
+      );
+      await user.click(screen.getByRole('button', {name: 'Edit'}));
+      expect(onEdit).toHaveBeenCalledTimes(2);
+      expect(onSelectionChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not activate the row for a click inside a layer', async () => {
+    const user = userEvent.setup();
+    const onSelectionChange = vi.fn();
+    render(
+      <TreeView
+        items={[
+          {
+            endContent: <div role="dialog">Details</div>,
+            id: 'item',
+            label: 'Item',
+          },
+        ]}
+        onSelectionChange={onSelectionChange}
+      />,
+    );
+
+    await user.click(screen.getByText('Details'));
+    expect(onSelectionChange).not.toHaveBeenCalled();
+  });
+
+  it.each(['{Enter}', ' '])(
+    'lets a focused button handle the "%s" key',
+    async key => {
+      const user = userEvent.setup();
+      const onEdit = vi.fn();
+      const onSelectionChange = vi.fn();
+      render(
+        <TreeView
+          items={[
+            {
+              endContent: (
+                <button onClick={onEdit} type="button">
+                  Edit
+                </button>
+              ),
+              id: 'item',
+              label: 'Item',
+            },
+          ]}
+          onSelectionChange={onSelectionChange}
+        />,
+      );
+
+      act(() => screen.getByRole('button', {name: 'Edit'}).focus());
+      await user.keyboard(key);
+      expect(onEdit).toHaveBeenCalledTimes(1);
+      expect(onSelectionChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it('leaves typing and arrow keys to a focused input in a nested row', async () => {
+    const user = userEvent.setup();
+    const onSelectionChange = vi.fn();
+    render(
+      <TreeView
+        items={[
+          {
+            children: [
+              {endContent: <input aria-label="Name" />, id: 'b', label: 'B'},
+            ],
+            id: 'a',
+            isExpanded: true,
+            label: 'A',
+          },
+        ]}
+        onSelectionChange={onSelectionChange}
+      />,
+    );
+
+    const input = screen.getByRole('textbox', {name: 'Name'});
+    await user.type(input, 'a c{ArrowLeft}b{Home}x{ArrowUp}');
+    expect(input).toHaveValue('xa bc');
+    expect(input).toHaveFocus();
+    expect(onSelectionChange).not.toHaveBeenCalled();
+  });
+
+  it.each(['Parent', 'Toggle Parent children'])(
+    'keeps tree navigation after the "%s" button is clicked',
+    async name => {
+      const user = userEvent.setup();
+      render(
+        <TreeView
+          items={[
+            {
+              children: [{id: 'child', label: 'Child'}],
+              id: 'parent',
+              label: 'Parent',
+              onClick: vi.fn(),
+            },
+            {id: 'next', label: 'Next'},
+          ]}
+        />,
+      );
+
+      const button = screen.getByRole('button', {name});
+      await user.click(button);
+      expect(button).toHaveFocus();
+      await user.keyboard('{End}');
+      expect(screen.getByRole('treeitem', {name: 'Next'})).toHaveFocus();
+    },
+  );
+
+  it('toggles twice on a double click, which also selects the label text', async () => {
+    const user = userEvent.setup();
+    render(
+      <TreeView
+        items={[
+          {
+            children: [{id: 'child', label: 'Child'}],
+            id: 'parent',
+            label: 'Parent',
+          },
+        ]}
+      />,
+    );
+
+    await user.dblClick(screen.getByText('Parent'));
+    expect(window.getSelection()?.toString()).toBe('Parent');
+    expect(screen.queryByText('Child')).not.toBeInTheDocument();
+  });
+});

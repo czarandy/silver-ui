@@ -15,6 +15,7 @@ import {TreeViewBranches} from 'components/TreeView/TreeViewBranches';
 import {treeViewItemRecipe} from 'components/TreeView/TreeViewItem.recipe';
 import type {TreeViewDensity} from 'components/TreeView/types';
 import {ActionElement} from 'internal/ActionElement';
+import {isIndependentSurfaceTarget} from 'internal/forwardSurfaceEvent';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {cx} from 'utils/cx';
 
@@ -168,6 +169,7 @@ export function TreeViewItem({
   const labelId = useId();
   const descriptionId = useId();
   const actionRef = useRef<HTMLElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const hasPrimaryAction =
     isSelectionEnabled || onClick != null || href != null;
   const isInteractive = hasPrimaryAction;
@@ -212,7 +214,8 @@ export function TreeViewItem({
 
   const handleRowClick = useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
-      if (actionRef.current?.contains(event.target as Node) === true) {
+      // The item's own action and controls in its slots handle their own clicks.
+      if (isIndependentSurfaceTarget(event.target, event.currentTarget)) {
         return;
       }
       handleRowActivation();
@@ -222,6 +225,14 @@ export function TreeViewItem({
 
   const handleRowKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLLIElement>) => {
+      // Controls in the item's slots handle their own keys.
+      if (
+        event.target !== event.currentTarget &&
+        event.target !== actionRef.current &&
+        event.target !== toggleRef.current
+      ) {
+        return;
+      }
       event.stopPropagation();
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
@@ -296,6 +307,7 @@ export function TreeViewItem({
         className={styles.toggleButton}
         disabled={isDisabled}
         onClick={handleToggle}
+        ref={toggleRef}
         tabIndex={-1}
         type="button">
         {toggleIcon}
