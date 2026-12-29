@@ -569,6 +569,31 @@ describe('LayoutHeader empty values', () => {
   });
 });
 
+describe('Layout regions named with aria-label', () => {
+  it('treats aria-label as an alias for label on LayoutContent', () => {
+    render(<LayoutContent aria-label="Results">Content</LayoutContent>);
+
+    expect(screen.getByRole('region', {name: 'Results'})).toBeInTheDocument();
+  });
+
+  it('treats aria-label as an alias for label on LayoutPanel', () => {
+    render(<LayoutPanel aria-label="Filters">Panel</LayoutPanel>);
+
+    expect(screen.getByRole('region', {name: 'Filters'})).toBeInTheDocument();
+  });
+
+  it('prefers label over aria-label when both are provided', () => {
+    render(
+      <LayoutContent aria-label="From aria-label" label="From label">
+        Content
+      </LayoutContent>,
+    );
+
+    expect(screen.getByRole('region', {name: 'From label'})).toBeInTheDocument();
+    expect(screen.queryByRole('region', {name: 'From aria-label'})).toBeNull();
+  });
+});
+
 describe('Layout regions with an empty label', () => {
   it('does not make an unnamed region of LayoutContent', () => {
     expectSameMarkup(
