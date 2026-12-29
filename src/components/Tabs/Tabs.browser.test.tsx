@@ -1,9 +1,11 @@
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {describe, expect, it} from 'vitest';
+import {Card} from 'components/Card';
 import {Tab} from 'components/Tabs/Tab';
 import {TabMenu} from 'components/Tabs/TabMenu';
-import {Tabs} from 'components/Tabs/Tabs';
+import {Tabs, type TabsProps} from 'components/Tabs/Tabs';
+import type {SpacingToken} from 'internal/spacingTokens';
 
 // Real-layout tests for tabs wider than their container. jsdom has no layout,
 // so it cannot show whether the row overflows, scrolls, or clips.
@@ -77,5 +79,113 @@ describe('Tabs wider than their container', () => {
         box.top + box.height / 2,
       ),
     ).toSatisfy(element => item.contains(element as Node));
+  });
+});
+
+describe('Tabs edgeCompensation', () => {
+  // Each tab's inline padding (spacing.3).
+  const TAB_INSET = 12;
+
+  function boxOf(element: HTMLElement): DOMRect {
+    return element.getBoundingClientRect();
+  }
+
+  // Where the tab's label starts and ends: the box inside its padding.
+  function labelOf(name: string): {left: number; right: number} {
+    const tab = screen.getByRole('tab', {name});
+    const {paddingLeft, paddingRight} = getComputedStyle(tab);
+    const box = boxOf(tab);
+    return {
+      left: box.left + Number.parseFloat(paddingLeft),
+      right: box.right - Number.parseFloat(paddingRight),
+    };
+  }
+
+  function renderTabs(
+    props: Partial<TabsProps>,
+    {padding, width = 400}: {padding?: SpacingToken; width?: number} = {},
+  ): void {
+    const content = (
+      <>
+        <p data-testid="heading" style={{margin: 0}}>
+          Heading
+        </p>
+        <Tabs onChange={() => {}} value="overview" {...props}>
+          <Tab label="Overview" value="overview" />
+          <Tab label="Activity" value="activity" />
+          <Tab label="Settings" value="settings" />
+        </Tabs>
+      </>
+    );
+    render(
+      <div style={{width}}>
+        {padding == null ? (
+          <div style={{padding: 24}}>{content}</div>
+        ) : (
+          <Card data-testid="card" padding={padding}>
+            {content}
+          </Card>
+        )}
+      </div>,
+    );
+  }
+
+  it.each([{padding: 4}, {padding: undefined}] as const)(
+    'lines the first label up with the heading (Card padding: $padding)',
+    ({padding}) => {
+      renderTabs({edgeCompensation: 'inline'}, {padding});
+
+      const heading = boxOf(screen.getByTestId('heading'));
+      expect(labelOf('Overview').left).toBeCloseTo(heading.left);
+      // The strip, with its hover fills and divider, extends on both sides.
+      const strip = boxOf(screen.getByRole('tablist'));
+      expect(strip.left).toBeCloseTo(heading.left - TAB_INSET);
+      expect(strip.right).toBeCloseTo(heading.right + TAB_INSET);
+    },
+  );
+
+  it('reaches out by the same amount at the end edge with layout="fill"', () => {
+    renderTabs({edgeCompensation: 'inline', layout: 'fill'}, {padding: 4});
+
+    const heading = boxOf(screen.getByTestId('heading'));
+    expect(boxOf(screen.getByRole('tab', {name: 'Overview'})).left).toBeCloseTo(
+      heading.left - TAB_INSET,
+    );
+    expect(
+      boxOf(screen.getByRole('tab', {name: 'Settings'})).right,
+    ).toBeCloseTo(heading.right + TAB_INSET);
+  });
+
+  it.each([0, 1] as const)(
+    'stops at the edge of a Card with padding %s',
+    padding => {
+      renderTabs({edgeCompensation: 'inline', layout: 'fill'}, {padding});
+
+      const card = screen.getByTestId('card');
+      const inner = boxOf(card).left + card.clientLeft;
+      const strip = boxOf(screen.getByRole('tablist'));
+      expect(strip.left).toBeCloseTo(inner);
+      expect(strip.right).toBeCloseTo(inner + card.clientWidth);
+    },
+  );
+
+  it('lines up the first and last labels when the strip overflows', () => {
+    renderTabs({edgeCompensation: 'inline'}, {padding: 4, width: 200});
+
+    const heading = boxOf(screen.getByTestId('heading'));
+    const strip = screen.getByRole('tablist');
+    expect(strip.scrollWidth).toBeGreaterThan(strip.clientWidth);
+    expect(labelOf('Overview').left).toBeCloseTo(heading.left);
+
+    strip.scrollLeft = strip.scrollWidth;
+    expect(labelOf('Settings').right).toBeCloseTo(heading.right, 0);
+  });
+
+  it('leaves the tab inset in place by default', () => {
+    renderTabs({}, {padding: 4});
+
+    const heading = boxOf(screen.getByTestId('heading'));
+    expect(boxOf(screen.getByRole('tablist')).left).toBeCloseTo(heading.left);
+    expect(labelOf('Overview').left).toBeCloseTo(heading.left + TAB_INSET);
   });
 });

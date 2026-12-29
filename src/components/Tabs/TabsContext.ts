@@ -5,6 +5,7 @@ import type {ComponentSize} from 'internal/SizeContext';
 
 export type TabsSize = ComponentSize;
 export type TabsLayout = 'fill' | 'hug';
+export type TabsEdgeCompensation = 'none' | 'inline';
 
 export interface TabsContextValue {
   layout: TabsLayout;

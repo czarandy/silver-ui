@@ -135,13 +135,39 @@ export const tabsRecipe = sva({
         root: {mb: '-2px'},
       },
     },
+    // Moves the strip out on each inline edge by the tab inset (the tab's
+    // `px` of 3), so the first label lines up with content around the strip
+    // while hover fills, underlines and the divider keep their full size.
+    // Inside a Card the move is capped at the Card's padding so the strip
+    // never reaches past the Card's edge. Outside a Card the strip takes the
+    // full inset and the caller leaves room for it. The width limit grows to
+    // match, or the end edge would stop short.
+    edgeCompensation: {
+      none: {},
+      inline: {
+        root: {
+          '--tabs-edge-offset':
+            'min(token(spacing.3), var(--card-padding, token(spacing.3)))',
+          marginInline: 'calc(-1 * var(--tabs-edge-offset))',
+          maxW: 'calc(100% + 2 * var(--tabs-edge-offset))',
+        },
+      },
+    },
   },
+  compoundVariants: [
+    {
+      layout: 'fill',
+      edgeCompensation: 'inline',
+      css: {root: {w: 'calc(100% + 2 * var(--tabs-edge-offset))'}},
+    },
+  ],
   defaultVariants: {
     size: 'md',
     layout: 'hug',
     isSelected: false,
     isDisabled: false,
     hasDivider: false,
+    edgeCompensation: 'none',
   },
 });
 

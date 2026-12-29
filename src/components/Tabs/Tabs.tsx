@@ -12,6 +12,7 @@ import {
 import {tabsRecipe} from 'components/Tabs/Tabs.recipe';
 import {
   TabsContext,
+  type TabsEdgeCompensation,
   type TabsLayout,
   type TabsSize,
 } from 'components/Tabs/TabsContext';
@@ -34,6 +35,16 @@ export interface TabsProps {
    * Test ID applied to the tablist element.
    */
   'data-testid'?: string;
+  /**
+   * Cancels the tab inset on the strip's inline edges so the first tab's label
+   * lines up with content around the tabs, such as a heading in a padded Card.
+   * Each edge moves out by the tab inset. Inside a Card the move is capped at
+   * the Card's padding, so the strip never reaches past the Card's edge;
+   * outside a Card the container must leave room for it. Hover fills, the
+   * selected underline and the divider keep their full size.
+   * @default 'none'
+   */
+  edgeCompensation?: TabsEdgeCompensation;
   /**
    * Whether to show a bottom divider.
    * @default false
@@ -84,6 +95,7 @@ export function Tabs({
   children,
   className,
   'data-testid': dataTestId,
+  edgeCompensation = 'none',
   hasDivider = false,
   label = 'Tabs',
   layout = 'hug',
@@ -98,7 +110,7 @@ export function Tabs({
     () => ({layout, onChange, size, value}),
     [layout, onChange, size, value],
   );
-  const classes = tabsRecipe({hasDivider, layout});
+  const classes = tabsRecipe({edgeCompensation, hasDivider, layout});
   const tabListRef = useRef<HTMLDivElement>(null);
 
   const getTabs = useCallback(

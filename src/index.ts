@@ -530,6 +530,7 @@ export {
   TabMenu,
   useTabsContext,
   type TabsContextValue,
+  type TabsEdgeCompensation,
   type TabsLayout,
   type TabsProps,
   type TabsSize,

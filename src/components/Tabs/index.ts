@@ -4,6 +4,7 @@ export {
   TabsContext,
   useTabsContext,
   type TabsContextValue,
+  type TabsEdgeCompensation,
   type TabsLayout,
   type TabsSize,
 } from 'components/Tabs/TabsContext';

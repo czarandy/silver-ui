@@ -10,9 +10,13 @@ import {
 } from 'lucide-react';
 import {useState, type ComponentPropsWithRef} from 'react';
 import {Badge} from 'components/Badge';
+import {Card} from 'components/Card';
+import {Grid} from 'components/Grid';
+import {VStack} from 'components/Stack';
 import {Tab} from 'components/Tabs/Tab';
 import {TabMenu} from 'components/Tabs/TabMenu';
 import {Tabs} from 'components/Tabs/Tabs';
+import {Text} from 'components/Text';
 
 const meta: Meta<typeof Tabs> = {
   title: 'Components/Tabs',
@@ -291,6 +295,46 @@ export const NarrowContainer: Story = {
         <Tab label="Past" value="past" />
         <Tab label="Canceled" value="canceled" />
       </Tabs>
+    </div>
+  ),
+};
+
+/**
+ * `edgeCompensation="inline"` lines the first label up with the content around
+ * the tabs, while hover fills, the underline and the divider extend into the
+ * Card's padding.
+ */
+export const EdgeCompensation: Story = {
+  render: args => (
+    <Grid columns={2} gap={4}>
+      {(['none', 'inline'] as const).map(edgeCompensation => (
+        <Card key={edgeCompensation} padding={4}>
+          <VStack gap={2}>
+            <Text type="label">
+              edgeCompensation=&quot;{edgeCompensation}&quot;
+            </Text>
+            <ControlledStory {...args} edgeCompensation={edgeCompensation} />
+            <Text>Content below the tabs</Text>
+          </VStack>
+        </Card>
+      ))}
+    </Grid>
+  ),
+};
+
+/**
+ * Outside a Card there is no padding to cap the move, so the strip takes the
+ * full tab inset. The container must leave room for it, as this padded section
+ * does.
+ */
+export const EdgeCompensationOutsideCard: Story = {
+  render: args => (
+    <div style={{padding: 24}}>
+      <VStack gap={2}>
+        <Text type="label">Project</Text>
+        <ControlledStory {...args} edgeCompensation="inline" />
+        <Text>Content below the tabs</Text>
+      </VStack>
     </div>
   ),
 };
