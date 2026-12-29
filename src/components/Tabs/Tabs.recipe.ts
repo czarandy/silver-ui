@@ -19,7 +19,7 @@ export const tabsRecipe = sva({
     root: {
       display: 'flex',
       alignItems: 'stretch',
-      maxW: 'full',
+      maxW: 'calc(100% + 2 * var(--tabs-edge-offset, 0px))',
       minW: 0,
       overflowX: 'auto',
       scrollbarWidth: 'none',
@@ -95,7 +95,7 @@ export const tabsRecipe = sva({
     layout: {
       hug: {},
       fill: {
-        root: {w: 'full'},
+        root: {w: 'calc(100% + 2 * var(--tabs-edge-offset, 0px))'},
         tab: {flex: 1},
       },
     },
@@ -135,13 +135,36 @@ export const tabsRecipe = sva({
         root: {mb: '-2px'},
       },
     },
+    // Same approach as List's `edgeCompensation`, using the tab's `px` of 3.
+    // The root's width limits grow by `--tabs-edge-offset` to match the
+    // negative margins, or the end edge would stop short.
+    edgeCompensation: {
+      none: {},
+      inline: {
+        root: {
+          '--tabs-edge-offset':
+            'min(token(spacing.3), var(--card-padding, token(spacing.3)))',
+          marginInline: 'calc(-1 * var(--tabs-edge-offset))',
+        },
+      },
+    },
   },
+  compoundVariants: [
+    // Each tab reserves the width of its bold selected label. Start-align the
+    // text in that space so an unselected first label still lines up.
+    {
+      layout: 'hug',
+      edgeCompensation: 'inline',
+      css: {root: {'& [role="tab"]': {textAlign: 'start'}}},
+    },
+  ],
   defaultVariants: {
     size: 'md',
     layout: 'hug',
     isSelected: false,
     isDisabled: false,
     hasDivider: false,
+    edgeCompensation: 'none',
   },
 });
 
