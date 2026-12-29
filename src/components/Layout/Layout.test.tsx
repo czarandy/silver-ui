@@ -589,8 +589,22 @@ describe('Layout regions named with aria-label', () => {
       </LayoutContent>,
     );
 
-    expect(screen.getByRole('region', {name: 'From label'})).toBeInTheDocument();
-    expect(screen.queryByRole('region', {name: 'From aria-label'})).toBeNull();
+    expect(
+      screen.getByRole('region', {name: 'From label'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', {name: 'From aria-label'}),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the native landmark of a labelled LayoutContent', () => {
+    render(
+      <LayoutContent as="main" label="Results">
+        Content
+      </LayoutContent>,
+    );
+
+    expect(screen.getByRole('main', {name: 'Results'})).toBeInTheDocument();
   });
 });
 

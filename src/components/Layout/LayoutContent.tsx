@@ -28,7 +28,9 @@ export interface LayoutContentProps extends ComponentPropsWithRef<'div'> {
    */
   isScrollable?: boolean;
   /**
-   * Accessible label. Automatically sets role="region" when provided.
+   * Accessible label. Automatically sets role="region" when provided and `as`
+   * is the default `div`. With any other `as`, pass `role` if the element has
+   * none of its own.
    * Takes precedence over `aria-label` when both are provided; `aria-label`
    * alone works as an alias.
    */
@@ -71,6 +73,10 @@ export function LayoutContent({
       ? ariaLabelProp
       : undefined;
 
+  // Other elements, such as `main`, bring a role that "region" would override.
+  const defaultRole =
+    Element === 'div' && ariaLabel != null ? 'region' : undefined;
+
   return (
     <Element
       {...rest}
@@ -86,7 +92,7 @@ export function LayoutContent({
       )}
       data-testid={dataTestId}
       ref={ref}
-      role={role ?? (ariaLabel != null ? 'region' : undefined)}
+      role={role ?? defaultRole}
       style={style}>
       {children}
     </Element>
