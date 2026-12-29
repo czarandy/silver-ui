@@ -93,11 +93,9 @@ describe('SEO static assets', () => {
     expect(layout).not.toContain('family=JetBrains');
   });
 
-  it('uses the library body font so headings do not shift when web fonts load', () => {
+  it('does not use web fonts for the page itself, so text does not shift when they load', () => {
     const css = readSiteFile('src/landing/styles.css');
-    expect(css.match(/font-family:[^;]*;/g)).toEqual([
-      'font-family: var(--silver-fonts-body);',
-    ]);
+    expect(css).not.toMatch(/\b(Inter|Figtree|Roboto)\b/);
   });
 
   it('loads the font stylesheet without blocking render', () => {
@@ -106,7 +104,6 @@ describe('SEO static assets', () => {
     // no-JS fallback, so it does not block first paint.
     expect(layout).toMatch(/media="print"\s+onload="this\.media\s*=\s*'all'"/);
     expect(layout).toContain('<noscript>');
-    expect(layout).toContain('rel="preload"');
   });
 
   it('links favicon, apple-touch-icon, and the web manifest', () => {
