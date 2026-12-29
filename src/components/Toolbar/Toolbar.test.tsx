@@ -17,6 +17,7 @@ import {
 } from 'components/AutocompleteInput';
 import {Button} from 'components/Button';
 import {ButtonGroup} from 'components/ButtonGroup';
+import {NumberInput} from 'components/NumberInput';
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -520,6 +521,24 @@ describe('Toolbar', () => {
       await user.keyboard('{ArrowRight}');
 
       expect(screen.getByRole('button', {name: 'Widget'})).toHaveFocus();
+    });
+
+    it("skips NumberInput's stepper buttons", async () => {
+      render(
+        <Toolbar
+          label="Actions"
+          startContent={
+            <>
+              <NumberInput label="Size" onChange={() => {}} value={12} />
+              <Button label="Bold" />
+            </>
+          }
+        />,
+      );
+
+      screen.getByRole('button', {name: 'Bold'}).focus();
+      await userEvent.keyboard('{ArrowLeft}');
+      expect(screen.getByRole('spinbutton', {name: 'Size'})).toHaveFocus();
     });
 
     it('does not make the hidden input of a form control its tab stop', async () => {
