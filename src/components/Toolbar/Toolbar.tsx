@@ -124,15 +124,29 @@ function getFocusableItems(
 }
 
 /**
- * Makes `activeItem` the toolbar's single tab stop, falling back to the first
- * item when it is absent, per the WAI-ARIA toolbar pattern.
+ * Whether a child has opted the element out of keyboard navigation, such as
+ * the input AutocompleteInput hides while its tag is shown. `tabindex="-1"`
+ * can't signal this, because the toolbar sets it on its own inactive items.
+ */
+function isSkipped(element: HTMLElement): boolean {
+  return element.hasAttribute('data-silver-toolbar-skip');
+}
+
+/**
+ * Makes `activeItem` the toolbar's single tab stop, per the WAI-ARIA toolbar
+ * pattern. Falls back to the item before it when it is skipped, and to the
+ * first item when it is absent.
  */
 function applyRovingTabStops(
   items: ReadonlyArray<HTMLElement>,
   activeItem: HTMLElement | null,
 ): void {
+  const activeIndex = activeItem == null ? -1 : items.indexOf(activeItem);
   const tabStop =
-    activeItem != null && items.includes(activeItem) ? activeItem : items[0];
+    items
+      .slice(0, activeIndex + 1)
+      .filter(item => !isSkipped(item))
+      .at(-1) ?? items.find(item => !isSkipped(item));
   for (const item of items) {
     const tabIndex = item === tabStop ? 0 : -1;
     // Only write on change (comparing the attribute, since the `tabIndex`
@@ -151,6 +165,9 @@ function applyRovingTabStops(
  * focus.
  */
 function usesArrowKeys(element: HTMLElement): boolean {
+  if (isSkipped(element)) {
+    return false;
+  }
   if (
     element.matches(
       'select, textarea, [contenteditable]:not([contenteditable="false"])',
@@ -208,7 +225,11 @@ export function Toolbar({
   const lastFocusedRef = useRef<HTMLElement | null>(null);
 
   const getItems = useCallback(
-    () => getFocusableItems(containerRef.current),
+    () =>
+      // Arrow keys can move away from a skipped element, but never to it.
+      getFocusableItems(containerRef.current).filter(
+        item => !isSkipped(item) || item === document.activeElement,
+      ),
     [],
   );
   const {handleKeyDown: handleListKeyDown} = useListFocus({
