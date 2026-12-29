@@ -75,6 +75,7 @@ export default defineConfig({
                 browser: 'webkit',
                 name: 'browser-webkit',
                 include: [
+                  'src/components/TreeView/TreeView.browser.test.tsx',
                   'src/components/CheckboxInput/CheckboxInput.browser.test.tsx',
                   'src/components/Switch/Switch.browser.test.tsx',
                   'src/components/Text/Text.browser.test.tsx',

@@ -56,11 +56,11 @@ Commits automatically run:
 Tests run in jsdom by default, which has no layout engine. Behavior that depends
 on real layout, such as CSS anchor positioning and `position-try` fallbacks,
 goes in `*.browser.test.tsx` files instead, which the `browser` Vitest project
-runs in headless Chromium via Playwright. `pnpm test` runs both projects;
-install the browser once with:
+runs in headless Chromium via Playwright, with some suites also in WebKit.
+`pnpm test` runs both projects; install the browsers once with:
 
 ```bash
-pnpm exec playwright install chromium-headless-shell
+pnpm exec playwright install chromium-headless-shell webkit
 ```
 
 Run only one project with `pnpm test --project unit` or

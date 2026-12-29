@@ -21,6 +21,7 @@ import type {
 } from 'components/TreeView/types';
 import useTypeahead from 'hooks/useTypeahead';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
 import {cx} from 'utils/cx';
 
 export interface TreeViewProps {
@@ -166,6 +167,8 @@ export function TreeView({
 }: TreeViewProps): React.JSX.Element {
   const headerId = useId();
   const itemElementsRef = useRef(new Map<string, HTMLLIElement>());
+  // The row that holds focus, or held it until it was removed or disabled.
+  const focusedRowIdRef = useRef<string | null>(null);
   const inputModalityRef = useRef<'keyboard' | 'pointer'>('keyboard');
   const expandedKeysFromProps = useMemo(
     () => new Set(collectExpandedKeys(items)),
@@ -184,6 +187,7 @@ export function TreeView({
       collectVisibleItems(items, expandedKeyOverrides, expandedKeysFromProps),
     [expandedKeyOverrides, expandedKeysFromProps, items],
   );
+  const previousVisibleItemsRef = useRef(visibleItems);
   const focusableItems = useMemo(
     () => visibleItems.filter(item => !item.isDisabled),
     [visibleItems],
@@ -217,10 +221,76 @@ export function TreeView({
     [expandedKeysFromProps],
   );
 
-  const focusItem = useCallback((id: string) => {
+  const focusItem = useCallback((id: string, options?: FocusOptions) => {
+    // eslint-disable-next-line @eslint-react/set-state-in-effect -- keep the tab stop in sync with recovered DOM focus before paint
     setFocusedId(id);
-    itemElementsRef.current.get(id)?.focus();
+    // Browsers may not send a focus event while the window is in the background.
+    focusedRowIdRef.current = id;
+    itemElementsRef.current.get(id)?.focus(options);
   }, []);
+
+  const clearTreeFocus = useCallback(() => {
+    focusedRowIdRef.current = null;
+    // A removed DOM node may never fire blur. Clear both indicators before paint.
+    // eslint-disable-next-line @eslint-react/set-state-in-effect -- derived from the post-commit active element
+    setHasFocusWithin(false);
+    // eslint-disable-next-line @eslint-react/set-state-in-effect -- derived from the post-commit active element
+    setFocusVisibleId(null);
+  }, []);
+
+  useIsomorphicLayoutEffect(() => {
+    const previous = previousVisibleItemsRef.current;
+    previousVisibleItemsRef.current = visibleItems;
+    const id = focusedRowIdRef.current;
+    if (id == null) {
+      return;
+    }
+    const {activeElement, body} = document;
+    const focused = activeElement === body ? null : activeElement;
+    if (focused != null) {
+      const row = itemElementsRef.current.get(id);
+      if (row?.contains(focused) !== true) {
+        // An autofocus target in the same commit takes precedence.
+        clearTreeFocus();
+        return;
+      }
+      // Working controls keep focus, even in a disabled row. In an enabled row
+      // that includes aria-disabled controls, which are focusable on purpose.
+      const isRowDisabled = row.getAttribute('aria-disabled') === 'true';
+      if (
+        !focused.matches(
+          isRowDisabled ? ':disabled, [aria-disabled="true"]' : ':disabled',
+        )
+      ) {
+        return;
+      }
+    }
+    if (focusableItems.length === 0) {
+      // A disabled row can still hold focus until an enabled row is available.
+      if (focused == null) {
+        clearTreeFocus();
+      }
+      return;
+    }
+
+    // Prefer the same item after a move, then its closest surviving parent.
+    const enabled = new Set(focusableItems.map(item => item.id));
+    const parents = new Map(previous.map(item => [item.id, item.parentId]));
+    let target: string | null = id;
+    while (target != null && !enabled.has(target)) {
+      target = parents.get(target) ?? null;
+    }
+    if (target == null) {
+      const index = previous.findIndex(item => item.id === id);
+      // Removing a whole branch can shift the next sibling before the old index.
+      const nearest = [
+        ...previous.slice(index + 1),
+        ...previous.slice(0, index).reverse(),
+      ].find(item => enabled.has(item.id));
+      target = nearest?.id ?? focusableItems[0].id;
+    }
+    focusItem(target, {preventScroll: true});
+  }, [clearTreeFocus, focusItem, focusableItems, visibleItems]);
 
   const handleSelect = useCallback(
     (id: string) => {
@@ -236,22 +306,28 @@ export function TreeView({
     );
   }, []);
 
-  const handleFocusCapture = useCallback(() => {
-    setHasFocusWithin(true);
-  }, []);
+  const handleFocusCapture = useCallback(
+    (event: FocusEvent<HTMLDivElement>) => {
+      const row = event.target.closest('[role="treeitem"]');
+      focusedRowIdRef.current =
+        [...itemElementsRef.current].find(
+          ([, element]) => element === row,
+        )?.[0] ?? null;
+      setHasFocusWithin(true);
+    },
+    [],
+  );
 
-  const handleBlurCapture = useCallback((event: FocusEvent<HTMLDivElement>) => {
-    const nextFocusedElement = event.relatedTarget;
-    if (
-      nextFocusedElement instanceof Node &&
-      event.currentTarget.contains(nextFocusedElement)
-    ) {
-      return;
-    }
-
-    setHasFocusWithin(false);
-    setFocusVisibleId(null);
-  }, []);
+  const handleBlurCapture = useCallback(
+    (event: FocusEvent<HTMLDivElement>) => {
+      // During a window blur the active element stays in the tree.
+      const next = event.relatedTarget ?? document.activeElement;
+      if (!event.currentTarget.contains(next)) {
+        clearTreeFocus();
+      }
+    },
+    [clearTreeFocus],
+  );
 
   const handleKeyDownCapture = useCallback(() => {
     inputModalityRef.current = 'keyboard';
