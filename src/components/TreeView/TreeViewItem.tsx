@@ -15,7 +15,8 @@ import {TreeViewBranches} from 'components/TreeView/TreeViewBranches';
 import {treeViewItemRecipe} from 'components/TreeView/TreeViewItem.recipe';
 import type {TreeViewDensity} from 'components/TreeView/types';
 import {ActionElement} from 'internal/ActionElement';
-import {isIndependentSurfaceTarget} from 'internal/forwardSurfaceEvent';
+import {isWithinLayer} from 'internal/forwardSurfaceEvent';
+import {isInteractiveTarget} from 'internal/interactiveTarget';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {cx} from 'utils/cx';
 
@@ -135,6 +136,23 @@ interface TreeViewItemProps {
 }
 
 /**
+ * Returns whether an event in a row belongs to a control in one of its slots,
+ * or to a layer or portal, rather than to the item. Other focusable content,
+ * such as a tooltip on the label, still acts as part of the item.
+ */
+function isIndependentOfItem(target: EventTarget, row: HTMLElement): boolean {
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  const slot = target.closest<HTMLElement>('[data-tree-view-slot]');
+  return (
+    !row.contains(target) ||
+    isWithinLayer(target, row) ||
+    (slot != null && row.contains(slot) && isInteractiveTarget(target, slot))
+  );
+}
+
+/**
  * Renders a single tree item with toggle, branch lines, and optional link or button action.
  */
 export function TreeViewItem({
@@ -169,7 +187,6 @@ export function TreeViewItem({
   const labelId = useId();
   const descriptionId = useId();
   const actionRef = useRef<HTMLElement>(null);
-  const toggleRef = useRef<HTMLButtonElement>(null);
   const hasPrimaryAction =
     isSelectionEnabled || onClick != null || href != null;
   const isInteractive = hasPrimaryAction;
@@ -214,8 +231,10 @@ export function TreeViewItem({
 
   const handleRowClick = useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
-      // The item's own action and controls in its slots handle their own clicks.
-      if (isIndependentSurfaceTarget(event.target, event.currentTarget)) {
+      if (
+        actionRef.current?.contains(event.target as Node) === true ||
+        isIndependentOfItem(event.target, event.currentTarget)
+      ) {
         return;
       }
       handleRowActivation();
@@ -225,12 +244,7 @@ export function TreeViewItem({
 
   const handleRowKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLLIElement>) => {
-      // Controls in the item's slots handle their own keys.
-      if (
-        event.target !== event.currentTarget &&
-        event.target !== actionRef.current &&
-        event.target !== toggleRef.current
-      ) {
+      if (isIndependentOfItem(event.target, event.currentTarget)) {
         return;
       }
       event.stopPropagation();
@@ -307,7 +321,6 @@ export function TreeViewItem({
         className={styles.toggleButton}
         disabled={isDisabled}
         onClick={handleToggle}
-        ref={toggleRef}
         tabIndex={-1}
         type="button">
         {toggleIcon}
@@ -321,7 +334,9 @@ export function TreeViewItem({
     <>
       {toggle}
       {!isNonEmptyReactNode(startContent) ? null : (
-        <span className={styles.startContent}>{startContent}</span>
+        <span className={styles.startContent} data-tree-view-slot="">
+          {startContent}
+        </span>
       )}
       {href != null || onClick != null ? (
         <ActionElement
@@ -344,7 +359,9 @@ export function TreeViewItem({
         <span className={styles.content}>{labelAndDescription}</span>
       )}
       {!isNonEmptyReactNode(endContent) ? null : (
-        <span className={styles.endContent}>{endContent}</span>
+        <span className={styles.endContent} data-tree-view-slot="">
+          {endContent}
+        </span>
       )}
     </>
   );

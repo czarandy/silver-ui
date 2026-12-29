@@ -40,42 +40,35 @@ function hasSelectionWithin(container: HTMLElement): boolean {
   );
 }
 
-function isWithinLayer(target: Node, root: HTMLElement): boolean {
+/**
+ * Returns whether `target` is inside a layered surface, such as a popover or
+ * menu, that is itself inside `root`.
+ */
+export function isWithinLayer(target: Node, root: HTMLElement): boolean {
   const element = target instanceof Element ? target : target.parentElement;
   const layer = element?.closest(LAYER_SELECTOR);
   return layer != null && layer !== root && root.contains(layer);
 }
 
 /**
- * Returns whether an event target inside `root` is independent of the surface:
- * a nested interactive control, a layered surface such as a popover or dialog,
- * or content portalled out of the surface's DOM.
- */
-export function isIndependentSurfaceTarget(
-  target: EventTarget | null,
-  root: HTMLElement,
-): boolean {
-  return (
-    // React events from portals bubble through the component tree even though
-    // their DOM target is outside the surface.
-    (target instanceof Node &&
-      (!root.contains(target) || isWithinLayer(target, root))) ||
-    isInteractiveTarget(target, root)
-  );
-}
-
-/**
  * Returns whether a pointer event on `root` belongs to something independent of
- * the surface: an independent target, an active text selection, or a handler
- * that already cancelled it.
+ * the surface: a nested interactive control, a layered surface such as a
+ * popover or dialog, content portalled out of the surface's DOM, an active text
+ * selection, or a handler that already cancelled it.
  */
 export function isIndependentSurfaceEvent(
   event: SurfaceMouseEvent,
   root: HTMLElement,
 ): boolean {
+  const targetNode = event.target instanceof Node ? event.target : null;
+
   return (
     event.defaultPrevented ||
-    isIndependentSurfaceTarget(event.target, root) ||
+    // React events from portals bubble through the component tree even though
+    // their DOM target is outside the surface.
+    (targetNode != null && !root.contains(targetNode)) ||
+    (targetNode != null && isWithinLayer(targetNode, root)) ||
+    isInteractiveTarget(event.target, root) ||
     hasSelectionWithin(root)
   );
 }

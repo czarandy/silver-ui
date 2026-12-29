@@ -1,6 +1,9 @@
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {createPortal} from 'react-dom';
 import {describe, expect, it, vi} from 'vitest';
+import {ContextMenu} from 'components/ContextMenu';
+import {Tooltip} from 'components/Tooltip';
 import {TreeView} from 'components/TreeView/TreeView';
 import type {TreeViewItemData} from 'components/TreeView/types';
 import {expectSameMarkup} from 'internal/testHelpers';
@@ -1131,6 +1134,54 @@ describe('TreeView controls in item slots', () => {
     await user.click(screen.getByText('Details'));
     expect(onSelectionChange).not.toHaveBeenCalled();
   });
+
+  it('does not activate the row for a click in portalled content', async () => {
+    const user = userEvent.setup();
+    const onSelectionChange = vi.fn();
+    render(
+      <TreeView
+        items={[
+          {
+            endContent: createPortal(<p>Details</p>, document.body),
+            id: 'item',
+            label: 'Item',
+          },
+        ]}
+        onSelectionChange={onSelectionChange}
+      />,
+    );
+
+    await user.click(screen.getByText('Details'));
+    expect(onSelectionChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {label: <Tooltip content="Full name">Item</Tooltip>, name: 'Tooltip'},
+    {
+      label: <ContextMenu items={[{label: 'Copy'}]}>Item</ContextMenu>,
+      name: 'ContextMenu',
+    },
+  ])(
+    'activates the row and keeps tree navigation with a $name label',
+    async ({label}) => {
+      const user = userEvent.setup();
+      const onSelectionChange = vi.fn();
+      render(
+        <TreeView
+          items={[
+            {id: 'item', label},
+            {id: 'next', label: 'Next'},
+          ]}
+          onSelectionChange={onSelectionChange}
+        />,
+      );
+
+      await user.click(screen.getByText('Item'));
+      expect(onSelectionChange).toHaveBeenCalledExactlyOnceWith('item');
+      await user.keyboard('{End}');
+      expect(screen.getByRole('treeitem', {name: 'Next'})).toHaveFocus();
+    },
+  );
 
   it.each(['{Enter}', ' '])(
     'lets a focused button handle the "%s" key',
