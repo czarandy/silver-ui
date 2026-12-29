@@ -1,4 +1,6 @@
 ---
+import wordmarkUrl from '../assets/wordmark.svg?url';
+
 /**
  * Document shell for the marketing landing page, carrying over the SEO head
  * from the previous static index.html: canonical/OG/Twitter metadata,
@@ -53,6 +55,7 @@ const jsonLd = {
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <link rel="preload" as="image" href={wordmarkUrl} />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

@@ -158,6 +158,21 @@ check('docs CSS scopes the Panda preflight to the demos', () => {
   }
 });
 
+check('landing wordmark is preloaded from its content-hashed URL', () => {
+  const html = read('index.html');
+  const src = html.match(
+    /<img[^>]*src="(\/_astro\/wordmark\.[^"]+\.svg)"/,
+  )?.[1];
+  if (src == null) {
+    throw new Error('wordmark <img> does not use a hashed /_astro/ URL');
+  }
+  assertContains(
+    html,
+    `<link rel="preload" as="image" href="${src}">`,
+    'wordmark preload',
+  );
+});
+
 check('sitemap index is generated', () => {
   const sitemap = read('sitemap-index.xml');
   assertContains(sitemap, '<sitemapindex', 'sitemapindex root element');
