@@ -24,7 +24,7 @@ import {
 import {Select} from 'components/Select';
 import {Tab, Tabs} from 'components/Tabs';
 import {TextInput} from 'components/TextInput';
-import {Toolbar} from 'components/Toolbar/Toolbar';
+import {Toolbar, type ToolbarOrientation} from 'components/Toolbar/Toolbar';
 import {assertNonNull, createPopoverFocusShim} from 'internal/testHelpers';
 
 const shim = createPopoverFocusShim();
@@ -551,14 +551,17 @@ describe('Toolbar', () => {
 
     function Example({
       initialValue,
+      orientation,
     }: {
       initialValue: SearchableItem | null;
+      orientation?: ToolbarOrientation;
     }): React.JSX.Element {
       const [value, setValue] = useState(initialValue);
       return (
         <>
           <Toolbar
             label="Actions"
+            orientation={orientation}
             startContent={
               <>
                 <Button label="Bold" />
@@ -580,9 +583,9 @@ describe('Toolbar', () => {
     const getButton = (name: string): HTMLElement =>
       screen.getByRole('button', {name});
 
-    async function pickOption(): Promise<void> {
+    async function pickOption(nextKey = 'ArrowRight'): Promise<void> {
       await userEvent.tab();
-      await userEvent.keyboard('{ArrowRight}Ada');
+      await userEvent.keyboard(`{${nextKey}}Ada`);
       await screen.findByRole('option', {hidden: true});
       await userEvent.keyboard('{Enter}');
       expect(getButton('Ada Lovelace')).toBeInTheDocument();
@@ -614,6 +617,19 @@ describe('Toolbar', () => {
       await userEvent.keyboard(`{${key}}`);
       expect(getButton(name)).toHaveFocus();
     });
+
+    it.each([
+      ['ArrowDown', 'Clear Assignee'],
+      ['ArrowUp', 'Ada Lovelace'],
+    ])(
+      'moves on with %s after picking an option in a vertical toolbar',
+      async (key, name) => {
+        render(<Example initialValue={null} orientation="vertical" />);
+        await pickOption('ArrowDown');
+        await userEvent.keyboard(`{${key}}`);
+        expect(getButton(name)).toHaveFocus();
+      },
+    );
 
     it('makes the tag the tab stop after picking an option', async () => {
       render(<Example initialValue={null} />);

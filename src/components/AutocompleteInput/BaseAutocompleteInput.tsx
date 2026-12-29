@@ -571,11 +571,13 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
 
           switch (action.type) {
             case 'open': {
-              event.preventDefault();
+              // With nothing to open, leave the key to a surrounding Toolbar.
               if (results.length > 0) {
+                event.preventDefault();
                 showMenu();
                 highlightIndex(edgeIndex(action.edge));
               } else if (query !== '' || hasEntriesOnFocus) {
+                event.preventDefault();
                 startQuery(query);
               }
               return;
