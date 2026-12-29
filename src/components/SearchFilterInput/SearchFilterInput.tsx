@@ -306,21 +306,11 @@ export function SearchFilterInput({
   );
 
   const handleCancel = useCallback(() => {
-    const wasInputFocused = wasInputFocusedRef.current;
     setPopoverState({type: 'idle'});
-    if (wasInputFocused) {
+    if (wasInputFocusedRef.current) {
       // The input was the interaction surface before opening — return focus to
       // it so the user can keep typing.
       requestAnimationFrame(() => tagsInputRef.current?.focus());
-    } else {
-      // The editor was opened by clicking a tag, so the input was not focused
-      // and should not be. Clicking the Cancel button triggers TagsInput's
-      // "focus the input on the next click after a wrapper press" behavior,
-      // which queues a focus in a requestAnimationFrame. Blur in a nested frame
-      // so it runs after that focus and the input ends up unfocused.
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => tagsInputRef.current?.blur());
-      });
     }
   }, []);
 
@@ -633,8 +623,10 @@ export function SearchFilterInput({
         isEnabled={false}
         isOpen={popoverState.type !== 'idle'}
         onOpenChange={isOpen => {
-          if (!isOpen) {
-            setPopoverState({type: 'idle'});
+          // Also called after we close the editor, when the state is already
+          // idle. Otherwise Escape was pressed while focus was outside it.
+          if (!isOpen && popoverState.type !== 'idle') {
+            handleCancel();
           }
         }}
       />

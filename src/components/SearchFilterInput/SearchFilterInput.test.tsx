@@ -1203,6 +1203,10 @@ describe('edit popover focus', () => {
     await flushFrames(2);
     expect(input).toHaveAttribute('aria-expanded', 'false');
     expect(input).not.toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('Custom editor')).not.toBeInTheDocument();
+    await waitFor(() => expect(input).toHaveFocus());
   });
 });
 

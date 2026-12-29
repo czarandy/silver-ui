@@ -419,6 +419,33 @@ describe('TagsInput', () => {
     );
   });
 
+  it('leaves focus where onChange moved it and keeps the menu closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <TagsInput
+          hasEntriesOnFocus
+          label="Team"
+          onChange={() => screen.getByRole('button', {name: 'Next'}).focus()}
+          searchSource={createStaticSearchSource(items)}
+          value={[]}
+        />
+        <button type="button">Next</button>
+      </>,
+    );
+    const input = screen.getByRole('combobox', {name: 'Team'});
+
+    await user.tab();
+    await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'true'));
+    await user.keyboard('{Enter}');
+    await act(async () => {
+      await tick();
+    });
+
+    expect(screen.getByRole('button', {name: 'Next'})).toHaveFocus();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+  });
+
   describe('when the tags change after a search', () => {
     const query = vi.fn();
     const staticSource = createStaticSearchSource(items);
