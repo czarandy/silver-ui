@@ -313,7 +313,7 @@ describe('Timestamp', () => {
   describe('with href', () => {
     const longAgo = Temporal.Now.instant().subtract({hours: 5});
 
-    it('renders the time inside a link named by the visible text', () => {
+    it('renders a link named by the visible text inside the time', () => {
       const ref = vi.fn<(element: HTMLTimeElement | null) => void>();
       render(
         <Timestamp
@@ -328,7 +328,7 @@ describe('Timestamp', () => {
       const link = screen.getByRole('link', {name: '5 hours ago'});
       const time = screen.getByTestId('ts');
       expect(link).toHaveAttribute('href', '/comments/1');
-      expect(link).toContainElement(time);
+      expect(time).toContainElement(link);
       expect(time.tagName).toBe('TIME');
       expect(ref).toHaveBeenCalledWith(time);
     });

@@ -4,8 +4,8 @@ import {userEvent} from 'vitest/browser';
 import {Timestamp} from 'components/Timestamp/Timestamp';
 import {Temporal} from 'internal/temporal';
 
-// jsdom has no :focus-visible or popover support, so the focus behavior of the
-// linked timestamp is checked in a real browser.
+// jsdom has no popover support or complete CSS cascade, so the linked timestamp is
+// checked in a real browser.
 it('is one tab stop that shows the absolute time on keyboard focus', async () => {
   render(
     <>
@@ -30,4 +30,27 @@ it('is one tab stop that shows the absolute time on keyboard focus', async () =>
   await userEvent.keyboard('{Tab}');
   expect(screen.getByRole('button', {name: 'after'})).toHaveFocus();
   await waitFor(() => expect(tooltip).not.toBeVisible());
+});
+
+it('styles the link like the timestamp text', () => {
+  render(
+    <Timestamp
+      data-testid="ts"
+      format="date"
+      href="#comment"
+      size="3xl"
+      style={{color: 'rgb(0, 128, 0)'}}
+      type="code"
+      value="2025-03-21T14:51:53Z"
+      weight="bold"
+    />,
+  );
+
+  const time = getComputedStyle(screen.getByTestId('ts'));
+  const link = getComputedStyle(screen.getByRole('link'));
+  expect(link.color).toBe('rgb(0, 128, 0)');
+  expect(link.fontFamily).toBe(time.fontFamily);
+  expect(link.fontFamily).toMatch(/mono/i);
+  expect(link.fontSize).toBe(time.fontSize);
+  expect(link.fontWeight).toBe(time.fontWeight);
 });

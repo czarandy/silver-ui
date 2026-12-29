@@ -56,7 +56,7 @@ export interface TimestampProps {
   hasTooltip?: boolean;
   /**
    * Link destination, such as the permalink of a comment. When set, the
-   * timestamp renders inside a link, and the tooltip also opens when the link
+   * timestamp's text is a link, and the tooltip also opens when the link
    * receives keyboard focus.
    */
   href?: string;
@@ -131,43 +131,40 @@ function TimestampContent({
     ref,
     isLink ? undefined : tooltip.ref,
   );
-  const time = (
-    <Text
-      aria-describedby={isLink ? undefined : describedBy}
-      // A link is named by its visible text; the tooltip describes it.
-      aria-label={isRelative && !isLink ? absoluteLabel : undefined}
-      as="time"
-      className={className}
-      color={color}
-      data-testid={dataTestId}
-      dateTime={dateTime}
-      ref={mergedRef}
-      size={size}
-      style={style}
-      type={type}
-      weight={weight}>
-      {text}
-    </Text>
-  );
-
   return (
     <>
-      {isLink ? (
-        <Link
-          aria-describedby={describedBy}
-          as={as}
-          // Matches the hover underline to the text.
-          color={color}
-          display="inline"
-          href={href}
-          ref={tooltip.ref}
-          rel={rel}
-          target={target}>
-          {time}
-        </Link>
-      ) : (
-        time
-      )}
+      <Text
+        aria-describedby={isLink ? undefined : describedBy}
+        // A link is named by its visible text; the tooltip describes it.
+        aria-label={isRelative && !isLink ? absoluteLabel : undefined}
+        as="time"
+        className={className}
+        color={color}
+        data-testid={dataTestId}
+        dateTime={dateTime}
+        ref={mergedRef}
+        size={size}
+        style={style}
+        type={type}
+        weight={weight}>
+        {isLink ? (
+          <Link
+            aria-describedby={describedBy}
+            as={as}
+            color="inherit"
+            display="inline"
+            href={href}
+            ref={tooltip.ref}
+            rel={rel}
+            // Link sets its own font, which would override `type="code"`.
+            style={{fontFamily: 'inherit'}}
+            target={target}>
+            {text}
+          </Link>
+        ) : (
+          text
+        )}
+      </Text>
       {isTooltipEnabled ? tooltip.renderTooltip(absoluteLabel) : null}
     </>
   );
