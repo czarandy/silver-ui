@@ -230,6 +230,14 @@ warn "This will: bump the version, create a git commit + tag, push to origin, an
 warn "create a GitHub Release. The release triggers CI to publish to npm."
 confirm "Cut the release?" || die "Aborted before releasing."
 
+# Sync again: the gates take minutes, and a commit that merged meanwhile would
+# get the push rejected. Commits picked up here skip the local gates, but CI
+# re-runs all of them on the tagged commit before publishing.
+bash "$SCRIPT_DIR/release-sync.sh" "$BRANCH" || exit 1
+if [ "$(node -p "require('./package.json').version")" != "$CUR_VERSION" ]; then
+  die "Another release landed while the checks ran. Re-run to release on top of it."
+fi
+
 # Build the default changelog from commit titles since the previous release tag.
 # Done BEFORE the version bump so the bump commit itself isn't listed.
 if [ -z "$NOTES_FILE" ] && [ -z "$NOTES_TEXT" ]; then
@@ -256,9 +264,8 @@ else
 fi
 ok "Bumped to $NEW_TAG (commit + tag created)"
 
-# 2. Push commit + tag. Delegated because `git push --follow-tags` can land the
-#    tag while rejecting the branch; the rollback has to clean up origin too, or
-#    the stray tag wedges every future release (see the script's header).
+# 2. Push commit + tag. Delegated so a failed push leaves neither behind, here
+#    or on origin (see the script's header).
 info "Pushing commit and tag to origin"
 bash "$SCRIPT_DIR/release-push.sh" "$NEW_TAG" "$PRE_BUMP_SHA" || exit 1
 

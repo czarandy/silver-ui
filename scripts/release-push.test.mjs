@@ -100,10 +100,8 @@ describe('release-push.sh', () => {
     );
   });
 
-  // The bug that wedged this repo: --follow-tags pushes branch and tag as
-  // independent ref updates. The branch is rejected as non-fast-forward, but
-  // the tag is accepted — and the old rollback only cleaned up locally, so the
-  // tag stayed on origin and every later release failed to tag.
+  // Pushed separately, the branch is rejected as non-fast-forward while the tag
+  // is accepted, and a tag left on origin blocks every later release.
   describe('when origin moved ahead mid-release', () => {
     it('leaves no tag on origin', () => {
       const preBump = git(clone, 'rev-parse', 'HEAD');
@@ -113,7 +111,6 @@ describe('release-push.sh', () => {
       const {status} = push('v1.5.5', preBump);
 
       expect(status).toBe(1);
-      // Without the fix this is a live tag pointing at an unreachable commit.
       expect(remoteTag('v1.5.5')).toBe('');
     });
 
@@ -129,15 +126,18 @@ describe('release-push.sh', () => {
       expect(git(clone, 'status', '--porcelain')).toBe('');
     });
 
-    it('says it cleaned up origin, and why the release failed', () => {
+    it('rolls back even if a file was edited mid-release', () => {
       const preBump = git(clone, 'rev-parse', 'HEAD');
       advanceRemote();
       bump('v1.5.5');
+      writeFileSync(join(clone, 'initial.txt'), 'edited');
 
-      const {output} = push('v1.5.5', preBump);
+      const {status, output} = push('v1.5.5', preBump);
 
-      expect(output).toMatch(/Removed v1\.5\.5 from origin/);
+      expect(status).toBe(1);
       expect(output).toMatch(/restored to pre-bump state/);
+      expect(git(clone, 'rev-parse', 'HEAD')).toBe(preBump);
+      expect(git(clone, 'tag', '--list')).toBe('');
     });
 
     it('leaves the release re-runnable once the branch is synced', () => {
@@ -159,7 +159,7 @@ describe('release-push.sh', () => {
     });
   });
 
-  it('never deletes a remote tag it did not create', () => {
+  it('fails without touching a remote tag it did not create', () => {
     // A same-named tag already on origin, pointing somewhere else entirely.
     const other = join(root, 'other-tag');
     git(root, 'clone', '--quiet', join(root, 'remote.git'), other);
@@ -170,13 +170,15 @@ describe('release-push.sh', () => {
     const theirs = remoteTag('v1.5.5');
 
     const preBump = git(clone, 'rev-parse', 'HEAD');
-    advanceRemote();
     bump('v1.5.5');
 
-    push('v1.5.5', preBump);
-
-    // Rollback must not touch it — deleting it could destroy a real release.
+    // Succeeding would create the GitHub Release from their tag, and touching
+    // the tag could destroy a real release.
+    expect(push('v1.5.5', preBump).status).toBe(1);
     expect(remoteTag('v1.5.5')).toBe(theirs);
+    expect(git(clone, 'ls-remote', 'origin', 'refs/heads/main')).toContain(
+      preBump,
+    );
   });
 
   it('rejects missing arguments', () => {

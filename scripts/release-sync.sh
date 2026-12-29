@@ -3,14 +3,15 @@
 # release-sync.sh — bring the local release branch in line with origin.
 #
 # Called by release.sh before any checks run, so a release is always cut from
-# the latest remote code rather than whatever happened to be checked out.
+# the latest remote code rather than whatever happened to be checked out, and
+# again before the version bump, to pick up what merged during the checks.
 #
 # Fetches (including tags, which the changelog's `git describe` depends on) and
 # then, relative to the branch's upstream:
 #
 #   in sync    -> nothing to do
 #   behind     -> fast-forward onto the upstream
-#   ahead      -> left alone; `git push --follow-tags` later publishes the commits
+#   ahead      -> left alone; release-push.sh later publishes the commits
 #   diverged   -> hard error; reconciling is a human decision
 #   no upstream-> warn and continue (nothing to pull from)
 #
