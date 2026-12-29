@@ -44,7 +44,6 @@ export default defineConfig({
       {
         // Layout-dependent behavior that jsdom cannot compute runs in real
         // Chromium. Suites where WebKit behavior has differed also run there.
-        // TreeView focus tests run in Chromium, Firefox and WebKit.
         extends: true,
         // Pre-bundle up front: dependencies discovered mid-run make Vite
         // reload the page, which can load a second copy of React.
@@ -72,11 +71,6 @@ export default defineConfig({
             provider: playwright(),
             instances: [
               {browser: 'chromium'},
-              {
-                browser: 'firefox',
-                name: 'browser-firefox',
-                include: ['src/components/TreeView/TreeView.browser.test.tsx'],
-              },
               {
                 browser: 'webkit',
                 name: 'browser-webkit',

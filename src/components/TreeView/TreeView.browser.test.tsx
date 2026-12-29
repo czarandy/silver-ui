@@ -28,6 +28,13 @@ async function pressKeys(keys: string): Promise<void> {
   });
 }
 
+// The element that draws a row's focus ring.
+function getRowContent(name: string): Element | null {
+  return screen
+    .getByRole('treeitem', {name})
+    .querySelector('.silver-tree-view-item');
+}
+
 describe('TreeView focus after item changes', () => {
   it('focuses the visible ancestor when nested rows collapse together', async () => {
     const {rerender} = render(<TreeView items={[...items, last]} />, {
@@ -182,6 +189,16 @@ describe('TreeView focus after item changes', () => {
     rerender(view(false, remaining));
     expect(document.body).toHaveFocus();
     rerender(view(false, items));
+    expect(document.body).toHaveFocus();
+    expect(getRowContent('Leaf')).not.toHaveStyle({outlineStyle: 'solid'});
+  });
+
+  it('forgets the row when focus moves to a header control', () => {
+    const button = <button type="button">Filter</button>;
+    const {rerender} = render(<TreeView header={button} items={items} />);
+    act(() => screen.getByRole('treeitem', {name: 'Leaf'}).focus());
+    act(() => screen.getByRole('button', {name: 'Filter'}).focus());
+    rerender(<TreeView header="Files" items={[first]} />);
     expect(document.body).toHaveFocus();
   });
 
@@ -353,10 +370,7 @@ describe('TreeView focus after item changes', () => {
     rerender(<TreeView items={[first]} />);
     expect(row).toHaveFocus();
     expect(row).toHaveAttribute('tabindex', '0');
-    // eslint-disable-next-line testing-library/no-node-access -- The focus ring is drawn on the unlabelled content wrapper.
-    expect(row.querySelector('.silver-tree-view-item')).toHaveStyle({
-      outlineStyle: 'solid',
-    });
+    expect(getRowContent('First')).toHaveStyle({outlineStyle: 'solid'});
   });
 
   it('moves focus when a different row becomes the only enabled item', async () => {

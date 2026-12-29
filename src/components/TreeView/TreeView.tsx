@@ -320,22 +320,11 @@ export function TreeView({
 
   const handleBlurCapture = useCallback(
     (event: FocusEvent<HTMLDivElement>) => {
-      const nextFocusedElement = event.relatedTarget;
-      if (
-        nextFocusedElement instanceof Node &&
-        event.currentTarget.contains(nextFocusedElement)
-      ) {
-        return;
+      // During a window blur the active element stays in the tree.
+      const next = event.relatedTarget ?? document.activeElement;
+      if (!event.currentTarget.contains(next)) {
+        clearTreeFocus();
       }
-
-      // Window blur keeps the active element in the tree.
-      if (
-        nextFocusedElement == null &&
-        event.currentTarget.contains(document.activeElement)
-      ) {
-        return;
-      }
-      clearTreeFocus();
     },
     [clearTreeFocus],
   );
