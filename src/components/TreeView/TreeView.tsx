@@ -3,6 +3,7 @@
 
 import {
   useCallback,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -291,6 +292,29 @@ export function TreeView({
     }
     focusItem(target, {preventScroll: true});
   }, [clearTreeFocus, focusItem, focusableItems, visibleItems]);
+
+  // React sends no blur when a focused control removes itself, so its row stays
+  // remembered. Forget it once the user goes on to something else.
+  useEffect(() => {
+    const forgetUnfocusedRow = () => {
+      const id = focusedRowIdRef.current;
+      // React refocuses a row it moves while the row's ref is detached. Only a
+      // registered row can tell whether focus has left it.
+      if (
+        id != null &&
+        itemElementsRef.current.get(id)?.contains(document.activeElement) ===
+          false
+      ) {
+        clearTreeFocus();
+      }
+    };
+    document.addEventListener('focusin', forgetUnfocusedRow);
+    document.addEventListener('pointerdown', forgetUnfocusedRow, true);
+    return () => {
+      document.removeEventListener('focusin', forgetUnfocusedRow);
+      document.removeEventListener('pointerdown', forgetUnfocusedRow, true);
+    };
+  }, [clearTreeFocus]);
 
   const handleSelect = useCallback(
     (id: string) => {
