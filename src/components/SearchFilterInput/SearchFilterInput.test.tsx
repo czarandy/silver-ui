@@ -8,6 +8,7 @@ import {formatFilterValue} from 'components/SearchFilterInput/formatFilterValue'
 import type {
   EnumItem,
   SearchFilterInputConfig,
+  SearchFilterInputTagProps,
 } from 'components/SearchFilterInput/types';
 import {
   createSearchFilterInputConfig,
@@ -749,6 +750,18 @@ describe('SearchFilterInput', () => {
   });
 });
 
+function UnfocusedEditor(): React.JSX.Element {
+  return <p>Custom editor</p>;
+}
+
+function BubblingTag({onClick}: SearchFilterInputTagProps): React.JSX.Element {
+  return (
+    <button onClick={onClick} type="button">
+      Custom tag
+    </button>
+  );
+}
+
 describe('edit popover focus', () => {
   beforeAll(() => {
     globalThis.ResizeObserver = createResizeObserverStub().ResizeObserverStub;
@@ -1098,6 +1111,98 @@ describe('edit popover focus', () => {
     await user.keyboard('{Escape}');
 
     await waitFor(() => expect(input).toHaveFocus());
+  });
+
+  it('closes the editor when the input is clicked', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SearchFilterInput
+        config={config}
+        filters={[nameFilter]}
+        onChange={onChange}
+      />,
+    );
+    const input = screen.getByRole('combobox', {name: 'Search'});
+
+    await user.click(screen.getByText(/Name/));
+    expect(
+      await screen.findByRole('button', {name: 'Cancel'}),
+    ).toBeInTheDocument();
+    await user.click(input);
+
+    await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'true'));
+    expect(
+      screen.queryByRole('button', {name: 'Cancel'}),
+    ).not.toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('edits the pressed filter when another editor is open', async () => {
+    const user = userEvent.setup();
+    const ageFilter = {
+      field: 'age',
+      operator: 'equals',
+      value: {type: 'integer', value: 30},
+    } as const;
+    const onChange = vi.fn();
+    render(
+      <SearchFilterInput
+        config={config}
+        filters={[nameFilter, ageFilter]}
+        onChange={onChange}
+      />,
+    );
+
+    await user.click(screen.getByText(/Name/));
+    await screen.findByRole('button', {name: 'Apply'});
+    await user.click(screen.getByText(/Age/));
+    await user.click(await screen.findByRole('button', {name: 'Apply'}));
+
+    expect(onChange).toHaveBeenCalledWith([nameFilter, ageFilter], 'edit', 1);
+  });
+
+  it('keeps the editor open when a custom tag lets its click bubble', async () => {
+    const user = userEvent.setup();
+    render(
+      <SearchFilterInput
+        components={{string: {Editor: UnfocusedEditor, Tag: BubblingTag}}}
+        config={config}
+        filters={[nameFilter]}
+        onChange={() => {}}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', {name: 'Custom tag'}));
+    await flushFrames(2);
+
+    expect(screen.getByText('Custom editor')).toBeVisible();
+    expect(screen.getByRole('combobox', {name: 'Search'})).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  });
+
+  it('closes the suggestions when adding opens an editor that takes no focus', async () => {
+    const user = userEvent.setup();
+    render(
+      <SearchFilterInput
+        components={{string: {Editor: UnfocusedEditor}}}
+        config={config}
+        filters={[]}
+        onChange={() => {}}
+      />,
+    );
+    const input = screen.getByRole('combobox', {name: 'Search'});
+
+    await user.click(input);
+    await user.click(await screen.findByRole('option', {name: 'Name'}));
+
+    expect(screen.getByText('Custom editor')).toBeVisible();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    await flushFrames(2);
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(input).not.toHaveFocus();
   });
 });
 

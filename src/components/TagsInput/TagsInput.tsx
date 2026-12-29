@@ -389,6 +389,8 @@ export function TagsInput<T extends SearchableItem>({
   const describedBy = getDescribedBy(descriptionID, statusMessageID);
   const inputRef = useRef<HTMLInputElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  // Aborting it keeps the last press on the wrapper from focusing the input.
+  const pressRef = useRef<AbortController>(null);
   const [isFocusedWithin, setIsFocusedWithin] = useState(false);
   const {announce, announcer} = useAnnounce();
   const [queryValue, setQueryValue] = useState('');
@@ -517,7 +519,10 @@ export function TagsInput<T extends SearchableItem>({
   useImperativeHandle(
     handleRef,
     () => ({
-      blur: () => inputRef.current?.blur(),
+      blur: () => {
+        pressRef.current?.abort();
+        inputRef.current?.blur();
+      },
       focus: () => {
         if (!isReadOnly) {
           inputRef.current?.focus();
@@ -602,6 +607,9 @@ export function TagsInput<T extends SearchableItem>({
         layer.show();
         setIsFocusedWithin(true);
       }
+      pressRef.current?.abort();
+      const press = new AbortController();
+      pressRef.current = press;
       document.addEventListener(
         'click',
         event => {
@@ -612,10 +620,14 @@ export function TagsInput<T extends SearchableItem>({
           // — which might be a control in that popover. Focusing the input then
           // would steal focus back and briefly re-open the input's surface.
           if (isFocusInTagsInput(event.target)) {
-            requestAnimationFrame(() => inputRef.current?.focus());
+            requestAnimationFrame(() => {
+              if (!press.signal.aborted) {
+                inputRef.current?.focus();
+              }
+            });
           }
         },
-        {once: true},
+        {once: true, signal: press.signal},
       );
     }
   }, [isDisabled, isFocusInTagsInput, isLayerMode, isReadOnly, layer]);

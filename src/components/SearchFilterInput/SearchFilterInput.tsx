@@ -522,12 +522,17 @@ export function SearchFilterInput({
           config.getOperator(partialFilter.field, partialFilter.operator)?.value
             .type ?? 'empty'
         ]?.Editor;
+  // Pressing another tag swaps the filter under an open editor; without a new
+  // key it would keep the previous filter's draft.
+  const editorKey =
+    popoverState.type === 'editing' ? popoverState.filterIndex : 'adding';
   const editorContent =
     partialFilter == null ? null : EditorOverride != null ? (
       <EditorOverride
         config={configFromProps}
         filter={partialFilter}
         isReadOnly={isReadOnly}
+        key={editorKey}
         mode={popoverState.type === 'editing' ? 'edit' : 'create'}
         onCancel={handleCancel}
         onSave={handleSave}
@@ -539,6 +544,7 @@ export function SearchFilterInput({
         config={config}
         filter={partialFilter}
         isReadOnly={isReadOnly}
+        key={editorKey}
         maxOperatorMenuItems={maxOperatorMenuItems}
         mode={popoverState.type === 'editing' ? 'edit' : 'create'}
         onCancel={handleCancel}
@@ -564,7 +570,17 @@ export function SearchFilterInput({
 
   return (
     <>
-      <div className={styles.root} ref={rootRef}>
+      {/* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- observes focus on the inner input; the wrapper is not interactive */}
+      <div
+        className={styles.root}
+        onFocus={event => {
+          // Focusing the input opens its suggestions, which would show behind
+          // an open editor.
+          if (event.target instanceof HTMLInputElement) {
+            setPopoverState({type: 'idle'});
+          }
+        }}
+        ref={rootRef}>
         <TagsInput
           {...dataAttributes}
           className={className}
