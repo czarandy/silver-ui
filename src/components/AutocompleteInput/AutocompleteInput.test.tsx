@@ -1509,6 +1509,62 @@ describe('AutocompleteInput selected value keyboard shortcuts', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows a value the parent sets after a late clear and more typing', async () => {
+    const props = {label: 'Assignee', searchSource, onChange: vi.fn()};
+    const {rerender} = render(<AutocompleteInput {...props} value={person} />);
+    await userEvent.tab();
+    await userEvent.keyboard('{Delete}Bo');
+    rerender(<AutocompleteInput {...props} value={null} />);
+    expect(screen.getByRole('combobox')).toHaveValue('Bo');
+    rerender(<AutocompleteInput {...props} value={person} />);
+    expect(
+      screen.getByRole('button', {name: person.label}),
+    ).toBeInTheDocument();
+  });
+
+  it('moves focus to the input synchronously when editing starts', async () => {
+    await renderWithFocusedTag(false);
+    fireEvent.keyDown(screen.getByRole('button', {name: person.label}), {
+      key: 'Delete',
+    });
+    const input = screen.getByRole<HTMLInputElement>('combobox');
+    expect(input).toHaveFocus();
+    expect(input.selectionStart).toBe(person.label.length);
+  });
+
+  it.each([true, false])(
+    'handles Backspace right after picking an option with hasClear: %s',
+    async hasClear => {
+      function Example() {
+        const [value, setValue] = useState<SearchableItem | null>(null);
+        return (
+          <AutocompleteInput
+            hasClear={hasClear}
+            label="Assignee"
+            onChange={setValue}
+            searchSource={searchSource}
+            value={value}
+          />
+        );
+      }
+      render(<Example />);
+      const input = screen.getByRole('combobox');
+      await userEvent.type(input, 'Ada');
+      await screen.findByRole('option', {hidden: true});
+      await userEvent.keyboard('{Enter}');
+      expect(
+        screen.getByRole('button', {name: person.label}),
+      ).toBeInTheDocument();
+      expect(input).toHaveFocus();
+      await userEvent.keyboard('{Backspace}');
+      expect(
+        screen.queryByRole('button', {name: person.label}),
+      ).not.toBeInTheDocument();
+      expect(input).toHaveFocus();
+      expect(input).toHaveValue(hasClear ? '' : person.label);
+    },
+  );
+
   it('lists the entries after a clear with hasEntriesOnFocus', async () => {
     const source = {
       query: vi.fn<typeof searchSource.query>((_query, {onResults}) => {

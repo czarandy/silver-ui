@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent,
   type ReactNode,
   type Ref,
 } from 'react';
@@ -315,6 +316,34 @@ export function AutocompleteInput<T extends SearchableItem>({
     resetRef.current?.();
   };
 
+  // Used by the tag, and by the hidden input, which keeps focus after an option
+  // is picked.
+  const handleRemovalKey = (event: KeyboardEvent<HTMLElement>): void => {
+    if (
+      !showTag ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.metaKey ||
+      (event.key !== 'Backspace' && event.key !== 'Delete')
+    ) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    if (hasClear) {
+      clearSelection();
+    } else {
+      startEditing(value.label);
+    }
+  };
+
+  // Without a value there is no tag to edit. Otherwise the next value the
+  // parent sets would not show as a tag.
+  if (value == null && isEditing) {
+    setIsEditing(false);
+  }
+
   // Announce the removal only if the parent clears the value in this update.
   // Otherwise a later form reset would announce an unrelated removal.
   if (removedItem != null && value != null) {
@@ -382,24 +411,7 @@ export function AutocompleteInput<T extends SearchableItem>({
             isDisabled={isDisabled}
             label={value.label}
             onClick={() => startEditing(value.label)}
-            onKeyDown={event => {
-              if (
-                event.altKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.metaKey ||
-                (event.key !== 'Backspace' && event.key !== 'Delete')
-              ) {
-                return;
-              }
-              event.preventDefault();
-              event.stopPropagation();
-              if (hasClear) {
-                clearSelection();
-              } else {
-                startEditing(value.label);
-              }
-            }}
+            onKeyDown={handleRemovalKey}
             size={size}
           />
         </span>
@@ -423,6 +435,7 @@ export function AutocompleteInput<T extends SearchableItem>({
           setQueryValue('');
           onChange(item);
         }}
+        onKeyDown={handleRemovalKey}
         onOpenChange={onOpenChange}
         onQueryChange={nextQuery => {
           // The hidden input can have focus, such as after a rejected clear.
