@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useImperativeHandle,
   useRef,
   useState,
   type CSSProperties,
@@ -149,6 +150,10 @@ interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   renderItem?: (item: T) => ReactNode;
   /**
+   * Reset the search after a controlled clear was accepted.
+   */
+  resetRef?: Ref<() => void>;
+  /**
    * Provides results for the menu: `createStaticSearchSource` for a fixed
    * list, `createRemoteSearchSource` for server search (with its debounce and
    * minimum query length), `createPreloadedSearchSource` for server search
@@ -165,6 +170,10 @@ interface BaseAutocompleteInputProps<T extends SearchableItem> {
    * Inline styles applied to the input.
    */
   style?: CSSProperties;
+  /**
+   * Tab order of the input. Use -1 when a selected tag takes its place.
+   */
+  tabIndex?: number;
   /**
    * Adjusts the results before they are capped at `maxMenuItems`, such as
    * TagsInput leaving out selected tags and adding its "Create …" suggestion.
@@ -201,6 +210,8 @@ const styles = {
  */
 export function BaseAutocompleteInput<T extends SearchableItem>({
   anchorRef,
+  resetRef,
+  tabIndex,
   ariaDescribedBy,
   ariaLabel,
   className,
@@ -322,6 +333,37 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
       startQuery(nextQuery);
     },
     [clear, hasEntriesOnFocus, isReadOnly, onQueryChange, setOpen, startQuery],
+  );
+
+  useImperativeHandle(
+    resetRef,
+    () => () => {
+      clear();
+      onQueryChange('');
+      setOpen(false);
+      if (isDisabled || isReadOnly) {
+        return;
+      }
+      // The focus handler would otherwise reopen the previous results before
+      // the empty controlled query has rendered.
+      preload();
+      selectingRef.current = true;
+      inputRef.current?.focus();
+      selectingRef.current = false;
+      if (hasEntriesOnFocus) {
+        startQuery('');
+      }
+    },
+    [
+      clear,
+      onQueryChange,
+      setOpen,
+      isDisabled,
+      isReadOnly,
+      preload,
+      hasEntriesOnFocus,
+      startQuery,
+    ],
   );
 
   const selectItem = useCallback(
@@ -584,7 +626,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
         ref={mergedRef}
         role="combobox"
         style={style}
-        tabIndex={isReadOnly ? -1 : undefined}
+        tabIndex={isReadOnly ? -1 : tabIndex}
         type="text"
         value={query}
       />

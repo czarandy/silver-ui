@@ -1,6 +1,7 @@
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Search, User} from 'lucide-react';
+import {useState} from 'react';
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import {AutocompleteInput} from 'components/AutocompleteInput/AutocompleteInput';
 import {autocompleteItemRecipe} from 'components/AutocompleteInput/AutocompleteInput.recipe';
@@ -1159,5 +1160,332 @@ describe('createStaticSearchSource', () => {
       expect(children).toHaveLength(2);
       expect(children[1]).toBe(screen.getByTestId('ac'));
     });
+  });
+});
+
+const person = {id: 'ada', label: 'Ada Lovelace'};
+const searchSource = createStaticSearchSource([person]);
+
+async function renderWithFocusedTag(hasClear: boolean) {
+  const onChange = vi.fn();
+
+  function Example(): React.JSX.Element {
+    const [value, setValue] = useState<SearchableItem | null>(person);
+    return (
+      <AutocompleteInput
+        hasClear={hasClear}
+        label="Assignee"
+        onChange={nextValue => {
+          onChange(nextValue);
+          setValue(nextValue);
+        }}
+        searchSource={searchSource}
+        value={value}
+      />
+    );
+  }
+
+  render(<Example />);
+  await userEvent.tab();
+  expect(screen.getByRole('button', {name: person.label})).toHaveFocus();
+
+  return {input: screen.getByRole('combobox', {name: 'Assignee'}), onChange};
+}
+
+async function pressRemovalKey(key: string): Promise<void> {
+  await userEvent.keyboard('{' + key + '}');
+}
+
+describe('AutocompleteInput selected value keyboard shortcuts', () => {
+  it.each(['Backspace', 'Delete'])(
+    '%s clears and announces the selection and focuses the empty input',
+    async key => {
+      const {input, onChange} = await renderWithFocusedTag(true);
+
+      await pressRemovalKey(key);
+
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
+      expect(input).toHaveFocus();
+      expect(input).toHaveValue('');
+      expect(
+        screen.queryByRole('button', {name: person.label}),
+      ).not.toBeInTheDocument();
+      expect(
+        await screen.findByText(`Removed ${person.label}`),
+      ).toHaveAttribute('aria-live', 'polite');
+    },
+  );
+
+  it.each(['Backspace', 'Delete'])(
+    '%s starts editing when clearing is unavailable',
+    async key => {
+      const {input, onChange} = await renderWithFocusedTag(false);
+
+      await pressRemovalKey(key);
+
+      await waitFor(() => expect(input).toHaveFocus());
+      expect(input).toHaveValue(person.label);
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it('ignores modified deletion and a rejected controlled clear', async () => {
+    const onChange = vi.fn();
+    render(
+      <AutocompleteInput
+        label="Assignee"
+        onChange={onChange}
+        searchSource={searchSource}
+        value={person}
+      />,
+    );
+    await userEvent.tab();
+    await userEvent.keyboard('{Control>}{Delete}{/Control}');
+    expect(onChange).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Delete}');
+    expect(onChange).toHaveBeenCalledWith(null);
+    expect(screen.getByRole('button', {name: person.label})).toHaveFocus();
+    expect(
+      screen.queryByText('Removed ' + person.label),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    // The search result count already has a status region.
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+
+  it('resets the search results and query when Clear is accepted', async () => {
+    const onQueryChange = vi.fn();
+    function Example(): React.JSX.Element {
+      const [value, setValue] = useState<SearchableItem | null>(person);
+      return (
+        <AutocompleteInput
+          label="Assignee"
+          onChange={setValue}
+          onQueryChange={onQueryChange}
+          searchSource={searchSource}
+          value={value}
+        />
+      );
+    }
+    render(<Example />);
+    await userEvent.click(screen.getByRole('button', {name: person.label}));
+    await screen.findByRole('option', {hidden: true});
+    await userEvent.click(screen.getByRole('button', {name: 'Clear Assignee'}));
+    expect(onQueryChange).toHaveBeenLastCalledWith('');
+    expect(screen.getByRole('combobox')).toHaveFocus();
+    expect(screen.getByRole('combobox')).toHaveValue('');
+    expect(
+      screen.queryByRole('option', {hidden: true}),
+    ).not.toBeInTheDocument();
+  });
+
+  it('disables the selected tag when the field is disabled', () => {
+    render(
+      <AutocompleteInput
+        isDisabled
+        label="Assignee"
+        onChange={vi.fn()}
+        searchSource={searchSource}
+        value={person}
+      />,
+    );
+    expect(screen.getByRole('button', {name: person.label})).toBeDisabled();
+  });
+
+  it('prevents deletion of a read-only selection', async () => {
+    const onChange = vi.fn();
+    render(
+      <AutocompleteInput
+        isReadOnly
+        label="Assignee"
+        onChange={onChange}
+        searchSource={searchSource}
+        value={person}
+      />,
+    );
+    await userEvent.tab();
+    await userEvent.keyboard('{Delete}');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each(['keyboard', 'unfocused click'])(
+    'does not steal focus on Reset after a rejected clear via %s',
+    async method => {
+      const onChange = vi.fn();
+      function Example() {
+        const [value, setValue] = useState<SearchableItem | null>(person);
+        return (
+          <>
+            <AutocompleteInput
+              label="Assignee"
+              onChange={onChange}
+              searchSource={searchSource}
+              value={value}
+            />
+            <button onClick={() => setValue(null)} type="button">
+              Reset form
+            </button>
+          </>
+        );
+      }
+      render(<Example />);
+      if (method === 'keyboard') {
+        await userEvent.tab();
+        await userEvent.keyboard('{Backspace}');
+      } else {
+        // Safari does not focus buttons on mouse click.
+        const clear = screen.getByRole('button', {name: 'Clear Assignee'});
+        clear.addEventListener('mousedown', event => event.preventDefault());
+        await userEvent.click(clear);
+      }
+      const expectedFocus =
+        method === 'keyboard'
+          ? screen.getByRole('button', {name: person.label})
+          : document.body;
+      expect(expectedFocus).toHaveFocus();
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
+      const reset = screen.getByRole('button', {name: 'Reset form'});
+      await userEvent.click(reset);
+      expect(reset).toHaveFocus();
+      expect(
+        screen.queryByText('Removed ' + person.label),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it('shows the tag again after clearing during editing and restoring the value', async () => {
+    function Example() {
+      const [value, setValue] = useState<SearchableItem | null>(person);
+      return (
+        <>
+          <AutocompleteInput
+            label="Assignee"
+            onChange={setValue}
+            searchSource={searchSource}
+            value={value}
+          />
+          <button onClick={() => setValue(person)} type="button">
+            Undo
+          </button>
+        </>
+      );
+    }
+    render(<Example />);
+    await userEvent.click(screen.getByRole('button', {name: person.label}));
+    await userEvent.click(screen.getByRole('button', {name: 'Clear Assignee'}));
+    expect(screen.getByRole('combobox')).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', {name: 'Undo'}));
+    expect(
+      screen.getByRole('button', {name: person.label}),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('Removed ' + person.label),
+    ).not.toBeInTheDocument();
+  });
+
+  it('tabs from the selected tag to Clear and then to the next field', async () => {
+    render(
+      <>
+        <AutocompleteInput
+          label="Assignee"
+          onChange={vi.fn()}
+          searchSource={searchSource}
+          value={person}
+        />
+        <input aria-label="Next" />
+      </>,
+    );
+    await userEvent.tab();
+    expect(screen.getByRole('button', {name: person.label})).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('button', {name: 'Clear Assignee'})).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('textbox', {name: 'Next'})).toHaveFocus();
+  });
+
+  it('does not announce a later value change after a rejected clear', async () => {
+    const props = {label: 'Assignee', searchSource, onChange: vi.fn()};
+    const {rerender} = render(<AutocompleteInput {...props} value={person} />);
+    await userEvent.tab();
+    await userEvent.keyboard('{Delete}');
+    expect(props.onChange).toHaveBeenCalledExactlyOnceWith(null);
+    rerender(<AutocompleteInput {...props} value={null} />);
+    expect(screen.getByRole('combobox')).not.toHaveFocus();
+    expect(
+      screen.queryByText('Removed ' + person.label),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each(['isDisabled', 'isReadOnly'] as const)(
+    'does not search when accepting a clear makes the field %s',
+    async prop => {
+      const source = {preload: vi.fn(), query: vi.fn()};
+      function Example() {
+        const [value, setValue] = useState<SearchableItem | null>(person);
+        return (
+          <AutocompleteInput
+            hasEntriesOnFocus
+            isDisabled={prop === 'isDisabled' && value == null}
+            isReadOnly={prop === 'isReadOnly' && value == null}
+            label="Assignee"
+            onChange={setValue}
+            searchSource={source}
+            value={value}
+          />
+        );
+      }
+      render(<Example />);
+      await userEvent.tab();
+      await userEvent.keyboard('{Delete}');
+      expect(
+        screen.queryByRole('button', {name: person.label}),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole('combobox')).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
+      expect(source.preload).not.toHaveBeenCalled();
+      expect(source.query).not.toHaveBeenCalled();
+    },
+  );
+
+  it('accepts an immediate clear even when the click does not focus Clear', async () => {
+    function Example() {
+      const [value, setValue] = useState<SearchableItem | null>(person);
+      return (
+        <AutocompleteInput
+          label="Assignee"
+          onChange={setValue}
+          searchSource={searchSource}
+          value={value}
+        />
+      );
+    }
+    render(<Example />);
+    const clear = screen.getByRole('button', {name: 'Clear Assignee'});
+    clear.addEventListener('mousedown', event => event.preventDefault());
+    await userEvent.click(clear);
+    expect(screen.getByRole('combobox')).toHaveFocus();
+    expect(screen.getByText('Removed ' + person.label)).toBeInTheDocument();
+  });
+
+  it('preloads when Clear focuses the input without opening the menu', async () => {
+    const source = {preload: vi.fn(), query: vi.fn()};
+    function Example() {
+      const [value, setValue] = useState<SearchableItem | null>(person);
+      return (
+        <AutocompleteInput
+          label="Assignee"
+          onChange={setValue}
+          searchSource={source}
+          value={value}
+        />
+      );
+    }
+    render(<Example />);
+    await userEvent.click(screen.getByRole('button', {name: 'Clear Assignee'}));
+    expect(screen.getByRole('combobox')).toHaveFocus();
+    expect(source.preload).toHaveBeenCalledOnce();
+    expect(source.query).not.toHaveBeenCalled();
   });
 });

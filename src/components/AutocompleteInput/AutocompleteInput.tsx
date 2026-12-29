@@ -31,6 +31,7 @@ import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {useInputGroup} from 'components/InputGroup';
 import {Tag} from 'components/Tag';
+import {VisuallyHidden} from 'components/VisuallyHidden';
 import useMergeRefs from 'hooks/useMergeRefs';
 import {useResolvedSize} from 'internal/SizeContext';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
@@ -38,6 +39,7 @@ import {
   blurReadOnlyInteraction,
   preventReadOnlyInteraction,
 } from 'internal/readOnlyInteraction';
+import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
 
@@ -267,6 +269,8 @@ export function AutocompleteInput<T extends SearchableItem>({
   const inputRef = useRef<HTMLInputElement>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [queryValue, setQueryValue] = useState('');
+  const resetRef = useRef<() => void>(null);
+  const [removedItem, setRemovedItem] = useState<T | null>(null);
   const showTag = value != null && !isEditing;
   const fieldStatus = useMemo(
     () =>
@@ -292,16 +296,35 @@ export function AutocompleteInput<T extends SearchableItem>({
       }
       setIsEditing(true);
       setQueryValue(seedQuery);
-      requestAnimationFrame(() => {
-        const input = inputRef.current;
-        if (input != null) {
-          input.focus();
-          input.setSelectionRange(seedQuery.length, seedQuery.length);
-        }
-      });
     },
     [isDisabled, isReadOnly],
   );
+
+  useIsomorphicLayoutEffect(() => {
+    if (isEditing) {
+      const input = inputRef.current;
+      input?.focus();
+      input?.setSelectionRange(input.value.length, input.value.length);
+    }
+  }, [isEditing]);
+
+  const clearSelection = (): void => {
+    setIsEditing(false);
+    setRemovedItem(value);
+    onChange(null);
+  };
+
+  // A controlled clear must be accepted in this update. Otherwise a later
+  // form reset could steal focus and announce an unrelated removal.
+  if (removedItem != null && value != null) {
+    setRemovedItem(null);
+  }
+
+  useIsomorphicLayoutEffect(() => {
+    if (removedItem != null) {
+      resetRef.current?.();
+    }
+  }, [removedItem]);
 
   useEffect(() => {
     if (!isReadOnly) {
@@ -357,6 +380,24 @@ export function AutocompleteInput<T extends SearchableItem>({
             isDisabled={isDisabled}
             label={value.label}
             onClick={() => startEditing(value.label)}
+            onKeyDown={event => {
+              if (
+                event.altKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.metaKey ||
+                (event.key !== 'Backspace' && event.key !== 'Delete')
+              ) {
+                return;
+              }
+              event.preventDefault();
+              event.stopPropagation();
+              if (hasClear) {
+                clearSelection();
+              } else {
+                startEditing(value.label);
+              }
+            }}
             size={size}
           />
         </span>
@@ -389,8 +430,10 @@ export function AutocompleteInput<T extends SearchableItem>({
         query={queryValue}
         ref={inputRef}
         renderItem={renderSearchItem}
+        resetRef={resetRef}
         searchSource={searchSource}
         size={size}
+        tabIndex={showTag ? -1 : undefined}
         value={value}
       />
       <InputEndContent
@@ -401,15 +444,18 @@ export function AutocompleteInput<T extends SearchableItem>({
                 isVisible: value != null,
                 onClick: event => {
                   event.stopPropagation();
-                  setIsEditing(false);
-                  onChange(null);
-                  inputRef.current?.focus();
+                  clearSelection();
                 },
               }
             : undefined
         }
         status={status}
       />
+      {hasClear ? (
+        <VisuallyHidden aria-atomic="true" aria-live="polite">
+          {removedItem != null ? 'Removed ' + removedItem.label : null}
+        </VisuallyHidden>
+      ) : null}
     </div>
   );
 
