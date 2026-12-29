@@ -15,6 +15,8 @@ import {TreeViewBranches} from 'components/TreeView/TreeViewBranches';
 import {treeViewItemRecipe} from 'components/TreeView/TreeViewItem.recipe';
 import type {TreeViewDensity} from 'components/TreeView/types';
 import {ActionElement} from 'internal/ActionElement';
+import {isWithinLayer} from 'internal/forwardSurfaceEvent';
+import {isInteractiveTarget} from 'internal/interactiveTarget';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {cx} from 'utils/cx';
 
@@ -134,6 +136,23 @@ interface TreeViewItemProps {
 }
 
 /**
+ * Returns whether an event in a row belongs to a control in one of its slots,
+ * or to a layer or portal, rather than to the item. Other focusable content,
+ * such as a tooltip on the label, still acts as part of the item.
+ */
+function isIndependentOfItem(target: EventTarget, row: HTMLElement): boolean {
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  const slot = target.closest<HTMLElement>('[data-tree-view-slot]');
+  return (
+    !row.contains(target) ||
+    isWithinLayer(target, row) ||
+    (slot != null && row.contains(slot) && isInteractiveTarget(target, slot))
+  );
+}
+
+/**
  * Renders a single tree item with toggle, branch lines, and optional link or button action.
  */
 export function TreeViewItem({
@@ -212,7 +231,10 @@ export function TreeViewItem({
 
   const handleRowClick = useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
-      if (actionRef.current?.contains(event.target as Node) === true) {
+      if (
+        actionRef.current?.contains(event.target as Node) === true ||
+        isIndependentOfItem(event.target, event.currentTarget)
+      ) {
         return;
       }
       handleRowActivation();
@@ -222,6 +244,9 @@ export function TreeViewItem({
 
   const handleRowKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLLIElement>) => {
+      if (isIndependentOfItem(event.target, event.currentTarget)) {
+        return;
+      }
       event.stopPropagation();
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
@@ -309,7 +334,9 @@ export function TreeViewItem({
     <>
       {toggle}
       {!isNonEmptyReactNode(startContent) ? null : (
-        <span className={styles.startContent}>{startContent}</span>
+        <span className={styles.startContent} data-tree-view-slot="">
+          {startContent}
+        </span>
       )}
       {href != null || onClick != null ? (
         <ActionElement
@@ -332,7 +359,9 @@ export function TreeViewItem({
         <span className={styles.content}>{labelAndDescription}</span>
       )}
       {!isNonEmptyReactNode(endContent) ? null : (
-        <span className={styles.endContent}>{endContent}</span>
+        <span className={styles.endContent} data-tree-view-slot="">
+          {endContent}
+        </span>
       )}
     </>
   );

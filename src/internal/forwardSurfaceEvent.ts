@@ -40,7 +40,11 @@ function hasSelectionWithin(container: HTMLElement): boolean {
   );
 }
 
-function isWithinLayer(target: Node, root: HTMLElement): boolean {
+/**
+ * Returns whether `target` is inside a layered surface, such as a popover or
+ * menu, that is itself inside `root`.
+ */
+export function isWithinLayer(target: Node, root: HTMLElement): boolean {
   const element = target instanceof Element ? target : target.parentElement;
   const layer = element?.closest(LAYER_SELECTOR);
   return layer != null && layer !== root && root.contains(layer);

@@ -22,7 +22,8 @@ export interface TreeViewItemData {
    */
   description?: string;
   /**
-   * Content rendered after the label.
+   * Content rendered after the label. Controls here handle their own clicks
+   * and keys without activating the item.
    */
   endContent?: ReactNode;
   /**
@@ -52,7 +53,8 @@ export interface TreeViewItemData {
    */
   onClick?: (event: MouseEvent) => void;
   /**
-   * Content rendered before the label.
+   * Content rendered before the label. Controls here handle their own clicks
+   * and keys without activating the item.
    */
   startContent?: ReactNode;
   /**
