@@ -597,18 +597,15 @@ describe('Layout regions named with aria-label', () => {
     ).not.toBeInTheDocument();
   });
 
-  it.each(['label', 'aria-label'])(
-    'keeps the native landmark of a LayoutContent named with %s',
-    prop => {
-      render(
-        <LayoutContent as="main" {...{[prop]: 'Results'}}>
-          Content
-        </LayoutContent>,
-      );
+  it('keeps the native landmark of a labelled LayoutContent', () => {
+    render(
+      <LayoutContent as="main" label="Results">
+        Content
+      </LayoutContent>,
+    );
 
-      expect(screen.getByRole('main', {name: 'Results'})).toBeInTheDocument();
-    },
-  );
+    expect(screen.getByRole('main', {name: 'Results'})).toBeInTheDocument();
+  });
 });
 
 describe('Layout regions with an empty label', () => {

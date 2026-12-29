@@ -28,8 +28,9 @@ export interface LayoutContentProps extends ComponentPropsWithRef<'div'> {
    */
   isScrollable?: boolean;
   /**
-   * Accessible label. Automatically sets role="region" when provided, unless
-   * `as` renders another element, which keeps its own role.
+   * Accessible label. Automatically sets role="region" when provided and `as`
+   * is the default `div`. With any other `as`, pass `role` if the element has
+   * none of its own.
    * Takes precedence over `aria-label` when both are provided; `aria-label`
    * alone works as an alias.
    */
