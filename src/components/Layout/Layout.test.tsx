@@ -589,9 +589,26 @@ describe('Layout regions named with aria-label', () => {
       </LayoutContent>,
     );
 
-    expect(screen.getByRole('region', {name: 'From label'})).toBeInTheDocument();
-    expect(screen.queryByRole('region', {name: 'From aria-label'})).toBeNull();
+    expect(
+      screen.getByRole('region', {name: 'From label'}),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', {name: 'From aria-label'}),
+    ).not.toBeInTheDocument();
   });
+
+  it.each(['label', 'aria-label'])(
+    'keeps the native landmark of a LayoutContent named with %s',
+    prop => {
+      render(
+        <LayoutContent as="main" {...{[prop]: 'Results'}}>
+          Content
+        </LayoutContent>,
+      );
+
+      expect(screen.getByRole('main', {name: 'Results'})).toBeInTheDocument();
+    },
+  );
 });
 
 describe('Layout regions with an empty label', () => {
