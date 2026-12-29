@@ -1,4 +1,6 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
+import {Avatar} from 'components/Avatar';
+import {HStack} from 'components/Stack';
 import {Text} from 'components/Text';
 import {Timestamp} from 'components/Timestamp/Timestamp';
 import {Temporal} from 'internal/temporal';
@@ -142,4 +144,22 @@ export const TooltipOnHover: Story = {
     format: 'relative',
     value: Temporal.Now.instant().subtract({hours: 72}),
   },
+};
+
+/**
+ * Set `href` to make a timestamp a permalink. It keeps its color, underlines on
+ * hover, and shows the absolute time on hover and keyboard focus.
+ */
+export const Permalink: Story = {
+  render: () => (
+    <HStack gap={2} vAlign="center">
+      <Avatar name="Priya Shah" />
+      <Text type="label">Priya Shah</Text>
+      <Timestamp
+        format="relative"
+        href="#comment-1"
+        value={Temporal.Now.instant().subtract({hours: 2})}
+      />
+    </HStack>
+  ),
 };

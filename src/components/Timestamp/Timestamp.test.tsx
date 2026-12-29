@@ -1,5 +1,6 @@
 import {render, screen} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
+import type {LinkComponentProps} from 'components/Link';
 import {Timestamp} from 'components/Timestamp/Timestamp';
 import {
   formatAbsolute,
@@ -307,5 +308,92 @@ describe('Timestamp', () => {
     expect(element).toHaveClass('custom-ts');
     expect(element).toHaveStyle({color: 'rgb(255, 0, 0)'});
     expect(ref).toHaveBeenCalledWith(expect.any(HTMLElement));
+  });
+
+  describe('with href', () => {
+    const longAgo = Temporal.Now.instant().subtract({hours: 5});
+
+    it('renders the time inside a link named by the visible text', () => {
+      const ref = vi.fn<(element: HTMLTimeElement | null) => void>();
+      render(
+        <Timestamp
+          data-testid="ts"
+          format="relative"
+          href="/comments/1"
+          ref={ref}
+          value={longAgo}
+        />,
+      );
+
+      const link = screen.getByRole('link', {name: '5 hours ago'});
+      const time = screen.getByTestId('ts');
+      expect(link).toHaveAttribute('href', '/comments/1');
+      expect(link).toContainElement(time);
+      expect(time.tagName).toBe('TIME');
+      expect(ref).toHaveBeenCalledWith(time);
+    });
+
+    it('describes the link, not the time, with the absolute time', () => {
+      render(
+        <Timestamp
+          data-testid="ts"
+          format="relative"
+          href="/comments/1"
+          value={longAgo}
+        />,
+      );
+
+      expect(screen.getByRole('link')).toHaveAccessibleDescription(
+        formatTimestamp(longAgo, 'relative', 604800, false).absoluteLabel,
+      );
+      expect(screen.getByTestId('ts')).not.toHaveAttribute('aria-describedby');
+    });
+
+    it.each([
+      ['an absolute format', {format: 'date'}],
+      ['hasTooltip={false}', {format: 'relative', hasTooltip: false}],
+    ] as const)('has no description with %s', (_name, props) => {
+      render(<Timestamp {...props} href="/comments/1" value={longAgo} />);
+
+      expect(screen.getByRole('link')).not.toHaveAttribute('aria-describedby');
+    });
+
+    it('adds a safe rel and a new-tab hint for a _blank target', () => {
+      render(
+        <Timestamp
+          format="relative"
+          href="/comments/1"
+          rel="author"
+          target="_blank"
+          value={longAgo}
+        />,
+      );
+
+      const link = screen.getByRole('link', {
+        name: '5 hours ago (opens in new tab)',
+      });
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'author noopener noreferrer');
+    });
+
+    it('renders a custom link component', () => {
+      function RouterLink({children, ...props}: LinkComponentProps) {
+        return (
+          <a {...props} data-router="">
+            {children}
+          </a>
+        );
+      }
+      render(
+        <Timestamp
+          as={RouterLink}
+          format="relative"
+          href="/comments/1"
+          value={longAgo}
+        />,
+      );
+
+      expect(screen.getByRole('link')).toHaveAttribute('data-router');
+    });
   });
 });
