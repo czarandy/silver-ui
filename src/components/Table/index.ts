@@ -45,6 +45,7 @@ export type {
   TableContextValue,
   TableDensity,
   TableDividers,
+  TableEdgeCompensation,
   TableHeaderCellComponentProps,
   TablePlugin,
   TableRenderProps,

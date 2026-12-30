@@ -75,14 +75,17 @@ export const tableRecipe = sva({
   variants: {
     density: {
       balanced: {
+        wrapper: {'--table-cell-inset': 'token(spacing.3)'},
         cell: {fontSize: 'md', px: '3', py: '2'},
         headerCell: {fontSize: 'md', px: '3', py: '2'},
       },
       compact: {
+        wrapper: {'--table-cell-inset': 'token(spacing.2)'},
         cell: {fontSize: 'md', px: '2', py: '1'},
         headerCell: {fontSize: 'md', px: '2', py: '1'},
       },
       spacious: {
+        wrapper: {'--table-cell-inset': 'token(spacing.4)'},
         cell: {fontSize: 'md', px: '4', py: '3'},
         headerCell: {fontSize: 'md', px: '4', py: '3'},
       },
@@ -206,6 +209,18 @@ export const tableRecipe = sva({
       true: {table: {tableLayout: 'auto'}},
       false: {},
     },
+    // Same approach as List's `edgeCompensation`, using the cell `px` of the
+    // current density. The margin goes on the scroll wrapper: on the table, the
+    // wrapper would clip the overhang.
+    edgeCompensation: {
+      none: {},
+      inline: {
+        wrapper: {
+          marginInline:
+            'calc(-1 * min(var(--table-cell-inset), var(--card-padding, var(--table-cell-inset))))',
+        },
+      },
+    },
   },
   compoundVariants: [
     {
@@ -257,6 +272,7 @@ export const tableRecipe = sva({
     isStriped: false,
     hasHover: false,
     isAutoLayout: false,
+    edgeCompensation: 'none',
   },
 });
 

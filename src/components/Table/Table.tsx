@@ -33,6 +33,7 @@ import type {
   TableContextValue,
   TableDensity,
   TableDividers,
+  TableEdgeCompensation,
   TablePlugin,
   TableRenderProps,
   TableRowComponentProps,
@@ -88,6 +89,18 @@ export interface TableProps<
    * @default 'rows'
    */
   dividers?: TableDividers;
+  /**
+   * Cancels the cell inset on the table's inline edges so the first column's
+   * text starts, and the last column's text ends, in line with content around
+   * the table, such as a heading in a padded Card. Each edge moves out by the
+   * cell inset of the current `density`: 8px for `compact`, 12px for `balanced`
+   * and 16px for `spacious`. Inside a Card the move is capped at the Card's
+   * padding, so the table never reaches past the Card's edge; outside a Card
+   * the container must leave room for it. Row fills and dividers keep their
+   * full width.
+   * @default 'none'
+   */
+  edgeCompensation?: TableEdgeCompensation;
   /**
    * Content shown when `data` is an empty array. Omit for the default empty
    * state; pass `null` to render nothing.
@@ -276,6 +289,7 @@ function TableInner<T extends Record<string, unknown>>({
   'data-testid': dataTestId,
   density = 'balanced',
   dividers = 'rows',
+  edgeCompensation = 'none',
   emptyState,
   hasHover = false,
   idKey,
@@ -303,7 +317,11 @@ function TableInner<T extends Record<string, unknown>>({
   );
 
   const hasChildren = isNonEmptyReactNode(children);
-  const classes = tableRecipe({isAutoLayout: hasChildren});
+  const classes = tableRecipe({
+    density,
+    edgeCompensation,
+    isAutoLayout: hasChildren,
+  });
   const RowComponent = TableRow;
   const CellComponent = TableCell;
   const HeaderCellComponent = TableHeaderCell;

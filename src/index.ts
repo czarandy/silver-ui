@@ -122,6 +122,7 @@ export {
   type TableContextValue,
   type TableDensity,
   type TableDividers,
+  type TableEdgeCompensation,
   type TableFilterFieldRef,
   type TableFilterState,
   type TableFilterValue,
