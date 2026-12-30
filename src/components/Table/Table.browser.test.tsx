@@ -146,7 +146,7 @@ describe('Table edgeCompensation', () => {
 
   function renderTable(
     props: Partial<TableProps<Row>>,
-    {padding}: {padding?: SpacingToken} = {},
+    padding?: SpacingToken,
   ): void {
     const content = (
       <>
@@ -181,7 +181,7 @@ describe('Table edgeCompensation', () => {
     it.each([{padding: 4}, {padding: undefined}] as const)(
       'lines cell text up with the heading (Card padding: $padding)',
       ({padding}) => {
-        renderTable({density, edgeCompensation: 'inline'}, {padding});
+        renderTable({density, edgeCompensation: 'inline'}, padding);
 
         const heading = boxOf(screen.getByTestId('heading'));
         for (const text of ['Name', 'Ada']) {
@@ -205,7 +205,7 @@ describe('Table edgeCompensation', () => {
   it.each([0, 1] as const)(
     'stops at the edge of a Card with padding %s',
     padding => {
-      renderTable({edgeCompensation: 'inline'}, {padding});
+      renderTable({edgeCompensation: 'inline'}, padding);
 
       const card = screen.getByTestId('card');
       const inner = boxOf(card).left + card.clientLeft;
@@ -221,7 +221,7 @@ describe('Table edgeCompensation', () => {
         columns: columns.map(column => ({...column, width: pixel(300)})),
         edgeCompensation: 'inline',
       },
-      {padding: 4},
+      4,
     );
 
     const heading = boxOf(screen.getByTestId('heading'));
@@ -234,7 +234,7 @@ describe('Table edgeCompensation', () => {
   });
 
   it('leaves the cell inset in place by default', () => {
-    renderTable({}, {padding: 4});
+    renderTable({}, 4);
 
     const heading = boxOf(screen.getByTestId('heading'));
     expect(boxOf(screen.getByRole('table')).left).toBeCloseTo(heading.left);
