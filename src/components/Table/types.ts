@@ -103,6 +103,7 @@ export type TableHeaderCellComponentProps = TableHeaderCellProps;
 
 export type TableDensity = 'balanced' | 'compact' | 'spacious';
 export type TableDividers = 'columns' | 'grid' | 'none' | 'rows';
+export type TableEdgeCompensation = 'none' | 'inline';
 export type TableSection = 'body' | 'footer' | 'header';
 export type TableTextOverflow = 'truncate' | 'wrap';
 

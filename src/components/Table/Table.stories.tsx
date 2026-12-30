@@ -3,9 +3,11 @@ import {Archive, RotateCcw, Settings2, Trash2} from 'lucide-react';
 import {useMemo, useState} from 'react';
 import {Badge} from 'components/Badge';
 import {Button} from 'components/Button';
+import {Card} from 'components/Card';
 import {EmptyState} from 'components/EmptyState';
 import {Item} from 'components/Item';
 import type {SearchFilterInputConfig} from 'components/SearchFilterInput';
+import {VStack} from 'components/Stack';
 import {Table} from 'components/Table/Table';
 import {TableBody} from 'components/Table/TableBody';
 import {TableBulkActions} from 'components/Table/TableBulkActions';
@@ -40,7 +42,12 @@ import {
   useTableSortable,
   useTableSortableState,
 } from 'components/Table/plugins/sortable';
-import type {TableColumn, TableDividers} from 'components/Table/types';
+import type {
+  TableColumn,
+  TableDensity,
+  TableDividers,
+} from 'components/Table/types';
+import {Text} from 'components/Text';
 import {Temporal} from 'internal/temporal';
 
 interface TaskRow extends Record<string, unknown> {
@@ -402,6 +409,33 @@ function DensityStory() {
       <Table columns={columns} data={data.slice(0, 2)} density="balanced" />
       <Table columns={columns} data={data.slice(0, 2)} density="spacious" />
     </div>
+  );
+}
+
+const densities: TableDensity[] = ['compact', 'balanced', 'spacious'];
+
+const edgeColumns: TableColumn<TaskRow>[] = [
+  {header: 'Task', key: 'task', width: proportional(2)},
+  {header: 'Owner', key: 'owner', width: proportional(2)},
+  {align: 'end', header: 'Due', key: 'due', width: pixel(110)},
+];
+
+function EdgeCompensationExample({density}: {density: TableDensity}) {
+  return (
+    <VStack gap={2}>
+      <Text type="label">density=&quot;{density}&quot;</Text>
+      <Table
+        columns={edgeColumns}
+        data={data.slice(0, 3)}
+        density={density}
+        edgeCompensation="inline"
+        hasHover
+        idKey="id"
+        isStriped
+        label={`${density} tasks`}
+      />
+      <Text>Content below the table</Text>
+    </VStack>
   );
 }
 
@@ -1035,6 +1069,40 @@ export const DefaultEmptyState: Story = {
 
 export const Density: Story = {
   render: () => <DensityStory />,
+};
+
+/**
+ * `edgeCompensation="inline"` lines the first and last columns' text up with
+ * the content around the table, while row fills and dividers extend into the
+ * Card's padding.
+ */
+export const EdgeCompensation: Story = {
+  render: () => (
+    <VStack gap={6}>
+      {densities.map(density => (
+        <Card key={density} padding={4}>
+          <EdgeCompensationExample density={density} />
+        </Card>
+      ))}
+    </VStack>
+  ),
+};
+
+/**
+ * Outside a Card there is no padding to cap the move, so the table takes the
+ * full cell inset. The container must leave room for it, as this padded section
+ * does.
+ */
+export const EdgeCompensationOutsideCard: Story = {
+  render: () => (
+    <div style={{padding: 24}}>
+      <VStack gap={6}>
+        {densities.map(density => (
+          <EdgeCompensationExample density={density} key={density} />
+        ))}
+      </VStack>
+    </div>
+  ),
 };
 
 export const Dividers: Story = {
