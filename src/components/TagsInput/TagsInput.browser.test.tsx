@@ -6,6 +6,7 @@ import {
   createStaticSearchSource,
   type SearchableItem,
 } from 'components/AutocompleteInput';
+import {Dialog} from 'components/Dialog';
 import {
   TagsInput,
   type TagsInputHandle,
@@ -202,7 +203,12 @@ describe('TagsInput with a closed unfocusedLayer', () => {
     'skips the field with %o',
     async props => {
       const handleRef = createRef<TagsInputHandle>();
-      const {after, before, field} = renderField({...props, handleRef}, people);
+      const {after, before, field} = renderField(
+        {...props, handleRef, hasAutoFocus: true},
+        people,
+      );
+      expect(document.body).toHaveFocus();
+      expect(field).not.toBeVisible();
 
       await userEvent.click(before);
       await userEvent.tab();
@@ -236,4 +242,48 @@ describe('TagsInput with a closed unfocusedLayer', () => {
     await waitFor(() => expect(input).toHaveFocus());
     expect(field).toBeVisible();
   });
+
+  it('opens when the label is clicked', async () => {
+    const {field, input} = renderField();
+
+    await userEvent.click(screen.getByText('Team'));
+
+    expect(input).toHaveFocus();
+    expect(field).toBeVisible();
+  });
+
+  it('opens on mount with hasAutoFocus', () => {
+    const {field, input} = renderField({hasAutoFocus: true});
+
+    expect(input).toHaveFocus();
+    expect(field).toBeVisible();
+  });
+
+  it.each([true, false])(
+    'opens above a Dialog with hasAutoFocus (open on mount: %s)',
+    async isOpenOnMount => {
+      const renderDialog = (isOpen: boolean) => (
+        <Dialog isOpen={isOpen} label="Edit" onOpenChange={() => {}}>
+          <button type="button">First</button>
+          <TagsInput
+            hasAutoFocus
+            label="Team"
+            onChange={() => {}}
+            searchSource={source}
+            tagOverflowBehavior="unfocusedLayer"
+            value={people}
+          />
+        </Dialog>
+      );
+      const {rerender} = render(renderDialog(isOpenOnMount));
+      rerender(renderDialog(true));
+
+      const input = await screen.findByRole('combobox', {name: 'Team'});
+      await waitFor(() => expect(input).toHaveFocus());
+      const {height, left, top, width} = input.getBoundingClientRect();
+      expect(
+        document.elementFromPoint(left + width / 2, top + height / 2),
+      ).toBe(input);
+    },
+  );
 });

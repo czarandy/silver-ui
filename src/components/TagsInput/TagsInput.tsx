@@ -391,6 +391,7 @@ export function TagsInput<T extends SearchableItem>({
   const describedBy = getDescribedBy(descriptionID, statusMessageID);
   const inputRef = useRef<HTMLInputElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const placeholderRef = useRef<HTMLDivElement>(null);
   // Whether the click that completes a press on the wrapper focuses the input.
   const isPressFocusPendingRef = useRef(false);
   const [isFocusedWithin, setIsFocusedWithin] = useState(false);
@@ -423,15 +424,6 @@ export function TagsInput<T extends SearchableItem>({
     isTruncated,
     hasFixedHeight: true,
   });
-
-  const placeholderRef = useCallback(
-    (element: HTMLElement | null) => {
-      if (isLayerMode) {
-        layer.ref(element);
-      }
-    },
-    [isLayerMode, layer],
-  );
 
   const isFocusInTagsInput = useCallback(
     (target: EventTarget | null): boolean => {
@@ -659,6 +651,16 @@ export function TagsInput<T extends SearchableItem>({
     return () => cancelAnimationFrame(animationFrame);
   }, [isReadOnly, layer]);
 
+  // The input can't take focus while its layer is closed, so focus the
+  // placeholder instead. Unlike `focusInput`, this leaves the layer closed when
+  // the field is hidden, such as in a dialog that is about to open.
+  useEffect(() => {
+    if (hasAutoFocus) {
+      placeholderRef.current?.focus();
+    }
+    // eslint-disable-next-line silver-ui/exhaustive-deps -- only on mount
+  }, []);
+
   const necessity = getNecessity(isOptional, isRequired);
 
   const tokens = value.map(item => (
@@ -773,6 +775,8 @@ export function TagsInput<T extends SearchableItem>({
           }
           addItem(item, 'add');
         }}
+        // Clicking the label clicks the input too, even in a closed layer.
+        onClick={isLayerMode ? focusInput : undefined}
         onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
           if (
             event.key === 'Backspace' &&
@@ -838,7 +842,11 @@ export function TagsInput<T extends SearchableItem>({
     left: 'anchor(start)',
   };
 
-  const mergedPlaceholderRef = useMergeRefs(ref, placeholderRef);
+  const mergedPlaceholderRef = useMergeRefs(
+    inputGroup != null ? ref : undefined,
+    placeholderRef,
+    layer.ref,
+  );
   const inputContent = isLayerMode ? (
     <>
       {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- focus and presses are passed on to the input in the layer */}
@@ -854,6 +862,7 @@ export function TagsInput<T extends SearchableItem>({
           placeholderClasses.wrapper,
           inputGroup != null ? className : undefined,
         )}
+        data-autofocus={(hasAutoFocus && !isReadOnly) || undefined}
         // The expanded field covers the placeholder.
         inert={isFocusedWithin}
         onClickCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
@@ -867,7 +876,7 @@ export function TagsInput<T extends SearchableItem>({
         onPointerDownCapture={
           isReadOnly ? preventReadOnlyInteraction : undefined
         }
-        ref={inputGroup != null ? mergedPlaceholderRef : placeholderRef}
+        ref={mergedPlaceholderRef}
         role="group"
         style={inputGroup != null ? style : undefined}
         tabIndex={isDisabled || isReadOnly ? undefined : 0}>

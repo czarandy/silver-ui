@@ -127,6 +127,10 @@ interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   onChange: (item: T | null) => void;
   /**
+   * Called when the input or its label is clicked.
+   */
+  onClick?: () => void;
+  /**
    * Keyboard handler invoked before internal navigation.
    */
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
@@ -236,6 +240,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   isRequired = false,
   maxMenuItems = 10,
   onChange,
+  onClick,
   onKeyDown,
   onOpenChange,
   onQueryChange,
@@ -522,6 +527,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
           });
         }}
         onChange={event => updateQuery(event.target.value)}
+        onClick={onClick}
         onFocus={() => {
           if (selectingRef.current) {
             return;
