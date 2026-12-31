@@ -32,7 +32,8 @@ export interface TopNavItemProps {
   'aria-expanded'?: AriaAttributes['aria-expanded'];
   /**
    * Kind of popup the item opens. Clicking an item that opens a popup keeps the
-   * mobile drawer open.
+   * mobile drawer open. If a menu item then navigates, close the drawer from its
+   * `onClick` with `closeMobileNav` from `useAppShellMobile`.
    */
   'aria-haspopup'?: AriaAttributes['aria-haspopup'];
   /**
