@@ -193,6 +193,7 @@ mode details, scoped theming examples, and per-instance overrides.
 - **AspectRatio** — constrains children to a fixed aspect ratio
 - **Card / ClickableCard / CheckboxCard / RadioCard** — static, actionable, and selectable container surfaces
 - **Center** — centers content horizontally, vertically, or both
+- **Container** — caps content width and centers it horizontally
 - **Divider** — visual separator between sections
 - **Grid** — responsive equal-width columns with minimum-child-width reflow
 - **Layout** — page shell with header, footer, side panels, and content slots

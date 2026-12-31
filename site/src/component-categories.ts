@@ -15,6 +15,7 @@ export const componentCategories: Record<string, readonly string[]> = {
     'AspectRatio',
     'Card',
     'Center',
+    'Container',
     'Divider',
     'Grid',
     'Layout',

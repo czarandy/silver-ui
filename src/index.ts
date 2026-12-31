@@ -430,6 +430,7 @@ export {
   type RadioCardProps,
 } from 'components/Card';
 export {Center, type CenterAxis, type CenterProps} from 'components/Center';
+export {Container, type ContainerProps} from 'components/Container';
 export {
   Grid,
   type GridColumns,

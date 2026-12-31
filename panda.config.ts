@@ -69,7 +69,7 @@ export default defineConfig({
       },
       {
         // Same for the shared padding maps backing the uniform, axis, and
-        // per-edge padding props on Stack and Center.
+        // per-edge padding props on the layout primitives.
         properties: {
           p: Object.values(paddingVariants).map(({p}) => p),
           paddingBlockStart: Object.values(paddingBlockStartVariants).map(
@@ -94,9 +94,14 @@ export default defineConfig({
   patterns: {
     extend: {
       // Panda claims any JSX tag named after a built-in pattern, so silver-ui's
-      // own <Grid> would otherwise be extracted as the built-in grid pattern —
-      // emitting dead CSS, and malformed CSS for non-token minChildWidth
-      // values. Neutralize the pattern; nothing imports styled-system/patterns.
+      // own <Container> and <Grid> would otherwise be extracted as the built-in
+      // patterns — emitting dead CSS, and malformed CSS for non-token
+      // minChildWidth values. Neutralize them; nothing imports
+      // styled-system/patterns.
+      container: {
+        properties: {},
+        transform: () => ({}),
+      },
       grid: {
         properties: {},
         transform: () => ({}),
