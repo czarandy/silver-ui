@@ -368,6 +368,47 @@ describe('SearchFilterInput', () => {
     expect(screen.getByText('1,234')).toBeInTheDocument();
   });
 
+  it('announces the result count when it changes', async () => {
+    const view = (resultCount?: number | string) => (
+      <SearchFilterInput
+        config={config}
+        filters={[]}
+        onChange={() => {}}
+        resultCount={resultCount}
+      />
+    );
+    const expectAnnounced = async (message: string) => {
+      // Announcements are written on the next frame.
+      await act(
+        async () =>
+          new Promise<void>(resolve => {
+            requestAnimationFrame(() => resolve());
+          }),
+      );
+      expect(
+        screen
+          .getAllByRole('status')
+          .map(region => region.textContent)
+          .join(''),
+      ).toBe(message);
+    };
+
+    const {rerender} = render(view(1234));
+    await expectAnnounced('');
+
+    rerender(view(1));
+    await expectAnnounced('1 result');
+
+    // A count hidden while results load is announced when it comes back.
+    rerender(view());
+    await expectAnnounced('');
+    rerender(view(1));
+    await expectAnnounced('1 result');
+
+    rerender(view('About 50'));
+    await expectAnnounced('About 50');
+  });
+
   it('renders custom placeholder', () => {
     render(
       <SearchFilterInput

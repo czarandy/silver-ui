@@ -1,20 +1,13 @@
 'use client';
 
-import {
-  useEffect,
-  useRef,
-  type CSSProperties,
-  type ReactNode,
-  type Ref,
-} from 'react';
+import type {CSSProperties, ReactNode, Ref} from 'react';
 import {Text} from 'components/Text';
 import {
   Toolbar,
   type ToolbarDividerSide,
   type ToolbarSize,
 } from 'components/Toolbar';
-import useAnnounce from 'hooks/useAnnounce';
-import useLatest from 'internal/useLatest';
+import useAnnounceOnChange from 'internal/useAnnounceOnChange';
 
 export interface TableBulkActionsProps {
   /**
@@ -101,19 +94,8 @@ export function TableBulkActions({
   size,
   style,
 }: TableBulkActionsProps): React.JSX.Element {
-  const {announce, announcer} = useAnnounce();
-  const previousCountRef = useRef(selectedCount);
-  // Read through a ref so a new formatter identity with an unchanged count
-  // does not re-announce.
-  const formatRef = useLatest(formatSelectedCount);
-
-  useEffect(() => {
-    if (previousCountRef.current === selectedCount) {
-      return;
-    }
-    previousCountRef.current = selectedCount;
-    announce(formatRef.current(selectedCount));
-  }, [announce, formatRef, selectedCount]);
+  const selectedCountText = formatSelectedCount(selectedCount);
+  const announcer = useAnnounceOnChange(selectedCountText, selectedCount);
 
   return (
     <>
@@ -126,9 +108,7 @@ export function TableBulkActions({
           label={label}
           ref={ref}
           size={size}
-          startContent={
-            <Text type="supporting">{formatSelectedCount(selectedCount)}</Text>
-          }
+          startContent={<Text type="supporting">{selectedCountText}</Text>}
           style={style}
         />
       ) : null}
