@@ -7,8 +7,8 @@ import {Dialog} from 'components/Dialog';
 import {TimeInput, type PlainTime} from 'components/TimeInput';
 
 // Every test that uses the real clipboard belongs in this file. Test files run
-// in parallel and share one clipboard in WebKit, so they would overwrite each
-// other's text.
+// in parallel and share one clipboard, so they would overwrite each other's
+// text.
 
 // jsdom implements neither `execCommand` nor the clipboard, so the fallback is
 // checked end to end here: click copy, then paste what was copied.
