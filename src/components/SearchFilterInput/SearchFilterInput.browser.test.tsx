@@ -76,17 +76,18 @@ describe('SearchFilterInput tag clicks', () => {
 });
 
 it.each([
-  ['no filters', []],
-  ['filters', filters],
-])(
-  'opens the suggestions with Tab in unfocusedLayer mode with %s',
-  async (_, value) => {
+  {filters: [], mode: 'unfocusedLayer'},
+  {filters, mode: 'unfocusedLayer'},
+  {filters, mode: 'unfocusedInline'},
+] as const)(
+  'opens the suggestions with Tab ($mode with $filters.length filters)',
+  async ({filters: value, mode}) => {
     render(
       <SearchFilterInput
         config={config}
         filters={value}
         onChange={() => {}}
-        tagOverflowBehavior="unfocusedLayer"
+        tagOverflowBehavior={mode}
       />,
     );
 
