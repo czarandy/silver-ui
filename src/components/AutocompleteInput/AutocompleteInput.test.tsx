@@ -57,6 +57,23 @@ function getMenuLayer(): HTMLElement {
 }
 
 describe('AutocompleteInput', () => {
+  it('names the results popup', async () => {
+    render(
+      <AutocompleteInput
+        label="Person"
+        onChange={() => {}}
+        searchSource={createStaticSearchSource(items)}
+        value={null}
+      />,
+    );
+
+    await userEvent.type(screen.getByRole('combobox', {name: 'Person'}), 'a');
+
+    expect(
+      await screen.findByRole('dialog', {hidden: true, name: 'Search results'}),
+    ).toBeInTheDocument();
+  });
+
   it('inherits the ambient size', () => {
     render(
       <SizeContext value="lg">

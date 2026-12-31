@@ -71,6 +71,27 @@ function getEmptyStateStatus(message: string): HTMLElement {
 }
 
 describe('MultiSelect', () => {
+  it.each([false, true])(
+    'names the open popup after the field when hasSearch is %s',
+    hasSearch => {
+      render(
+        <MultiSelect
+          hasSearch={hasSearch}
+          label="Fruit"
+          onChange={() => {}}
+          options={['Apple', 'Banana']}
+          value={[]}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('combobox', {name: 'Fruit'}));
+
+      expect(
+        screen.getByRole('dialog', {hidden: true, name: 'Fruit'}),
+      ).toBeInTheDocument();
+    },
+  );
+
   it('attaches its positioning anchor before parent layout effects run', () => {
     const observedAnchorNames: string[] = [];
 

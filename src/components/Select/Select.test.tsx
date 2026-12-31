@@ -64,6 +64,27 @@ function getEmptyStateStatus(message: string): HTMLElement {
 }
 
 describe('Select', () => {
+  it.each([false, true])(
+    'names the open popup after the field when hasSearch is %s',
+    hasSearch => {
+      render(
+        <Select
+          hasSearch={hasSearch}
+          label="Fruit"
+          onChange={() => {}}
+          options={['Apple', 'Banana']}
+          value={null}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('combobox', {name: 'Fruit'}));
+
+      expect(
+        screen.getByRole('dialog', {hidden: true, name: 'Fruit'}),
+      ).toBeInTheDocument();
+    },
+  );
+
   it('attaches its positioning anchor before parent layout effects run', () => {
     const observedAnchorNames: string[] = [];
 
