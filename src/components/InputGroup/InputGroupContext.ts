@@ -13,10 +13,6 @@ export interface InputGroupContextValue {
    */
   setEntryError: (inputID: string, message: string | null) => void;
   size: InputSize;
-  /**
-   * ID of the group's status message, for `aria-describedby`.
-   */
-  statusMessageID: string;
   statusType?: InputStatusType;
 }
 

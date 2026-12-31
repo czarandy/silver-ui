@@ -121,31 +121,29 @@ export function InputGroup({
   const descriptionID = isNonEmptyReactNode(description)
     ? `${inputId}-description`
     : undefined;
-  const [entryErrors, setEntryErrors] = useState<
-    ReadonlyArray<{inputID: string; message: string}>
-  >([]);
+  // Errors for text that inputs in the group have rejected, by input ID.
+  const [entryErrors, setEntryErrors] = useState<Record<string, string | null>>(
+    {},
+  );
   const setEntryError = useCallback(
-    (inputID: string, message: string | null) => {
-      setEntryErrors(previous => {
-        const others = previous.filter(error => error.inputID !== inputID);
-        if (message != null) {
-          return [...others, {inputID, message}];
-        }
-        return others.length === previous.length ? previous : others;
-      });
-    },
+    (inputID: string, message: string | null) =>
+      setEntryErrors(previous => ({...previous, [inputID]: message})),
     [],
+  );
+  const entryError = Object.values(entryErrors).find(
+    message => message != null,
   );
   const hasErrorMessage =
     statusFromProps?.type === 'error' &&
     isNonEmptyReactNode(statusFromProps.message);
   const status: InputStatus | undefined =
-    entryErrors.length > 0 && !hasErrorMessage
-      ? {message: entryErrors[0].message, type: 'error'}
+    entryError != null && !hasErrorMessage
+      ? {message: entryError, type: 'error'}
       : statusFromProps;
-  const statusMessageID = `${inputId}-status`;
+  // Without a status of its own, the group leaves the color to the input.
+  const statusType = statusFromProps == null ? undefined : status?.type;
   const statusID = isNonEmptyReactNode(status?.message)
-    ? statusMessageID
+    ? `${inputId}-status`
     : undefined;
   const describedBy =
     [descriptionID, statusID].filter(Boolean).join(' ') || undefined;
@@ -157,19 +155,9 @@ export function InputGroup({
       label,
       setEntryError,
       size,
-      statusMessageID,
-      // An input's own error marks only that input, not the whole group.
-      statusType: statusFromProps?.type,
+      statusType,
     }),
-    [
-      isDisabled,
-      isReadOnly,
-      label,
-      setEntryError,
-      size,
-      statusFromProps?.type,
-      statusMessageID,
-    ],
+    [isDisabled, isReadOnly, label, setEntryError, size, statusType],
   );
 
   const necessity = getNecessity(isOptional, isRequired);
@@ -199,7 +187,7 @@ export function InputGroup({
             inputGroupRecipe({
               isDisabled,
               size,
-              status: statusFromProps?.type,
+              status: statusType,
             }),
             className,
           )}

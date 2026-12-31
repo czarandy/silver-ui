@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import {describe, expect, it, vi} from 'vitest';
 import {inputRecipe} from 'components/Field/inputStyles';
 import {InputGroup} from 'components/InputGroup/InputGroup';
+import {inputGroupRecipe} from 'components/InputGroup/InputGroup.recipe';
 import {InputGroupText} from 'components/InputGroup/InputGroupText';
 import {NumberInput} from 'components/NumberInput';
 import {TextInput} from 'components/TextInput';
@@ -80,10 +81,43 @@ describe('InputGroup', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a number');
     expect(input).toHaveAccessibleDescription('Enter a number');
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+    const group = screen.getByRole('group', {name: 'Price'});
+    for (const className of inputGroupRecipe({status: 'error'}).split(' ')) {
+      expect(group).toHaveClass(className);
+    }
 
     await user.keyboard('{Backspace}');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByText('Saved')).toBeInTheDocument();
+  });
+
+  it('describes each input with its own rejected entry', async () => {
+    const user = userEvent.setup();
+    const amount = <NumberInput label="Amount" onChange={() => {}} value={4} />;
+    const count = (
+      <NumberInput isIntegerOnly label="Count" onChange={() => {}} value={4} />
+    );
+    const {rerender} = render(
+      <InputGroup label="Price">
+        {amount}
+        {count}
+      </InputGroup>,
+    );
+
+    await user.type(screen.getByLabelText('Amount'), 'x{Enter}');
+    await user.type(screen.getByLabelText('Count'), 'x{Enter}');
+    expect(screen.getByLabelText('Amount')).toHaveAccessibleDescription(
+      'Enter a number',
+    );
+    expect(screen.getByLabelText('Count')).toHaveAccessibleDescription(
+      'Enter a whole number',
+    );
+
+    // Removing the inputs takes their messages with them.
+    rerender(<InputGroup label="Price">{amount}</InputGroup>);
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a number');
+    rerender(<InputGroup label="Price">{null}</InputGroup>);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('keeps its own error message over a rejected entry', async () => {
