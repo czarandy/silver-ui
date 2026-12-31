@@ -1,8 +1,14 @@
 import {render, screen, waitFor} from '@testing-library/react';
+import {useState} from 'react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {userEvent} from 'vitest/browser';
 import {CopyButton} from 'components/CopyButton';
 import {Dialog} from 'components/Dialog';
+import {TimeInput, type PlainTime} from 'components/TimeInput';
+
+// Every test that uses the real clipboard belongs in this file. Test files run
+// in parallel and share one clipboard, so they would overwrite each other's
+// text.
 
 // jsdom implements neither `execCommand` nor the clipboard, so the fallback is
 // checked end to end here: click copy, then paste what was copied.
@@ -69,4 +75,24 @@ describe('useClipboard fallback', () => {
 
     expect(await copyAndPaste()).toBe('inside a modal');
   });
+});
+
+// Native time inputs ignore pasted text.
+it('pastes a time into TimeInput', async () => {
+  function Fixture(): React.JSX.Element {
+    const [value, setValue] = useState<PlainTime | null>(null);
+    return (
+      <>
+        <input aria-label="Source" defaultValue="2:30 PM" />
+        <TimeInput label="Start" onChange={setValue} value={value} />
+      </>
+    );
+  }
+  render(<Fixture />);
+  await userEvent.tripleClick(screen.getByLabelText('Source'));
+  await userEvent.copy();
+  const input = screen.getByLabelText('Start');
+  input.focus();
+  await userEvent.paste();
+  await waitFor(() => expect(input).toHaveValue('14:30'));
 });
