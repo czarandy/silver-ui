@@ -110,6 +110,22 @@ export const RichContent: Story = {
   ),
 };
 
+const LONG_CONTENT =
+  'Archived projects are hidden from search and can no longer be edited, but their files stay available to the team.';
+
+export const MaxWidth: Story = {
+  render: (): React.JSX.Element => (
+    <div style={{display: 'flex', gap: '2rem', padding: '4rem'}}>
+      <Tooltip content={LONG_CONTENT}>
+        <Button label="Default width" />
+      </Tooltip>
+      <Tooltip content={LONG_CONTENT} contentStyle={{maxWidth: 480}}>
+        <Button label="Wider" />
+      </Tooltip>
+    </div>
+  ),
+};
+
 function UseTooltipHookStory(): React.JSX.Element {
   const handleShow = useCallback(() => {}, []);
   const handleHide = useCallback(() => {}, []);

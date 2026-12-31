@@ -420,6 +420,16 @@ describe('Tooltip', () => {
     expect(positionArea).toBe('block-start span-inline-end');
   });
 
+  it('applies contentStyle to the tooltip content area', () => {
+    render(
+      <Tooltip content="Tooltip text" contentStyle={{maxWidth: 480}}>
+        <button type="button">Trigger</button>
+      </Tooltip>,
+    );
+
+    expect(screen.getByText('Tooltip text')).toHaveStyle({maxWidth: '480px'});
+  });
+
   it.each([
     ['start', 'silver-me_1'],
     ['end', 'silver-ms_1'],
