@@ -1,6 +1,13 @@
 'use client';
 
-import type {CSSProperties, MouseEventHandler, ReactNode, Ref} from 'react';
+import type {
+  AriaAttributes,
+  CSSProperties,
+  KeyboardEventHandler,
+  MouseEventHandler,
+  ReactNode,
+  Ref,
+} from 'react';
 import {useAppShellMobile} from 'components/AppShell/AppShellMobileContext';
 import {Icon, type IconComponent} from 'components/Icon';
 import type {LinkComponent} from 'components/Link';
@@ -15,6 +22,19 @@ import {isPlainNavigationClick} from 'internal/navigationClick';
 import {cx} from 'utils/cx';
 
 export interface TopNavItemProps {
+  /**
+   * Id of the element the item controls, such as a menu it opens.
+   */
+  'aria-controls'?: AriaAttributes['aria-controls'];
+  /**
+   * Whether the element the item controls is expanded.
+   */
+  'aria-expanded'?: AriaAttributes['aria-expanded'];
+  /**
+   * Kind of popup the item opens. Clicking an item that opens a popup keeps the
+   * mobile drawer open.
+   */
+  'aria-haspopup'?: AriaAttributes['aria-haspopup'];
   /**
    * Custom link component used for routing.
    */
@@ -41,6 +61,10 @@ export interface TopNavItemProps {
    */
   icon?: IconComponent;
   /**
+   * HTML `id` applied to the anchor or button element.
+   */
+  id?: string;
+  /**
    * Whether the item is disabled.
    * @default false
    */
@@ -65,6 +89,10 @@ export interface TopNavItemProps {
    */
   onClick?: MouseEventHandler<HTMLElement>;
   /**
+   * Keyboard event handler for the anchor or button element.
+   */
+  onKeyDown?: KeyboardEventHandler<HTMLElement>;
+  /**
    * Ref forwarded to the anchor or button element.
    */
   ref?: Ref<HTMLElement>;
@@ -88,20 +116,26 @@ export interface TopNavItemProps {
 /**
  * A single navigation item inside a TopNav. Renders as a link when `href`
  * is provided, or a button driven by `onClick` otherwise. Supports icons,
- * selected state, and adapts to drawer layout on mobile.
+ * selected state, and adapts to drawer layout on mobile. Can also be the
+ * `trigger` of a `DropdownMenu`.
  */
 export function TopNavItem({
+  'aria-controls': ariaControls,
+  'aria-expanded': ariaExpanded,
+  'aria-haspopup': ariaHaspopup,
   as,
   children,
   className,
   'data-testid': dataTestId,
   href,
   icon,
+  id,
   isDisabled = false,
   isIconOnly = false,
   isSelected = false,
   label,
   onClick,
+  onKeyDown,
   ref,
   rel,
   style,
@@ -110,6 +144,7 @@ export function TopNavItem({
   const renderMode = useTopNavRenderMode();
   const {closeMobileNav} = useAppShellMobile();
   const isDrawer = renderMode === 'drawer';
+  const opensPopup = ariaHaspopup != null && ariaHaspopup !== false;
   const opensInNewTab = target === '_blank';
   const linkRel = useRel({target, rel});
   const labelContent = isNonEmptyReactNode(children) ? (
@@ -128,7 +163,7 @@ export function TopNavItem({
 
     onClick?.(event);
 
-    if (isDrawer && isPlainNavigationClick(event)) {
+    if (isDrawer && !opensPopup && isPlainNavigationClick(event)) {
       closeMobileNav();
     }
   };
@@ -149,16 +184,21 @@ export function TopNavItem({
 
   return (
     <ActionElement
+      aria-controls={ariaControls}
       aria-current={isSelected ? 'page' : undefined}
       aria-disabled={href != null && isDisabled ? true : undefined}
+      aria-expanded={ariaExpanded}
+      aria-haspopup={ariaHaspopup}
       aria-label={isIconOnly ? getAriaLabel(label, opensInNewTab) : undefined}
       as={as}
       className={className_}
       data-testid={dataTestId}
       href={isDisabled ? undefined : href}
+      id={id}
       isDisabled={href == null ? isDisabled : undefined}
       isLink={href != null}
       onClick={handleClick}
+      onKeyDown={onKeyDown}
       ref={ref}
       rel={href != null && !isDisabled ? linkRel : undefined}
       style={style}

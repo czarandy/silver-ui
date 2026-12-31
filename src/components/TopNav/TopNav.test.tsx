@@ -6,6 +6,7 @@ import {
   AppShellMobileContext,
   type AppShellMobileContextValue,
 } from 'components/AppShell/AppShellMobileContext';
+import {DropdownMenu} from 'components/DropdownMenu';
 import {TopNav} from 'components/TopNav/TopNav';
 import {
   TopNavMobileContentContext,
@@ -610,6 +611,63 @@ describe('TopNavItem onClick', () => {
     const link = screen.getByRole('link', {name: 'Admin', hidden: true});
     link.click();
     expect(onClick).not.toHaveBeenCalled();
+    expect(closeMobileNav).not.toHaveBeenCalled();
+  });
+});
+
+describe('TopNavItem as a menu trigger', () => {
+  const renderMenu = () => (
+    <DropdownMenu
+      hasAutoFocus={false}
+      items={[{label: 'Guides'}]}
+      trigger={props => <TopNavItem {...props} label="More" />}
+    />
+  );
+
+  it('announces, names, and moves focus into the menu', async () => {
+    const user = userEvent.setup();
+    render(<TopNav label="Nav">{renderMenu()}</TopNav>);
+
+    const trigger = screen.getByRole('button', {name: 'More'});
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(trigger).toHaveAttribute('aria-controls');
+    expect(
+      screen.getByRole('menu', {hidden: true, name: 'More'}),
+    ).toBeInTheDocument();
+
+    await user.keyboard('{ArrowDown}');
+    expect(
+      screen.getByRole('menuitem', {hidden: true, name: 'Guides'}),
+    ).toHaveFocus();
+  });
+
+  it('keeps the mobile drawer open when it opens the menu', async () => {
+    const user = userEvent.setup();
+    const closeMobileNav = vi.fn();
+    const mobileContext: AppShellMobileContextValue = {
+      closeMobileNav,
+      hasAutoToggle: true,
+      isMobile: true,
+      isMobileNavEnabled: true,
+      isMobileNavOpen: false,
+      openMobileNav: vi.fn(),
+      toggleMobileNav: vi.fn(),
+    };
+    render(
+      <AppShellMobileContext value={mobileContext}>
+        <TopNavRenderContext value="drawer">
+          <TopNav label="Nav">{renderMenu()}</TopNav>
+        </TopNavRenderContext>
+      </AppShellMobileContext>,
+    );
+
+    const trigger = screen.getByRole('button', {hidden: true, name: 'More'});
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
     expect(closeMobileNav).not.toHaveBeenCalled();
   });
 });
