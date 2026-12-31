@@ -16,8 +16,10 @@ import {
 } from 'components/SearchFilterInput/useSearchFilterInputConfig';
 import {tagRecipe} from 'components/Tag/Tag.recipe';
 import {SizeContext} from 'internal/SizeContext';
+import {plainDateToUnixSeconds} from 'internal/plainDate';
 import {Temporal} from 'internal/temporal';
 import {assertNonNull, createResizeObserverStub} from 'internal/testHelpers';
+import {getBrowserTimezoneID} from 'internal/time';
 
 const STATUSES: ReadonlyArray<EnumItem> = [
   {label: 'Active', value: 'active'},
@@ -923,6 +925,16 @@ describe('edit popover focus', () => {
           operators: [{key: 'is', label: 'is', value: {type: 'date_absolute'}}],
         },
         {
+          key: 'other_date',
+          label: 'Other day',
+          operators: [{key: 'is', label: 'is', value: {type: 'date_absolute'}}],
+        },
+        {
+          key: 'range',
+          label: 'Range',
+          operators: [{key: 'is', label: 'is', value: {type: 'date_range'}}],
+        },
+        {
           key: 'time',
           label: 'Hour',
           operators: [{key: 'is', label: 'is', value: {type: 'time'}}],
@@ -1006,26 +1018,104 @@ describe('edit popover focus', () => {
       },
     );
 
-    it('does not save the old date when Enter follows clearing', async () => {
+    it.each(['', '10/28/20x'])(
+      'saves nothing when Enter follows replacing the date with "%s"',
+      async text => {
+        const user = userEvent.setup();
+        const onChange = vi.fn();
+        render(
+          <SearchFilterInput
+            config={clearableConfig}
+            filters={[dateFilter]}
+            onChange={onChange}
+          />,
+        );
+
+        await user.click(screen.getByText(/^Day/));
+        const input = await screen.findByLabelText('Date');
+        await flushFrames(2);
+        await user.clear(input);
+        await user.keyboard(`${text}{Enter}`);
+
+        expect(onChange).not.toHaveBeenCalled();
+        expect(input).toHaveValue(text);
+        expect(screen.getByRole('button', {name: 'Apply'})).toBeDisabled();
+      },
+    );
+
+    it('keeps the other end of a date range while one end is empty', async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
+      const toPart = (date: string) =>
+        ({
+          type: 'ABSOLUTE',
+          unixSeconds: plainDateToUnixSeconds(
+            Temporal.PlainDate.from(date),
+            getBrowserTimezoneID(),
+          ),
+        }) as const;
+      const end = toPart('2027-01-26');
       render(
         <SearchFilterInput
           config={clearableConfig}
-          filters={[dateFilter]}
+          filters={[
+            {
+              field: 'range',
+              operator: 'is',
+              value: {
+                type: 'date_range',
+                value: {end, start: toPart('2027-01-15')},
+              },
+            },
+          ]}
           onChange={onChange}
         />,
       );
 
-      await user.click(screen.getByText(/^Day/));
-      const input = await screen.findByLabelText('Date');
+      await user.click(screen.getByText(/^Range/));
+      const input = await screen.findByLabelText('Start date');
       await flushFrames(2);
       await user.clear(input);
-      await user.keyboard('{Enter}');
-
-      expect(onChange).not.toHaveBeenCalled();
       expect(input).toHaveValue('');
+      expect(screen.getByLabelText('End date')).not.toHaveValue('');
       expect(screen.getByRole('button', {name: 'Apply'})).toBeDisabled();
+
+      await user.type(input, '2027-01-20');
+      await user.click(screen.getByRole('button', {name: 'Apply'}));
+      expect(onChange).toHaveBeenCalledWith(
+        [
+          {
+            field: 'range',
+            operator: 'is',
+            value: {
+              type: 'date_range',
+              value: {end, start: toPart('2027-01-20')},
+            },
+          },
+        ],
+        'edit',
+        0,
+      );
+    });
+
+    it('drops rejected text when the field changes', async () => {
+      const user = userEvent.setup();
+      render(
+        <SearchFilterInput
+          config={clearableConfig}
+          filters={[dateFilter]}
+          onChange={() => {}}
+        />,
+      );
+
+      await user.click(screen.getByText(/^Day/));
+      await flushFrames(2);
+      await user.clear(await screen.findByLabelText('Date'));
+      await user.keyboard('nope{Enter}');
+      await user.click(screen.getByRole('combobox', {name: 'Field'}));
+      await user.click(screen.getByRole('option', {name: 'Other day'}));
+
+      expect(screen.getByLabelText('Date')).toHaveValue('');
     });
   });
 

@@ -5,8 +5,10 @@ import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import {
   DateInput,
   type DateFormat,
+  type DateInputProps,
   type PlainDate,
 } from 'components/DateInput/DateInput';
+import type {InputStatus} from 'components/Field';
 import {inputRecipe, inputStyles} from 'components/Field/inputStyles';
 import {
   DATE_FORMAT_LONG,
@@ -44,6 +46,7 @@ function ControlledDateInput({
   max,
   min,
   onChange,
+  status,
 }: {
   format?: DateFormat;
   getIsDateDisabled?: (date: PlainDate) => boolean;
@@ -52,6 +55,7 @@ function ControlledDateInput({
   max?: PlainDate;
   min?: PlainDate;
   onChange?: (value: PlainDate | null) => void;
+  status?: InputStatus;
 }): React.JSX.Element {
   const [value, setValue] = useState<PlainDate | null>(initialValue ?? null);
   return (
@@ -65,6 +69,7 @@ function ControlledDateInput({
         setValue(next);
         onChange?.(next);
       }}
+      status={status}
       value={value}
     />
   );
@@ -445,25 +450,6 @@ describe('DateInput', () => {
       expect(input).toHaveValue('May 21, 2026');
     });
 
-    it('reverts to the previous value when an invalid date is committed', async () => {
-      const user = userEvent.setup();
-      const onChange = vi.fn();
-
-      render(
-        <ControlledDateInput
-          initialValue={plainDateCreate(2026, 5, 21)}
-          onChange={onChange}
-        />,
-      );
-
-      const input = screen.getByRole('combobox', {name: 'Due date'});
-      await user.clear(input);
-      await user.type(input, 'not a date{Enter}');
-
-      expect(onChange).toHaveBeenLastCalledWith(plainDateCreate(2026, 5, 21));
-      expect(input).toHaveValue('May 21, 2026');
-    });
-
     it('clears the value as soon as the field is emptied', async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
@@ -481,25 +467,6 @@ describe('DateInput', () => {
 
       await user.keyboard('{Enter}');
       expect(onChange).toHaveBeenCalledTimes(1);
-      expect(input).toHaveValue('');
-    });
-
-    it('does not commit a date outside the allowed range on Enter', async () => {
-      const user = userEvent.setup();
-      const onChange = vi.fn();
-
-      render(
-        <ControlledDateInput
-          max={plainDateCreate(2026, 5, 21)}
-          onChange={onChange}
-        />,
-      );
-
-      const input = screen.getByRole('combobox', {name: 'Due date'});
-      await user.click(input);
-      await user.type(input, '2026-12-31{Enter}');
-
-      expect(onChange).not.toHaveBeenCalled();
       expect(input).toHaveValue('');
     });
 
@@ -522,43 +489,6 @@ describe('DateInput', () => {
         call => (call[0] as PlainDate | null)?.year,
       );
       expect(years).not.toContain(202);
-    });
-
-    it('restores the previous date when a finished entry is out of range', async () => {
-      const user = userEvent.setup();
-      const onChange = vi.fn();
-      const previous = plainDateCreate(2026, 5, 1);
-
-      render(
-        <ControlledDateInput
-          initialValue={previous}
-          max={plainDateCreate(2026, 5, 21)}
-          onChange={onChange}
-        />,
-      );
-
-      const input = screen.getByRole('combobox', {name: 'Due date'});
-      await user.clear(input);
-      // Passes through 12/31/20 (2020), which is allowed and committed.
-      await user.type(input, '12/31/2026');
-      await user.tab();
-
-      expect(onChange).toHaveBeenLastCalledWith(previous);
-      expect(input).toHaveValue(plainDateFormat(previous, DATE_FORMAT_LONG));
-    });
-
-    it('restores an empty value when a finished entry is not a date', async () => {
-      const user = userEvent.setup();
-      const onChange = vi.fn();
-
-      render(<ControlledDateInput onChange={onChange} />);
-
-      const input = screen.getByRole('combobox', {name: 'Due date'});
-      await user.click(input);
-      await user.type(input, '12/31/20x{Enter}');
-
-      expect(onChange).toHaveBeenLastCalledWith(null);
-      expect(input).toHaveValue('');
     });
 
     it('does nothing when Enter is pressed without any typed input', async () => {
@@ -593,32 +523,6 @@ describe('DateInput', () => {
       expect(input).toHaveValue('');
     });
 
-    it('does not commit a typed date rejected by getIsDateDisabled', async () => {
-      const user = userEvent.setup();
-      const onChange = vi.fn();
-      const disabledDate = plainDateCreate(2026, 5, 21);
-      const getIsDateDisabled = vi.fn((date: PlainDate) =>
-        date.equals(disabledDate),
-      );
-
-      render(
-        <ControlledDateInput
-          getIsDateDisabled={getIsDateDisabled}
-          onChange={onChange}
-        />,
-      );
-
-      const input = screen.getByRole('combobox', {name: 'Due date'});
-      await user.click(input);
-      // A named-month format has no valid intermediate prefix, so the only
-      // parse attempt is the complete (disabled) date.
-      await user.type(input, 'May 21, 2026{Enter}');
-
-      expect(getIsDateDisabled).toHaveBeenCalledWith(disabledDate);
-      expect(onChange).not.toHaveBeenCalled();
-      expect(input).toHaveValue('');
-    });
-
     it('commits a typed date allowed by getIsDateDisabled', async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
@@ -640,6 +544,193 @@ describe('DateInput', () => {
       expect(onChange).toHaveBeenLastCalledWith(plainDateCreate(2026, 5, 22));
       expect(input).toHaveValue('May 22, 2026');
     });
+  });
+
+  describe('rejected entries', () => {
+    const may10 = plainDateCreate(2026, 5, 10);
+    const may21 = plainDateCreate(2026, 5, 21);
+
+    async function type(text: string): Promise<HTMLElement> {
+      const user = userEvent.setup();
+      const input = screen.getByRole('combobox', {name: 'Due date'});
+      await user.clear(input);
+      await user.type(input, text);
+      return input;
+    }
+
+    it.each([
+      {props: {}, text: 'not a date', message: 'Enter a valid date'},
+      {props: {}, text: 'Feb 30, 2026', message: 'Enter a valid date'},
+      {
+        props: {max: may21},
+        text: 'May 22, 2026',
+        message: 'Choose a date on or before May 21, 2026',
+      },
+      {
+        props: {format: 'iso', min: may10},
+        text: '2026-05-09',
+        message: 'Choose a date on or after 2026-05-10',
+      },
+      {
+        props: {max: may21, min: may10},
+        text: 'May 22, 2026',
+        message: 'Choose a date between May 10, 2026 and May 21, 2026',
+      },
+      {
+        props: {getIsDateDisabled: date => date.equals(may21)},
+        text: 'May 21, 2026',
+        message: 'That date isn\u2019t available',
+      },
+    ] satisfies {
+      message: string;
+      props: Partial<DateInputProps>;
+      text: string;
+    }[])(
+      'keeps "$text" and shows "$message" once it is finished',
+      async ({message, props, text}) => {
+        const onChange = vi.fn();
+        render(<ControlledDateInput {...props} onChange={onChange} />);
+
+        const input = await type(text);
+        expect(input).not.toHaveAttribute('aria-invalid');
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+        await userEvent.keyboard('{Enter}');
+        expect(input).toHaveValue(text);
+        expect(input).toHaveAttribute('aria-invalid', 'true');
+        expect(input).toHaveAccessibleDescription(message);
+        expect(screen.getByRole('alert')).toHaveTextContent(message);
+        expect(onChange).not.toHaveBeenCalled();
+      },
+    );
+
+    it('takes back a partial date once the text moves past it', async () => {
+      const onChange = vi.fn();
+      render(
+        <ControlledDateInput
+          initialValue={may10}
+          max={may21}
+          onChange={onChange}
+        />,
+      );
+
+      // Passes through 12/31/20 (2020), which is allowed.
+      const input = await type('12/31/20');
+      expect(onChange).toHaveBeenLastCalledWith(plainDateCreate(2020, 12, 31));
+      await userEvent.type(input, '2');
+      expect(onChange).toHaveBeenLastCalledWith(null);
+
+      await userEvent.type(input, '6');
+      await userEvent.tab();
+      expect(onChange).toHaveBeenLastCalledWith(null);
+      expect(input).toHaveValue('12/31/2026');
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('keeps the error while correcting, until the text is allowed', async () => {
+      render(<ControlledDateInput />);
+      const input = await type('5/21/202x{Enter}');
+
+      await userEvent.type(input, '{Backspace}');
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      await userEvent.type(input, '6');
+      expect(input).not.toHaveAttribute('aria-invalid');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+      // Later mistakes are not flagged until they are finished either.
+      await userEvent.type(input, 'x');
+      expect(input).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('clears the error when the text is emptied', async () => {
+      render(<ControlledDateInput />);
+      const input = await type('nope{Enter}');
+
+      await userEvent.clear(input);
+      expect(input).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('can be cleared with the clear button', async () => {
+      render(
+        <DateInput
+          hasClear
+          label="Due date"
+          onChange={() => {}}
+          value={null}
+        />,
+      );
+      const input = await type('nope{Enter}');
+
+      await userEvent.click(
+        screen.getByRole('button', {name: 'Clear Due date'}),
+      );
+      expect(input).toHaveValue('');
+      expect(input).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('is replaced by a date picked in the calendar', async () => {
+      render(<ControlledDateInput />);
+      const input = await type('nope{Enter}');
+      const today = plainDateFormat(
+        plainDateToday(getBrowserTimezoneID()),
+        DATE_FORMAT_LONG,
+      );
+
+      await userEvent.keyboard('{ArrowDown}');
+      fireEvent.click(
+        await screen.findByRole('gridcell', {
+          hidden: true,
+          name: new RegExp(today),
+        }),
+      );
+      expect(input).toHaveValue(today);
+      expect(input).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('is replaced by a new value from the parent', async () => {
+      const {rerender} = render(
+        <DateInput label="Due date" onChange={() => {}} value={null} />,
+      );
+      const input = await type('nope{Enter}');
+
+      rerender(
+        <DateInput label="Due date" onChange={() => {}} value={may10} />,
+      );
+      expect(input).toHaveValue('May 10, 2026');
+      expect(input).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('reports the date when new bounds allow it', async () => {
+      const onChange = vi.fn();
+      const {rerender} = render(
+        <ControlledDateInput max={may10} onChange={onChange} />,
+      );
+      const input = await type('May 21, 2026{Enter}');
+      expect(onChange).not.toHaveBeenCalled();
+
+      rerender(<ControlledDateInput max={may21} onChange={onChange} />);
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(may21);
+      expect(input).toHaveValue('May 21, 2026');
+      expect(input).not.toHaveAttribute('aria-invalid');
+    });
+
+    it.each([
+      {type: 'error', shown: 'From the app', hidden: 'Enter a valid date'},
+      {type: 'warning', shown: 'Enter a valid date', hidden: 'From the app'},
+    ] as const)(
+      'shows "$shown" when the app passes a status of type $type',
+      async ({hidden, shown, type: statusType}) => {
+        render(
+          <ControlledDateInput
+            status={{message: 'From the app', type: statusType}}
+          />,
+        );
+        const input = await type('nope{Enter}');
+
+        expect(input).toHaveAccessibleDescription(shown);
+        expect(screen.queryByText(hidden)).not.toBeInTheDocument();
+      },
+    );
   });
 
   describe('accessibility', () => {

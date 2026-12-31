@@ -43,6 +43,7 @@ import {
   blurReadOnlyInteraction,
   preventReadOnlyInteraction,
 } from 'internal/readOnlyInteraction';
+import useLatest from 'internal/useLatest';
 
 export type {DateFormat, PlainDate} from 'internal/plainDate';
 
@@ -127,7 +128,8 @@ export type DateInputProps = {
    */
   min?: PlainDate;
   /**
-   * Called when the selected date changes.
+   * Called when the selected date changes, including while typing. Called with
+   * `null` as soon as the text is emptied or isn't an allowed date.
    */
   onChange: (value: PlainDate | null) => void;
   /**
@@ -146,7 +148,8 @@ export type DateInputProps = {
    */
   size?: InputSize;
   /**
-   * Validation status displayed below the input.
+   * Validation status displayed below the input. An `error` status replaces the
+   * field's own error for text that isn't an allowed date.
    */
   status?: InputStatus;
   /**
@@ -166,24 +169,40 @@ function formatDate(
   return value == null ? '' : plainDateFormatWith(value, format);
 }
 
-function isDateAllowed(
-  date: PlainDate,
-  options: {
+/**
+ * Returns why typed text can't be used as the date, or null if it can.
+ */
+function getEntryError(
+  date: PlainDate | null,
+  {
+    format,
+    getIsDateDisabled,
+    max,
+    min,
+  }: {
+    format: DateFormat;
     getIsDateDisabled?: (date: PlainDate) => boolean;
     max?: PlainDate;
     min?: PlainDate;
   },
-): boolean {
-  if (options.min != null && plainDateIsBefore(date, options.min)) {
-    return false;
+): string | null {
+  if (date == null) {
+    return 'Enter a valid date';
   }
-  if (options.max != null && plainDateIsAfter(date, options.max)) {
-    return false;
+  if (
+    (min != null && plainDateIsBefore(date, min)) ||
+    (max != null && plainDateIsAfter(date, max))
+  ) {
+    if (min != null && max != null) {
+      return `Choose a date between ${formatDate(min, format)} and ${formatDate(max, format)}`;
+    }
+    return min != null
+      ? `Choose a date on or after ${formatDate(min, format)}`
+      : `Choose a date on or before ${formatDate(max, format)}`;
   }
-  if (options.getIsDateDisabled?.(date)) {
-    return false;
-  }
-  return true;
+  return getIsDateDisabled?.(date) === true
+    ? 'That date isn\u2019t available'
+    : null;
 }
 
 /**
@@ -209,7 +228,7 @@ export function DateInput({
   isReadOnly: isReadOnlyFromProps = false,
   hasClear = false,
   htmlId,
-  status,
+  status: statusFromProps,
   labelEnd,
   labelIcon,
   labelTooltip,
@@ -224,17 +243,18 @@ export function DateInput({
   const descriptionID = isNonEmptyReactNode(description)
     ? `${inputId}-description`
     : undefined;
-  const statusMessageID = getStatusMessageID(inputId, status);
-  const describedBy = getDescribedBy(descriptionID, statusMessageID);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const calendarRef = useRef<CalendarHandle | null>(null);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const [pendingInput, setPendingInput] = useState<string | null>(null);
-  // The value when typing began. Keystrokes commit an emptied field and each
-  // allowed date they pass through (10/28/20 is 2020), so a finished entry that
-  // is invalid or out of range restores this instead of the last commit.
-  const valueBeforeTypingRef = useRef<PlainDate | null>(null);
+  // Typed text that isn't settled into a date yet. When it is finished (blur or
+  // Enter) but isn't an allowed date, it stays, with an error, until corrected.
+  const [entry, setEntry] = useState<{
+    isFinished: boolean;
+    text: string;
+  } | null>(null);
+  const valueKey = value?.toString();
+  const [previousValueKey, setPreviousValueKey] = useState(valueKey);
   const fieldset = useFieldset();
   const isDisabled = isDisabledFromProps || fieldset?.isDisabled === true;
   const isReadOnly =
@@ -244,8 +264,15 @@ export function DateInput({
     setIsOpen(false);
   }
   // Disabling a focused input blurs it, which settles the typed text instead.
-  if (isReadOnly && pendingInput != null) {
-    setPendingInput(null);
+  if (isReadOnly && entry != null) {
+    setEntry(null);
+  }
+  // A new date from the parent replaces rejected text.
+  if (valueKey !== previousValueKey) {
+    setPreviousValueKey(valueKey);
+    if (entry?.isFinished === true && value != null) {
+      setEntry(null);
+    }
   }
 
   useEffect(() => {
@@ -254,7 +281,32 @@ export function DateInput({
     }
   }, [isReadOnly]);
 
-  const displayValue = pendingInput ?? formatDate(value, format);
+  const finishedText = entry?.isFinished === true ? entry.text : null;
+  const finishedDate =
+    finishedText == null ? null : parseDateInput(finishedText);
+  const entryError =
+    finishedText == null
+      ? null
+      : getEntryError(finishedDate, {format, getIsDateDisabled, max, min});
+  const status: InputStatus | undefined =
+    entryError != null && statusFromProps?.type !== 'error'
+      ? {message: entryError, type: 'error'}
+      : statusFromProps;
+  const statusMessageID = getStatusMessageID(inputId, status);
+  const describedBy = getDescribedBy(descriptionID, statusMessageID);
+
+  // New bounds can allow a rejected date. Its error goes away, so report it.
+  const newlyAllowedDate = entryError == null ? finishedDate : null;
+  const newlyAllowedDateRef = useLatest(newlyAllowedDate);
+  const onChangeRef = useLatest(onChange);
+  const newlyAllowedKey = newlyAllowedDate?.toString();
+  useEffect(() => {
+    if (newlyAllowedKey != null && newlyAllowedDateRef.current != null) {
+      onChangeRef.current(newlyAllowedDateRef.current);
+    }
+  }, [newlyAllowedDateRef, newlyAllowedKey, onChangeRef]);
+
+  const displayValue = entry?.text ?? formatDate(value, format);
 
   const necessity = getNecessity(isOptional, isRequired);
 
@@ -264,7 +316,7 @@ export function DateInput({
         return;
       }
       onChange(nextValue);
-      setPendingInput(null);
+      setEntry(null);
       setIsOpen(false);
       inputRef.current?.focus();
     },
@@ -277,66 +329,60 @@ export function DateInput({
         return;
       }
       const text = event.target.value;
-      if (pendingInput == null) {
-        valueBeforeTypingRef.current = value;
-      }
-      setPendingInput(text);
-
-      if (text.trim() === '') {
-        if (value != null) {
-          onChange(null);
-        }
-        return;
-      }
-
       const parsed = parseDateInput(text);
       if (
         parsed != null &&
-        isDateAllowed(parsed, {min, max, getIsDateDisabled})
+        getEntryError(parsed, {format, getIsDateDisabled, max, min}) == null
       ) {
+        setEntry({isFinished: false, text});
         onChange(parsed);
         calendarRef.current?.navigateTo(parsed);
+        return;
+      }
+      // An error already shown stays until the text is emptied or allowed.
+      setEntry(previous => ({
+        isFinished: previous?.isFinished === true && text.trim() !== '',
+        text,
+      }));
+      // Typing passes through dates nobody meant (10/28/20 is 2020), so take
+      // back the last one once the text says something else.
+      if (value != null) {
+        onChange(null);
       }
     },
-    [isReadOnly, getIsDateDisabled, max, min, onChange, pendingInput, value],
+    [isReadOnly, format, getIsDateDisabled, max, min, onChange, value],
   );
 
-  const commitPendingInput = useCallback(() => {
+  const finishEntry = useCallback(() => {
     if (isReadOnly) {
       return;
     }
-    if (pendingInput == null) {
+    if (entry == null) {
+      return;
+    }
+    if (entry.text.trim() === '') {
+      setEntry(null);
       return;
     }
 
-    // Emptying the field already reported null.
-    if (pendingInput.trim() === '') {
-      setPendingInput(null);
-      return;
-    }
-
-    const parsed = parseDateInput(pendingInput);
+    const parsed = parseDateInput(entry.text);
     if (
-      parsed != null &&
-      isDateAllowed(parsed, {min, max, getIsDateDisabled})
+      parsed == null ||
+      getEntryError(parsed, {format, getIsDateDisabled, max, min}) != null
     ) {
-      onChange(parsed);
-    } else {
-      const previous = valueBeforeTypingRef.current;
-      const unchanged =
-        previous == null || value == null
-          ? previous === value
-          : plainDateIsEqual(previous, value);
-      if (!unchanged) {
-        onChange(previous);
-      }
+      setEntry({isFinished: true, text: entry.text});
+      return;
     }
-    setPendingInput(null);
-  }, [isReadOnly, getIsDateDisabled, max, min, onChange, pendingInput, value]);
+    // Typing already reported the date, unless the bounds have changed since.
+    if (value == null || !plainDateIsEqual(parsed, value)) {
+      onChange(parsed);
+    }
+    setEntry(null);
+  }, [isReadOnly, entry, format, getIsDateDisabled, max, min, onChange, value]);
 
   const handleBlur = useCallback(() => {
-    commitPendingInput();
-  }, [commitPendingInput]);
+    finishEntry();
+  }, [finishEntry]);
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLInputElement>) => {
@@ -345,13 +391,13 @@ export function DateInput({
       }
       if (event.key === 'Enter') {
         event.preventDefault();
-        commitPendingInput();
+        finishEntry();
       } else if (event.key === 'ArrowDown') {
         event.preventDefault();
         setIsOpen(true);
       }
     },
-    [commitPendingInput, isReadOnly],
+    [finishEntry, isReadOnly],
   );
 
   const handleClear = useCallback(() => {
@@ -359,7 +405,7 @@ export function DateInput({
       return;
     }
     onChange(null);
-    setPendingInput(null);
+    setEntry(null);
     inputRef.current?.focus();
   }, [isReadOnly, onChange]);
 
@@ -457,7 +503,7 @@ export function DateInput({
             hasClear === true && !isDisabled && !isReadOnly
               ? {
                   label,
-                  isVisible: value != null && !isLoading,
+                  isVisible: displayValue !== '' && !isLoading,
                   onClick: handleClear,
                 }
               : undefined

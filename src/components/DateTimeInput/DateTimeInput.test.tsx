@@ -1,7 +1,11 @@
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {useState} from 'react';
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
-import {DateTimeInput} from 'components/DateTimeInput/DateTimeInput';
+import {
+  DateTimeInput,
+  type PlainDateTime,
+} from 'components/DateTimeInput/DateTimeInput';
 import {Temporal} from 'internal/temporal';
 
 beforeAll(() => {
@@ -79,6 +83,44 @@ describe('DateTimeInput', () => {
     );
   });
 
+  it('keeps the time but reports null while the date is not allowed', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    function Fixture(): React.JSX.Element {
+      const [value, setValue] = useState<PlainDateTime | null>(() =>
+        Temporal.PlainDateTime.from('2026-05-21T09:00'),
+      );
+      return (
+        <DateTimeInput
+          label="Meeting"
+          onChange={next => {
+            setValue(next);
+            onChange(next?.toString() ?? null);
+          }}
+          value={value}
+        />
+      );
+    }
+    render(<Fixture />);
+    const dateInput = screen.getByLabelText('Meeting date');
+    const timeInput = screen.getByLabelText('Meeting time');
+
+    await user.clear(dateInput);
+    await user.type(dateInput, 'Feb 30, 2026{Enter}');
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    expect(timeInput).toHaveValue('09:00');
+
+    // Changing the time doesn't replace the rejected text with today.
+    fireEvent.change(timeInput, {target: {value: '10:30'}});
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    expect(dateInput).toHaveValue('Feb 30, 2026');
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true');
+
+    await user.clear(dateInput);
+    await user.type(dateInput, '2026-02-28');
+    expect(onChange).toHaveBeenLastCalledWith('2026-02-28T10:30:00');
+  });
+
   it('auto-fills current time when only date is set', () => {
     const onChange = vi.fn();
 
@@ -144,7 +186,8 @@ describe('DateTimeInput', () => {
     expect(screen.getByLabelText('Meeting time')).toBeDisabled();
   });
 
-  it('renders error status with aria-invalid', () => {
+  it('shows an app error in place of its own for a rejected date', async () => {
+    const user = userEvent.setup();
     render(
       <DateTimeInput
         label="Meeting"
@@ -154,7 +197,15 @@ describe('DateTimeInput', () => {
       />,
     );
 
-    expect(screen.getByText('Invalid date-time')).toBeInTheDocument();
+    const dateInput = screen.getByLabelText('Meeting date');
+    await user.type(dateInput, 'nope{Enter}');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Invalid date-time');
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Meeting time')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
   });
 
   it('associates the field label with the date input', () => {

@@ -242,6 +242,7 @@ function NestedSubFilterRow({
             config={config}
             filterValue={subFilter.value}
             isDisabled={isReadOnly}
+            key={subFilter.field}
             onChange={value => onChange({...subFilter, value})}
             operatorValue={operatorValue}
           />
@@ -590,6 +591,7 @@ export function SearchFilterInputEditPopover({
                   config={config}
                   filterValue={partialFilter.value}
                   isDisabled={isReadOnly}
+                  key={partialFilter.field}
                   onChange={(value, shouldSave) => {
                     const updated = {...partialFilter, value};
                     setPartialFilter(updated);

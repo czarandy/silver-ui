@@ -6,7 +6,7 @@ import {DateInput} from 'components/DateInput/DateInput';
 import {plainDateCreate, type PlainDate} from 'internal/plainDate';
 
 // Real browser: jsdom doesn't blur a focused input when it becomes disabled.
-it('restores the date when disabled partway through an invalid entry', async () => {
+it('flags an invalid entry when disabled partway through it', async () => {
   function Fixture({isDisabled}: {isDisabled: boolean}): React.JSX.Element {
     const [value, setValue] = useState<PlainDate | null>(() =>
       plainDateCreate(2026, 5, 21),
@@ -22,12 +22,11 @@ it('restores the date when disabled partway through an invalid entry', async () 
   }
   const {rerender} = render(<Fixture isDisabled={false} />);
   const input = screen.getByRole('combobox', {name: 'Due date'});
-  const initialText = (input as HTMLInputElement).value;
 
-  // `10/28/20` is committed on the way as a date in 2020.
   await userEvent.fill(input, '10/28/20');
   await userEvent.type(input, 'x');
   rerender(<Fixture isDisabled />);
 
-  await waitFor(() => expect(input).toHaveValue(initialText));
+  await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'));
+  expect(input).toHaveValue('10/28/20x');
 });
