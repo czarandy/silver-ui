@@ -116,6 +116,10 @@ describe('useHotkey', () => {
     const alt = {altKey: true};
     const shift = {shiftKey: true};
 
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
     it.each<[string, string, KeyboardEventInit]>([
       ['alt+a', 'å', {...alt, code: 'KeyA'}],
       ['alt+e', 'Dead', {...alt, code: 'KeyE'}],
@@ -165,7 +169,6 @@ describe('useHotkey', () => {
       ['alt+a', 'Shift is also held', 'Å', {...alt, ...shift, code: 'KeyA'}],
       ['a', 'Option is held', 'å', {...alt, code: 'KeyA'}],
       ['k', 'Dvorak types t', 't', {code: 'KeyK'}],
-      ['alt+k', 'Dvorak types t', 't', {...alt, code: 'KeyK'}],
       ['shift+/', 'Dvorak types Z', 'Z', {...shift, code: 'Slash'}],
       ['shift+m', 'AZERTY types ?', '?', {...shift, code: 'KeyM'}],
     ])('does not match %s when %s', (keys, _, key, init) => {
@@ -178,6 +181,26 @@ describe('useHotkey', () => {
       expect(handler).not.toHaveBeenCalled();
     });
 
+    it('distinguishes Shift while Command is held on Apple platforms', () => {
+      vi.stubGlobal('navigator', {platform: 'MacIntel'});
+      const handler = vi.fn();
+      const shiftHandler = vi.fn();
+      render(
+        <>
+          <Hotkey handler={handler} keys="mod+/" />
+          <Hotkey handler={shiftHandler} keys="mod+shift+/" />
+        </>,
+      );
+
+      // macOS reports the unshifted character while Command is held.
+      const init = {code: 'Slash', metaKey: true};
+      const event = dispatchKey(document, '/', init);
+      const shiftEvent = dispatchKey(document, '/', {...init, ...shift});
+
+      expect(handler).toHaveBeenCalledExactlyOnceWith(event);
+      expect(shiftHandler).toHaveBeenCalledExactlyOnceWith(shiftEvent);
+    });
+
     it('does not match alt by physical key on non-Apple platforms', () => {
       vi.stubGlobal('navigator', {platform: 'Win32'});
       const handler = vi.fn();
@@ -187,10 +210,6 @@ describe('useHotkey', () => {
       dispatchKey(document, '@', {...alt, code: 'KeyQ', ctrlKey: true});
 
       expect(handler).not.toHaveBeenCalled();
-    });
-
-    afterEach(() => {
-      vi.unstubAllGlobals();
     });
   });
 

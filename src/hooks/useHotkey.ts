@@ -115,14 +115,20 @@ function matchesHotkey(
 
   if (event.key.toLowerCase() === descriptor.key.toLowerCase()) {
     // Whether a character such as `?` needs Shift depends on the keyboard
-    // layout, so only an explicit `shift` is enforced for it.
-    return isShiftMatch || (isCharacterWithoutCase && !descriptor.shift);
+    // layout, so only an explicit `shift` is enforced for it. The exception is
+    // Command, which makes macOS report the unshifted character: Shift is then
+    // the only difference between `mod+/` and `mod+shift+/`.
+    return (
+      isShiftMatch ||
+      (isCharacterWithoutCase && !descriptor.shift && !event.metaKey)
+    );
   }
 
   // Option on Apple platforms, and Shift on digits and punctuation, replace
   // `event.key` with another character, so compare the physical key instead.
   // Letters and digits in `event.key` were not replaced: matching those by
-  // position would fire the wrong shortcut on layouts such as Dvorak.
+  // position would fire the wrong shortcut on layouts such as Dvorak. A
+  // character replaced by Option can only be matched by its US key position.
   const isKeyReplaced =
     !/^[a-z\d]$/i.test(event.key) &&
     ((isApple && event.altKey) || (event.shiftKey && isCharacterWithoutCase));
@@ -145,14 +151,17 @@ function resolveTarget(target: HotkeyTarget): EventTarget | null {
 
 /**
  * Registers one keyboard shortcut such as `f6`, `shift+k`, or `mod+k`.
- * Modifiers match exactly, `mod` means Command on Apple platforms and Control
- * elsewhere, and composition events are always ignored.
+ * `mod` means Command on Apple platforms and Control elsewhere, and composition
+ * events are always ignored. Modifiers match exactly, except that Shift is
+ * ignored for digits and punctuation unless the descriptor names `shift` or
+ * Command is held.
  *
  * For a shifted character, prefer the character itself: `?` rather than
- * `shift+/`. It matches however the keyboard layout produces it, while
- * `shift+/` assumes the US position of the key. When combining it with `alt`,
- * name the unshifted key instead, as in `alt+shift+/`, because Option changes
- * the character on Apple platforms.
+ * `shift+/`. It matches whether or not the keyboard layout needs Shift to type
+ * it, while `shift+/` assumes the US position of the key. When combining it
+ * with `mod` or `alt`, name the unshifted key instead, as in `mod+shift+/`,
+ * because Apple platforms report a different character with those modifiers.
+ * `alt` shortcuts on Apple platforms go by the US position of the key.
  */
 const useHotkey = (
   keys: string,
