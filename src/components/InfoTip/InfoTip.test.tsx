@@ -225,11 +225,13 @@ describe('InfoTip', () => {
     const user = userEvent.setup();
     render(<InfoTip content="Billed monthly." />);
     const button = getButton();
+    // Looked up first: opening also announces the same text.
+    const help = screen.getByText('Billed monthly.');
 
     await user.click(button);
     // Escape hides the help while the pointer rests on it, so it never gets a
     // mouseleave.
-    fireEvent.mouseEnter(screen.getByText('Billed monthly.'));
+    fireEvent.mouseEnter(help);
     await user.keyboard('{Escape}');
     expect(isLayerOpen()).toBe(false);
 
@@ -260,9 +262,11 @@ describe('InfoTip', () => {
     const user = userEvent.setup();
     render(<InfoTip content="Billed monthly." />);
     const button = getButton();
+    // Looked up first: opening also announces the same text.
+    const help = screen.getByText('Billed monthly.');
 
     await user.click(button);
-    await user.click(screen.getByText('Billed monthly.'));
+    await user.click(help);
 
     expect(button).toHaveAttribute('aria-expanded', 'true');
     expect(isLayerOpen()).toBe(true);

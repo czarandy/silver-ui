@@ -1543,6 +1543,9 @@ describe('edit popover focus', () => {
     const input = screen.getByRole('combobox', {name: 'Search'});
 
     await user.click(input);
+    // The press focuses the input a frame later. If that ran after the option is
+    // clicked, it would close the editor.
+    await flushFrames(1);
     await user.click(await screen.findByRole('option', {name: 'Name'}));
 
     expect(screen.getByText('Custom editor')).toBeVisible();
