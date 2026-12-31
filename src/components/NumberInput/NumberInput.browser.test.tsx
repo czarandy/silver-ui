@@ -1,7 +1,11 @@
 import {render, screen} from '@testing-library/react';
-import {describe, expect, it} from 'vitest';
+import {useState} from 'react';
+import {describe, expect, it, vi} from 'vitest';
+import {userEvent} from 'vitest/browser';
+import {InputGroup} from 'components/InputGroup/InputGroup';
 import {
   NumberInput,
+  type NumberEntryError,
   type NumberInputProps,
 } from 'components/NumberInput/NumberInput';
 
@@ -62,3 +66,43 @@ describe('NumberInput clear button layout', () => {
     );
   });
 });
+
+// The click is lost when the button moves between press and release.
+it.each([{isGrouped: false}, {isGrouped: true}])(
+  'reports an error before a press on a button below clicks, and shows it after (isGrouped: $isGrouped)',
+  async ({isGrouped}) => {
+    const onClick = vi.fn<(...args: unknown[]) => void>();
+    function Fixture(): React.JSX.Element {
+      const [error, setError] = useState<NumberEntryError | null>(null);
+      const input = (
+        <NumberInput
+          label="Amount"
+          onChange={() => {}}
+          onEntryErrorChange={setError}
+          value={1}
+        />
+      );
+      return (
+        <>
+          {isGrouped ? <InputGroup label="Amount">{input}</InputGroup> : input}
+          <button
+            onClick={() =>
+              onClick(error?.kind, screen.queryAllByText('Enter a number'))
+            }
+            type="button">
+            Save
+          </button>
+        </>
+      );
+    }
+    render(<Fixture />);
+
+    await userEvent.fill(screen.getByRole('spinbutton'), '1,500');
+    await userEvent.click(screen.getByRole('button', {name: 'Save'}));
+
+    expect(onClick).toHaveBeenCalledExactlyOnceWith('unreadable', []);
+    expect(
+      (await screen.findAllByText('Enter a number')).length,
+    ).toBeGreaterThan(0);
+  },
+);

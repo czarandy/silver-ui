@@ -42,8 +42,8 @@ import {
   blurReadOnlyInteraction,
   preventReadOnlyInteraction,
 } from 'internal/readOnlyInteraction';
-import {useAfterPress} from 'internal/useAfterPress';
 import {useEntryError} from 'internal/useEntryError';
+import {useHoldDuringPress} from 'internal/useHoldDuringPress';
 
 export type {DateFormat, PlainDate} from 'internal/plainDate';
 
@@ -158,7 +158,8 @@ export type DateInputProps = {
   /**
    * Called when typed text is rejected (on blur or Enter), when the reason or
    * the text changes, and with `null` once there is no error. To show your own
-   * message, pass it as an `error` `status`.
+   * message, pass it as an `error` `status`. When a click causes the blur, this
+   * is called before the click, so a submit handler can check for an error.
    */
   onEntryErrorChange?: (error: DateEntryError | null) => void;
   /**
@@ -329,10 +330,11 @@ export function DateInput({
   const rules = {format, getIsDateDisabled, max, min};
   const entryError =
     finishedText == null ? null : getEntryError(finishedText, rules);
-  const status: InputStatus | undefined =
+  const [status, holdStatus] = useHoldDuringPress<InputStatus | undefined>(
     entryError != null && statusFromProps?.type !== 'error'
       ? {message: getEntryErrorMessage(entryError, rules), type: 'error'}
-      : statusFromProps;
+      : statusFromProps,
+  );
   const statusMessageID = getStatusMessageID(inputId, status);
   const describedBy = getDescribedBy(descriptionID, statusMessageID);
 
@@ -387,7 +389,6 @@ export function DateInput({
     }
   };
 
-  const afterPress = useAfterPress();
   const finishEntry = () => {
     if (isReadOnly || entry == null) {
       return;
@@ -402,13 +403,9 @@ export function DateInput({
       setEntry(null);
       return;
     }
-    setEntry({...entry, date});
     // The error message moves what is below the field.
-    afterPress(() =>
-      setEntry(current =>
-        current?.text === text ? {...current, isFinished: true} : current,
-      ),
-    );
+    holdStatus();
+    setEntry({date, isFinished: true, text});
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {

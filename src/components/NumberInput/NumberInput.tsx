@@ -38,8 +38,8 @@ import {
   blurReadOnlyInteraction,
   preventReadOnlyInteraction,
 } from 'internal/readOnlyInteraction';
-import {useAfterPress} from 'internal/useAfterPress';
 import {useEntryError} from 'internal/useEntryError';
+import {useHoldDuringPress} from 'internal/useHoldDuringPress';
 import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
@@ -160,7 +160,8 @@ type NumberInputBaseProps = {
   /**
    * Called when typed text is rejected (on blur or Enter), when the reason or
    * the text changes, and with `null` once there is no error. To show your own
-   * message, pass it as an `error` `status`.
+   * message, pass it as an `error` `status`. When a click causes the blur, this
+   * is called before the click, so a submit handler can check for an error.
    */
   onEntryErrorChange?: (error: NumberEntryError | null) => void;
   /**
@@ -451,14 +452,17 @@ export function NumberInput({
   const hasCustomMessage =
     statusFromProps?.type === 'error' &&
     isNonEmptyReactNode(statusFromProps.message);
-  const status: InputStatus | undefined =
+  const currentStatus: InputStatus | undefined =
     entryError != null && !hasCustomMessage
       ? {
           message: isIntegerOnly ? 'Enter a whole number' : 'Enter a number',
           type: 'error',
         }
       : statusFromProps;
-  const entryMessage = entryError == null ? null : status?.message;
+  const [{entryMessage, status}, holdStatus] = useHoldDuringPress({
+    entryMessage: entryError == null ? null : currentStatus?.message,
+    status: currentStatus,
+  });
   const effectiveStatusType = status?.type ?? inputGroup?.statusType;
   // A group has no room for a message by the input, so the group shows it. The
   // input keeps a hidden copy, since another input's message may be showing.
@@ -494,7 +498,6 @@ export function NumberInput({
     [onChange, value],
   );
 
-  const afterPress = useAfterPress();
   /**
    * Settles typed text. Returns false when it isn't a number.
    */
@@ -513,11 +516,8 @@ export function NumberInput({
       return true;
     }
     // The error message moves what is below the field.
-    afterPress(() =>
-      setEntry(current =>
-        current?.text === text ? {isFinished: true, text} : current,
-      ),
-    );
+    holdStatus();
+    setEntry({isFinished: true, text});
     return false;
   };
 

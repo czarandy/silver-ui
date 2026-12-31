@@ -28,6 +28,7 @@ import type {DateFormat, PlainDate} from 'internal/plainDate';
 import {Temporal} from 'internal/temporal';
 import {roundTimeBound} from 'internal/time';
 import {useEntryError} from 'internal/useEntryError';
+import {useHoldDuringPress} from 'internal/useHoldDuringPress';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
 
@@ -123,7 +124,8 @@ export type DateTimeInputProps = {
    * Called when a typed date or time is rejected (on blur or Enter), when the
    * reason or the text changes, and with `null` once there is no error. If both
    * are rejected, it gets the date's error. To show your own message, pass it as
-   * an `error` `status`.
+   * an `error` `status`. When a click causes the blur, this is called before the
+   * click, so a submit handler can check for an error.
    */
   onEntryErrorChange?: (error: DateTimeEntryError | null) => void;
   /**
@@ -236,6 +238,8 @@ export function DateTimeInput({
           : null,
     onEntryErrorChange,
   });
+  // An app may answer an error with its own message, which moves what is below.
+  const [shownStatus, holdStatus] = useHoldDuringPress(status);
   const valueKey = value?.toString();
   const [previousValueKey, setPreviousValueKey] = useState(valueKey);
   if (valueKey !== previousValueKey) {
@@ -331,9 +335,9 @@ export function DateTimeInput({
       labelTooltip={labelTooltip}
       status={
         // The date input's own message already uses `${fieldId}-status`.
-        status == null
+        shownStatus == null
           ? undefined
-          : {...status, messageID: `${fieldId}-group-status`}
+          : {...shownStatus, messageID: `${fieldId}-group-status`}
       }>
       <div
         className={cx(styles.row, className)}
@@ -351,7 +355,10 @@ export function DateTimeInput({
           max={maxParts.date}
           min={minParts.date}
           onChange={handleDateChange}
-          onEntryErrorChange={setDateError}
+          onEntryErrorChange={error => {
+            holdStatus();
+            setDateError(error);
+          }}
           ref={mergedRef}
           size={size}
           status={inputStatus}
@@ -366,7 +373,10 @@ export function DateTimeInput({
           {...getTimeBounds(date)}
           label={`${label} time`}
           onChange={handleTimeChange}
-          onEntryErrorChange={setTimeError}
+          onEntryErrorChange={error => {
+            holdStatus();
+            setTimeError(error);
+          }}
           size={size}
           status={inputStatus}
           step={step}

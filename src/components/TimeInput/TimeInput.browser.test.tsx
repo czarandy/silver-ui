@@ -188,21 +188,27 @@ describe('TimeInput typing', () => {
       screen.getByRole('button', {name: 'Clear Start'}),
     );
     expect(input.validity.badInput).toBe(false);
-    // Outlast the error that waits for the press to end.
+    // Outlast the message that waits for the press to end.
     await act(async () => new Promise(resolve => setTimeout(resolve, 50)));
     expect(input).not.toHaveAttribute('aria-invalid');
   });
 
-  it('lets a press on a button below finish before showing an error', async () => {
-    const onClick = vi.fn();
-    render(<Fixture />);
+  it('reports an error before a press on a button below clicks, and shows it after', async () => {
+    const onEntryErrorChange = vi.fn();
+    const input = () => screen.getByLabelText('Start');
+    const onClick = vi.fn(() => {
+      expect(onEntryErrorChange).toHaveBeenCalledOnce();
+      expect(input()).not.toHaveAttribute('aria-invalid');
+    });
+    render(<Fixture onEntryErrorChange={onEntryErrorChange} />);
     const save = screen.getByRole('button', {name: 'Save'});
     save.addEventListener('click', onClick);
-    const input = screen.getByLabelText('Start');
-    act(() => input.focus());
+    act(() => input().focus());
     await press('07');
     await browserUserEvent.click(save);
-    expect(onClick).toHaveBeenCalledOnce();
-    await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'));
+    expect(onClick).toHaveReturnedTimes(1);
+    await waitFor(() =>
+      expect(input()).toHaveAttribute('aria-invalid', 'true'),
+    );
   });
 });

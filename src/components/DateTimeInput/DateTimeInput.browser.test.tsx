@@ -4,6 +4,7 @@ import {expect, it, vi} from 'vitest';
 import {userEvent} from 'vitest/browser';
 import {
   DateTimeInput,
+  type DateTimeEntryError,
   type PlainDateTime,
 } from 'components/DateTimeInput/DateTimeInput';
 
@@ -56,4 +57,36 @@ it('keeps an incomplete time instead of filling in the current time', async () =
   await waitFor(() =>
     expect(onEntryErrorChange).toHaveBeenLastCalledWith(timeError),
   );
+});
+
+it('reports an error before a press on a button below clicks, and shows the app’s message after', async () => {
+  const onClick = vi.fn<(...args: unknown[]) => void>();
+  function Fixture(): React.JSX.Element {
+    const [error, setError] = useState<DateTimeEntryError | null>(null);
+    return (
+      <>
+        <DateTimeInput
+          label="Meeting"
+          onChange={() => {}}
+          onEntryErrorChange={setError}
+          status={
+            error == null ? undefined : {message: 'Pick a day', type: 'error'}
+          }
+          value={null}
+        />
+        <button
+          onClick={() => onClick(error?.kind, screen.queryByText('Pick a day'))}
+          type="button">
+          Save
+        </button>
+      </>
+    );
+  }
+  render(<Fixture />);
+
+  await userEvent.type(screen.getByLabelText('Meeting date'), 'nope');
+  await userEvent.click(screen.getByRole('button', {name: 'Save'}));
+
+  expect(onClick).toHaveBeenCalledExactlyOnceWith('unreadable', null);
+  expect(await screen.findByText('Pick a day')).toBeVisible();
 });
