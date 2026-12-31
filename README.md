@@ -336,7 +336,7 @@ import {
 
 - **useAnnounce** — visually hidden polite and assertive live regions, plus an `announce(message, politeness?)` function
 - **useClipboard** — clipboard writes with transient copied state and accessible success or failure announcements
-- **useHotkey** — global, IME-safe keyboard shortcuts with exact modifier matching and automatic listener cleanup
+- **useHotkey** — global, IME-safe keyboard shortcuts with platform-aware modifier matching and automatic listener cleanup
 - **useListFocus** — roving-tabindex keyboard navigation over a list of elements (arrow keys, `Home`/`End`, wrapping, RTL)
 - **useMergeRefs** — combines up to six object or callback refs, stays stable while its inputs are unchanged, and preserves React 19 callback cleanup
 - **useTypeahead** — WAI-ARIA typeahead: multi-character search, repeat-press cycling, and wrap-around matching
@@ -347,7 +347,15 @@ such as `f6`, `shift+k`, or `mod+k`. Separate tokens with `+`; supported
 modifiers are `mod`, `ctrl`, `alt`, and `shift`, and the special-key vocabulary
 matches `Kbd`: `enter`, `backspace`, `escape`, `tab`, `up`, `down`, `left`,
 `right`, and `plus`. `mod` resolves to Command on Apple platforms and Control
-elsewhere.
+elsewhere. Modifiers match exactly, except that Shift is ignored for digits and
+punctuation unless the descriptor names `shift` or Command is held.
+
+For a shifted character, prefer the character itself: `?` rather than
+`shift+/`. It matches whether or not the keyboard layout needs Shift to type it,
+while `shift+/` assumes the US position of the key. When combining it with `mod`
+or `alt`, name the unshifted key instead, as in `mod+shift+/`, because Apple
+platforms report a different character with those modifiers. `alt` shortcuts on
+Apple platforms go by the US position of the key.
 
 The listener targets `document` by default; pass `target: 'window'` or a React
 ref to listen elsewhere. It is enabled by default and does not call
