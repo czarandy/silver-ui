@@ -1,4 +1,5 @@
 import {render, screen} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {describe, expect, it, vi} from 'vitest';
 import {inputRecipe} from 'components/Field/inputStyles';
 import {InputGroup} from 'components/InputGroup/InputGroup';
@@ -63,6 +64,42 @@ describe('InputGroup', () => {
     expect(status).toHaveClass(attachedStatus);
     const group = screen.getByRole('group', {name: 'Price'});
     expect(group).toHaveAttribute('aria-describedby');
+  });
+
+  it('shows the message for an entry a NumberInput rejects', async () => {
+    const user = userEvent.setup();
+    render(
+      <InputGroup label="Price" status={{message: 'Saved', type: 'success'}}>
+        <NumberInput label="Amount" onChange={() => {}} value={4} />
+        <TextInput label="Note" onChange={() => {}} value="" />
+      </InputGroup>,
+    );
+    const input = screen.getByRole('spinbutton', {name: 'Amount'});
+
+    await user.type(input, 'x{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a number');
+    expect(input).toHaveAccessibleDescription('Enter a number');
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
+
+    await user.keyboard('{Backspace}');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+  });
+
+  it('keeps its own error message over a rejected entry', async () => {
+    const user = userEvent.setup();
+    render(
+      <InputGroup
+        label="Price"
+        status={{message: 'Price is required', type: 'error'}}>
+        <NumberInput label="Amount" onChange={() => {}} value={4} />
+      </InputGroup>,
+    );
+    const input = screen.getByRole('spinbutton', {name: 'Amount'});
+
+    await user.type(input, 'x{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('Price is required');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('supports detached status messages', () => {

@@ -1,8 +1,10 @@
 'use client';
 
 import {
+  useCallback,
   useMemo,
   useId,
+  useState,
   type CSSProperties,
   type ReactNode,
   type Ref,
@@ -104,7 +106,7 @@ export function InputGroup({
   isOptional,
   isRequired,
   size: sizeProp,
-  status,
+  status: statusFromProps,
   statusVariant = 'attached',
   labelEnd,
   labelTooltip,
@@ -119,8 +121,31 @@ export function InputGroup({
   const descriptionID = isNonEmptyReactNode(description)
     ? `${inputId}-description`
     : undefined;
+  const [entryErrors, setEntryErrors] = useState<
+    ReadonlyArray<{inputID: string; message: string}>
+  >([]);
+  const setEntryError = useCallback(
+    (inputID: string, message: string | null) => {
+      setEntryErrors(previous => {
+        const others = previous.filter(error => error.inputID !== inputID);
+        if (message != null) {
+          return [...others, {inputID, message}];
+        }
+        return others.length === previous.length ? previous : others;
+      });
+    },
+    [],
+  );
+  const hasErrorMessage =
+    statusFromProps?.type === 'error' &&
+    isNonEmptyReactNode(statusFromProps.message);
+  const status: InputStatus | undefined =
+    entryErrors.length > 0 && !hasErrorMessage
+      ? {message: entryErrors[0].message, type: 'error'}
+      : statusFromProps;
+  const statusMessageID = `${inputId}-status`;
   const statusID = isNonEmptyReactNode(status?.message)
-    ? `${inputId}-status`
+    ? statusMessageID
     : undefined;
   const describedBy =
     [descriptionID, statusID].filter(Boolean).join(' ') || undefined;
@@ -130,10 +155,21 @@ export function InputGroup({
       isDisabled,
       isReadOnly: !isDisabled && isReadOnly,
       label,
+      setEntryError,
       size,
-      statusType: status?.type,
+      statusMessageID,
+      // An input's own error marks only that input, not the whole group.
+      statusType: statusFromProps?.type,
     }),
-    [isDisabled, isReadOnly, label, size, status?.type],
+    [
+      isDisabled,
+      isReadOnly,
+      label,
+      setEntryError,
+      size,
+      statusFromProps?.type,
+      statusMessageID,
+    ],
   );
 
   const necessity = getNecessity(isOptional, isRequired);
@@ -163,7 +199,7 @@ export function InputGroup({
             inputGroupRecipe({
               isDisabled,
               size,
-              status: status?.type,
+              status: statusFromProps?.type,
             }),
             className,
           )}

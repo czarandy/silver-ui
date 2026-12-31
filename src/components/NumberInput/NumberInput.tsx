@@ -163,7 +163,8 @@ type NumberInputBaseProps = {
    */
   startIcon?: IconComponent;
   /**
-   * Validation status displayed below the input.
+   * Validation status displayed below the input. An `error` status replaces the
+   * field's own error for text that isn't a number.
    */
   status?: InputStatus;
   /**
@@ -191,7 +192,8 @@ type NumberInputNonClearableProps = NumberInputBaseProps & {
    */
   hasClear?: false;
   /**
-   * Called when the numeric value changes.
+   * Called when the numeric value changes, including while typing. Text that
+   * isn't a number keeps the last value, because there is no value to report.
    */
   onChange: (value: number) => void;
 };
@@ -202,7 +204,8 @@ type NumberInputClearableProps = NumberInputBaseProps & {
    */
   hasClear: true;
   /**
-   * Called when the numeric value changes or is cleared.
+   * Called when the numeric value changes, including while typing. Called with
+   * `null` as soon as the text is emptied or isn't a number.
    */
   onChange: (value: number | null) => void;
 };
@@ -345,7 +348,7 @@ export function NumberInput({
   max,
   step,
   units,
-  status,
+  status: statusFromProps,
   labelEnd,
   labelIcon,
   labelTooltip,
@@ -365,8 +368,6 @@ export function NumberInput({
   const descriptionID = isNonEmptyReactNode(description)
     ? `${inputId}-description`
     : undefined;
-  const statusMessageID = getStatusMessageID(inputId, status);
-  const describedBy = getDescribedBy(descriptionID, statusMessageID);
   const inputGroup = useInputGroup();
   const fieldset = useFieldset();
   const isDisabled =
@@ -379,51 +380,77 @@ export function NumberInput({
       inputGroup?.isReadOnly === true ||
       fieldset?.isReadOnly === true);
   const size = useResolvedSize(inputGroup?.size, sizeProp);
-  const effectiveStatusType = status?.type ?? inputGroup?.statusType;
   const numberInputStyles = numberInputRecipe({size});
-  const [pendingInput, setPendingInput] = useState<string | null>(null);
-  const displayValue = useMemo(() => {
-    if (pendingInput != null) {
-      return pendingInput;
+  // Typed text that isn't settled into a number yet. When it is finished (blur
+  // or Enter) but isn't a number, it stays, with an error, until corrected.
+  const [entry, setEntry] = useState<{
+    isFinished: boolean;
+    text: string;
+  } | null>(null);
+  const [previousValue, setPreviousValue] = useState(value);
+  // A new number from the parent replaces rejected text.
+  if (value !== previousValue) {
+    setPreviousValue(value);
+    if (entry?.isFinished === true && value != null) {
+      setEntry(null);
     }
-    return value == null ? '' : String(value);
-  }, [pendingInput, value]);
+  }
+  const displayValue = entry?.text ?? (value == null ? '' : String(value));
 
-  const commitPendingInput = useCallback(() => {
-    if (pendingInput == null) {
+  const entryError =
+    entry?.isFinished === true && statusFromProps?.type !== 'error'
+      ? isIntegerOnly
+        ? 'Enter a whole number'
+        : 'Enter a number'
+      : null;
+  const status: InputStatus | undefined =
+    entryError != null ? {message: entryError, type: 'error'} : statusFromProps;
+  const effectiveStatusType = status?.type ?? inputGroup?.statusType;
+  // A group has no room for the message by the input, so the group shows it.
+  const setGroupEntryError = inputGroup?.setEntryError;
+  useEffect(() => {
+    setGroupEntryError?.(inputId, entryError);
+    return () => setGroupEntryError?.(inputId, null);
+  }, [entryError, inputId, setGroupEntryError]);
+  const statusMessageID =
+    inputGroup != null && entryError != null
+      ? inputGroup.statusMessageID
+      : getStatusMessageID(inputId, status);
+  const describedBy = getDescribedBy(descriptionID, statusMessageID);
+
+  const finishEntry = useCallback(() => {
+    if (entry == null) {
       return;
     }
 
-    const parsed = parseNumberInput(pendingInput, {isIntegerOnly});
+    const parsed = parseNumberInput(entry.text, {isIntegerOnly});
+    if (parsed == null && entry.text.trim() !== '') {
+      setEntry({isFinished: true, text: entry.text});
+      return;
+    }
     if (parsed != null) {
       const clamped = clampValue(parsed, min, max);
       if (clamped !== value) {
         onChange(clamped);
       }
-    } else if (
-      hasClear === true &&
-      pendingInput.trim() === '' &&
-      value != null
-    ) {
-      onChange(null);
     }
-    setPendingInput(null);
-  }, [hasClear, isIntegerOnly, max, min, onChange, pendingInput, value]);
+    setEntry(null);
+  }, [entry, isIntegerOnly, max, min, onChange, value]);
 
   const parsedDisplayValue = useMemo(
     () => parseNumberInput(displayValue, {isIntegerOnly}),
     [displayValue, isIntegerOnly],
   );
   const valueForStepping =
-    pendingInput == null
+    entry == null
       ? value
-      : pendingInput.trim() === ''
+      : entry.text.trim() === ''
         ? null
         : (parsedDisplayValue ?? value);
 
   const changeValue = useCallback(
     (nextValue: number): void => {
-      setPendingInput(null);
+      setEntry(null);
       if (nextValue !== value) {
         onChange(nextValue);
       }
@@ -510,7 +537,7 @@ export function NumberInput({
     }
     inputRef.current?.blur();
     const animationFrame = requestAnimationFrame(() => {
-      setPendingInput(null);
+      setEntry(null);
     });
     return () => cancelAnimationFrame(animationFrame);
   }, [isReadOnly]);
@@ -562,7 +589,7 @@ export function NumberInput({
         name={htmlName}
         onBlur={event => {
           if (!isReadOnly) {
-            commitPendingInput();
+            finishEntry();
           }
           onBlur?.(event);
         }}
@@ -571,13 +598,22 @@ export function NumberInput({
             return;
           }
           const nextValue = event.target.value;
-          setPendingInput(nextValue);
           const parsed = parseNumberInput(nextValue, {isIntegerOnly});
+          // An error already shown stays until the text is emptied or a number.
+          setEntry(previous => ({
+            isFinished:
+              previous?.isFinished === true &&
+              parsed == null &&
+              nextValue.trim() !== '',
+            text: nextValue,
+          }));
           if (parsed != null) {
             const clamped = clampValue(parsed, min, max);
             if (clamped !== value) {
               onChange(clamped);
             }
+          } else if (hasClear === true && value != null) {
+            onChange(null);
           }
         }}
         onFocus={onFocus}
@@ -606,7 +642,7 @@ export function NumberInput({
               event.preventDefault();
               changeValue(max);
             } else if (event.key === 'Enter') {
-              commitPendingInput();
+              finishEntry();
               onEnter?.();
             }
           }
@@ -627,9 +663,10 @@ export function NumberInput({
           hasClear === true && !isDisabled && !isReadOnly
             ? {
                 label,
-                isVisible: value != null,
+                isVisible: displayValue !== '',
                 onClick: () => {
                   onChange(null);
+                  setEntry(null);
                   inputRef.current?.focus();
                 },
               }

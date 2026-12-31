@@ -164,6 +164,15 @@ export const IntegerOnly: Story = {
   render: args => <ControlledNumberInput {...args} />,
 };
 
+export const RejectedEntry: Story = {
+  args: {
+    description: 'Type 1.5 and press Enter.',
+    isIntegerOnly: true,
+    label: 'Count',
+  },
+  render: args => <ControlledNumberInput {...args} />,
+};
+
 export const MinMax: Story = {
   args: {label: 'Percentage', max: 100, min: 0, placeholder: '0–100'},
   render: args => <ControlledNumberInput {...args} />,

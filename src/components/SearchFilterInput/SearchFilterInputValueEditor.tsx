@@ -136,17 +136,20 @@ function IntegerEditor({
   onChange,
 }: {
   filterValue: FilterValue | undefined;
-  onChange: (value: FilterValue) => void;
+  onChange: (value: FilterValue | undefined) => void;
   operatorValue: OperatorValue & {type: 'integer'};
 }): React.JSX.Element {
   return (
     <NumberInput
+      hasClear
       isIntegerOnly
       isLabelHidden
       label="Value"
       max={operatorValue.maxValue}
       min={operatorValue.minValue}
-      onChange={value => onChange({type: 'integer', value})}
+      onChange={value =>
+        onChange(value == null ? undefined : {type: 'integer', value})
+      }
       placeholder="Enter number..."
       units={operatorValue.units}
       value={filterValue?.type === 'integer' ? filterValue.value : null}
@@ -160,16 +163,19 @@ function FloatEditor({
   onChange,
 }: {
   filterValue: FilterValue | undefined;
-  onChange: (value: FilterValue) => void;
+  onChange: (value: FilterValue | undefined) => void;
   operatorValue: OperatorValue & {type: 'float'};
 }): React.JSX.Element {
   return (
     <NumberInput
+      hasClear
       isLabelHidden
       label="Value"
       max={operatorValue.maxValue}
       min={operatorValue.minValue}
-      onChange={value => onChange({type: 'float', value})}
+      onChange={value =>
+        onChange(value == null ? undefined : {type: 'float', value})
+      }
       placeholder="Enter number..."
       units={operatorValue.units}
       value={filterValue?.type === 'float' ? filterValue.value : null}
