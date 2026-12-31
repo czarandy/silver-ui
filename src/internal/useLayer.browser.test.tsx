@@ -1,5 +1,5 @@
 import {act, render, screen, waitFor} from '@testing-library/react';
-import {useEffect} from 'react';
+import {useEffect, type ComponentProps} from 'react';
 import {afterEach, describe, expect, it} from 'vitest';
 import {userEvent} from 'vitest/browser';
 import {Button} from 'components/Button';
@@ -415,30 +415,35 @@ function getDisplay(element: Element): string {
   return getComputedStyle(element).display;
 }
 
+// The rule is unlayered, as in a consuming app, so it outranks every silver-ui
+// layer.
+function Row(props: ComponentProps<'div'>): React.JSX.Element {
+  return (
+    <>
+      <style>{'.row > * { display: inline-flex; }'}</style>
+      <div className="row" {...props} />
+    </>
+  );
+}
+
 function HintRow(): React.JSX.Element {
   const hint = useKeyboardHint();
   return (
-    <div className="row" onBlur={hint.onBlur} onFocus={hint.onFocus}>
+    <Row onBlur={hint.onBlur} onFocus={hint.onFocus}>
       <button type="button">Item</button>
       {hint.hintElement}
-    </div>
+    </Row>
   );
 }
 
 describe('useLayer inside a row that sets display on its children', () => {
-  // Unlayered, as in a consuming app, so it outranks every silver-ui layer.
-  const rowStyle = <style>{'.row > * { display: inline-flex; }'}</style>;
-
   it('hides a tooltip before it opens and after it closes', async () => {
     render(
-      <>
-        {rowStyle}
-        <div className="row">
-          <Tooltip content="Tip" delay={0}>
-            <Button label="Trigger" />
-          </Tooltip>
-        </div>
-      </>,
+      <Row>
+        <Tooltip content="Tip" delay={0}>
+          <Button label="Trigger" />
+        </Tooltip>
+      </Row>,
     );
     const layer = getOnlyLayer();
     expect(getDisplay(layer)).toBe('none');
@@ -452,14 +457,11 @@ describe('useLayer inside a row that sets display on its children', () => {
 
   it('hides a popover before it opens and after it closes', async () => {
     render(
-      <>
-        {rowStyle}
-        <div className="row">
-          <Popover content="Details" label="Details">
-            <Button label="Trigger" />
-          </Popover>
-        </div>
-      </>,
+      <Row>
+        <Popover content="Details" label="Details">
+          <Button label="Trigger" />
+        </Popover>
+      </Row>,
     );
     const layer = getOnlyLayer();
     expect(getDisplay(layer)).toBe('none');
@@ -472,12 +474,7 @@ describe('useLayer inside a row that sets display on its children', () => {
   });
 
   it('still lets a layer transition display while it closes', async () => {
-    render(
-      <>
-        {rowStyle}
-        <HintRow />
-      </>,
-    );
+    render(<HintRow />);
     const layer = getOnlyLayer();
     expect(getDisplay(layer)).toBe('none');
 
