@@ -1236,6 +1236,25 @@ describe('SideNavItem collapsible', () => {
     expect(chevron).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('drops expand transitions for reduced motion preferences', () => {
+    render(
+      <SideNav>
+        <SideNavItem href="/settings" isCollapsible label="Settings">
+          <SideNavItem href="/general" label="General" />
+        </SideNavItem>
+      </SideNav>,
+    );
+
+    const reducedMotionClass =
+      '[@media_(prefers-reduced-motion:_reduce)]:silver-trs-dur_0.01ms';
+    const toggle = screen.getByRole('button', {name: 'Collapse Settings'});
+    // eslint-disable-next-line testing-library/no-node-access -- the chevron is decorative and has no accessible query
+    expect(toggle.querySelector('svg')?.parentElement).toHaveClass(
+      reducedMotionClass,
+    );
+    expect(screen.getByRole('group')).toHaveClass(reducedMotionClass);
+  });
+
   it('hides children when sidebar is collapsed', async () => {
     const user = userEvent.setup();
     render(

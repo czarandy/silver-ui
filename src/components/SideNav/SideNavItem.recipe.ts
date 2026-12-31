@@ -114,6 +114,9 @@ export const sideNavItemRecipe = sva({
       transitionProperty: 'transform',
       transitionDuration: 'fast',
       transitionTimingFunction: 'default',
+      '@media (prefers-reduced-motion: reduce)': {
+        transitionDuration: '0.01ms',
+      },
     },
     childrenContainer: {
       display: 'grid',
@@ -121,6 +124,9 @@ export const sideNavItemRecipe = sva({
       transitionProperty: 'grid-template-rows',
       transitionDuration: 'fast',
       transitionTimingFunction: 'default',
+      '@media (prefers-reduced-motion: reduce)': {
+        transitionDuration: '0.01ms',
+      },
     },
     childrenInner: {
       overflow: 'hidden',

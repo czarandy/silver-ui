@@ -1515,6 +1515,16 @@ describe('Table plugins', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('drops the chevron transition for reduced motion preferences', () => {
+    render(<ExpandableTable />);
+
+    const [expander] = screen.getAllByRole('button', {name: 'Expand row'});
+    // eslint-disable-next-line testing-library/no-node-access -- the chevron is decorative and has no accessible query
+    expect(expander.querySelector('svg')?.parentElement).toHaveClass(
+      '[@media_(prefers-reduced-motion:_reduce)]:silver-trs-dur_0.01ms',
+    );
+  });
+
   it('expands and collapses child rows from the chevron', async () => {
     const user = userEvent.setup();
     render(<ExpandableTable />);

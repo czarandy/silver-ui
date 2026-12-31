@@ -47,6 +47,15 @@ describe('AccordionItem (standalone)', () => {
     expect(screen.getByText('Collapsible content')).toBeVisible();
   });
 
+  it('drops the chevron transition for reduced motion preferences', () => {
+    render(<AccordionItem trigger="Details">Content</AccordionItem>);
+    const trigger = screen.getByRole('button');
+    // eslint-disable-next-line testing-library/no-node-access -- the chevron is decorative and has no accessible query
+    expect(trigger.querySelector('svg')?.parentElement).toHaveClass(
+      '[@media_(prefers-reduced-motion:_reduce)]:silver-trs-dur_0.01ms',
+    );
+  });
+
   it('starts collapsed when defaultIsOpen is false', () => {
     render(
       <AccordionItem isDefaultOpen={false} trigger="Details">

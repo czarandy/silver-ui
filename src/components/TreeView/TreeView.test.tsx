@@ -46,6 +46,15 @@ describe('TreeView', () => {
     expect(screen.getByText('Item A')).toBeInTheDocument();
   });
 
+  it('drops the chevron transition for reduced motion preferences', () => {
+    render(<TreeView items={expandedItems} />);
+    const tree = screen.getByRole('tree');
+    // eslint-disable-next-line testing-library/no-node-access -- the chevron is decorative and has no accessible query
+    expect(tree.querySelector('svg')?.parentElement).toHaveClass(
+      '[@media_(prefers-reduced-motion:_reduce)]:silver-trs-dur_0.01ms',
+    );
+  });
+
   it('renders a labelled header', () => {
     render(<TreeView header={<span>File Tree</span>} items={simpleItems} />);
 
