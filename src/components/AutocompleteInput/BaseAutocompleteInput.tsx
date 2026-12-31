@@ -102,6 +102,12 @@ interface BaseAutocompleteInputProps<T extends SearchableItem> {
    */
   isDisabled?: boolean;
   /**
+   * Whether typing and the menu are turned off while the input itself can still
+   * be focused and receives `onKeyDown`, such as when a TagsInput is full.
+   * @default false
+   */
+  isEntryDisabled?: boolean;
+  /**
    * Whether the value is displayed without allowing focus or interaction.
    * @default false
    */
@@ -225,6 +231,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   hasReopenOnSelect = false,
   inputId,
   isDisabled = false,
+  isEntryDisabled: isEntryDisabledFromProps = false,
   isReadOnly = false,
   isRequired = false,
   maxMenuItems = 10,
@@ -242,6 +249,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   transformResults,
   value,
 }: BaseAutocompleteInputProps<T>): React.JSX.Element {
+  const isEntryDisabled = isEntryDisabledFromProps || isReadOnly;
   const generatedId = useId();
   const listboxId = useId();
   const resolvedInputId = inputId ?? generatedId;
@@ -293,7 +301,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
 
   const setOpen = useCallback(
     (isNextOpen: boolean) => {
-      if (isNextOpen && isReadOnly) {
+      if (isNextOpen && isEntryDisabled) {
         return;
       }
       setIsMenuOpen(isNextOpen);
@@ -303,7 +311,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
         setHighlightedID(null);
       }
     },
-    [cancel, isReadOnly, onOpenChange],
+    [cancel, isEntryDisabled, onOpenChange],
   );
 
   const showMenu = useCallback(() => {
@@ -312,16 +320,16 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
 
   const startQuery = useCallback(
     (nextQuery: string) => {
-      if (!isReadOnly) {
+      if (!isEntryDisabled) {
         fetch(nextQuery);
       }
     },
-    [fetch, isReadOnly],
+    [fetch, isEntryDisabled],
   );
 
   const updateQuery = useCallback(
     (nextQuery: string) => {
-      if (isReadOnly) {
+      if (isEntryDisabled) {
         return;
       }
       onQueryChange(nextQuery);
@@ -334,7 +342,14 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
 
       startQuery(nextQuery);
     },
-    [clear, hasEntriesOnFocus, isReadOnly, onQueryChange, setOpen, startQuery],
+    [
+      clear,
+      hasEntriesOnFocus,
+      isEntryDisabled,
+      onQueryChange,
+      setOpen,
+      startQuery,
+    ],
   );
 
   useImperativeHandle(
@@ -353,7 +368,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
 
   const selectItem = useCallback(
     (item: T) => {
-      if (isReadOnly || item.isDisabled === true) {
+      if (isEntryDisabled || item.isDisabled === true) {
         return;
       }
 
@@ -379,7 +394,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
       clear,
       hasEntriesOnFocus,
       hasReopenOnSelect,
-      isReadOnly,
+      isEntryDisabled,
       onChange,
       onQueryChange,
       setOpen,
@@ -388,7 +403,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   );
 
   useEffect(() => {
-    if (!isDisabled && !isReadOnly) {
+    if (!isDisabled && !isEntryDisabled) {
       return;
     }
     cancel();
@@ -400,7 +415,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
       setHighlightedID(null);
     });
     return () => cancelAnimationFrame(animationFrame);
-  }, [cancel, isDisabled, isReadOnly]);
+  }, [cancel, isDisabled, isEntryDisabled, isReadOnly]);
 
   const menuClasses = autocompleteMenuRecipe({size});
 
@@ -618,7 +633,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
         }}
         onPointerDown={isReadOnly ? preventReadOnlyInteraction : undefined}
         placeholder={placeholder}
-        readOnly={isReadOnly}
+        readOnly={isEntryDisabled}
         ref={mergedRef}
         role="combobox"
         style={style}
