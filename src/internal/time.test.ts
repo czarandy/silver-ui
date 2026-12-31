@@ -28,6 +28,15 @@ describe('roundTimeBound', () => {
     );
   });
 
+  it('rounds fractions of a second with seconds', () => {
+    expect(roundTimeBound(T('09:00:30.5'), 'min', true).toString()).toBe(
+      '09:00:31',
+    );
+    expect(roundTimeBound(T('09:00:30.5'), 'max', true).toString()).toBe(
+      '09:00:30',
+    );
+  });
+
   it('does not round a min past midnight', () => {
     expect(roundTimeBound(T('23:59:30'), 'min', false).toString()).toBe(
       '23:59:30',

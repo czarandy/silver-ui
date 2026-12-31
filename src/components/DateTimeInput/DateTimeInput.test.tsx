@@ -87,10 +87,12 @@ describe('DateTimeInput', () => {
     // `delay` applies changes late, like a parent that saves first.
     function Fixture({
       delay,
+      min,
       onChange,
       value: valueFromProps = '2026-05-21T09:00',
     }: {
       delay?: number;
+      min?: PlainDateTime;
       onChange?: (value: string | null) => void;
       value?: string | null;
     }): React.JSX.Element {
@@ -107,6 +109,7 @@ describe('DateTimeInput', () => {
       return (
         <DateTimeInput
           label="Meeting"
+          min={min}
           onChange={next => {
             onChange?.(next?.toString() ?? null);
             if (delay == null) {
@@ -153,6 +156,63 @@ describe('DateTimeInput', () => {
       fireEvent.change(timeInput, {target: {value: ''}});
       expect(timeInput).toHaveValue('');
       expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it('keeps the date but reports null while the time is out of bounds', () => {
+      const onChange = vi.fn();
+      render(
+        <Fixture
+          min={Temporal.PlainDateTime.from('2026-05-21T08:00')}
+          onChange={onChange}
+        />,
+      );
+      const dateInput = screen.getByLabelText('Meeting date');
+      const timeInput = screen.getByLabelText('Meeting time');
+
+      fireEvent.change(timeInput, {target: {value: '07:00'}});
+      fireEvent.blur(timeInput);
+      expect(onChange).toHaveBeenLastCalledWith(null);
+      expect(dateInput).toHaveValue('May 21, 2026');
+      expect(timeInput).toHaveAttribute('aria-invalid', 'true');
+
+      // The next day has no earliest time.
+      fireEvent.change(dateInput, {target: {value: '2026-05-22'}});
+      expect(onChange).toHaveBeenLastCalledWith('2026-05-22T07:00:00');
+      expect(timeInput).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('leaves the date empty when it is emptied after a rejected time', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <Fixture
+          min={Temporal.PlainDateTime.from('2026-05-21T08:00')}
+          onChange={onChange}
+        />,
+      );
+      const dateInput = screen.getByLabelText('Meeting date');
+      const timeInput = screen.getByLabelText('Meeting time');
+
+      fireEvent.change(timeInput, {target: {value: '07:00'}});
+      fireEvent.blur(timeInput);
+      await user.clear(dateInput);
+      await user.tab();
+
+      expect(dateInput).toHaveValue('');
+      expect(timeInput).toHaveValue('07:00');
+      expect(onChange).toHaveBeenLastCalledWith(null);
+      expect(onChange).not.toHaveBeenCalledWith(expect.any(String));
+    });
+
+    it('keeps the date when the time is emptied', () => {
+      const onChange = vi.fn();
+      render(<Fixture onChange={onChange} />);
+
+      fireEvent.change(screen.getByLabelText('Meeting time'), {
+        target: {value: ''},
+      });
+      expect(onChange).toHaveBeenLastCalledWith(null);
+      expect(screen.getByLabelText('Meeting date')).toHaveValue('May 21, 2026');
     });
 
     it('keeps the time when the parent applies the change late', async () => {
@@ -228,6 +288,48 @@ describe('DateTimeInput', () => {
     expect(result.hour).toBe(14);
     expect(result.minute).toBe(30);
   });
+
+  it('keeps the auto-filled time within the bounds', () => {
+    const onChange = vi.fn();
+    const only = Temporal.PlainDateTime.from('2026-05-21T23:59');
+    render(
+      <DateTimeInput
+        label="Meeting"
+        max={only}
+        min={only}
+        onChange={onChange}
+        value={null}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Meeting date'), {
+      target: {value: '2026-05-21'},
+    });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(only);
+  });
+
+  it.each([
+    {props: {max: Temporal.PlainDateTime.from('2000-01-01T12:00')}},
+    {props: {min: Temporal.PlainDateTime.from('2999-01-01T12:00')}},
+    {props: {getIsDateDisabled: () => true}},
+  ])(
+    'waits for a date instead of filling in a disallowed today (%#)',
+    ({props}) => {
+      const onChange = vi.fn();
+      render(
+        <DateTimeInput
+          label="Meeting"
+          {...props}
+          onChange={onChange}
+          value={null}
+        />,
+      );
+      const timeInput = screen.getByLabelText('Meeting time');
+      fireEvent.change(timeInput, {target: {value: '10:00'}});
+      expect(onChange).not.toHaveBeenCalled();
+      expect(timeInput).toHaveValue('10:00');
+      expect(screen.getByLabelText('Meeting date')).toHaveValue('');
+    },
+  );
 
   it('passes step through to the time input', () => {
     render(

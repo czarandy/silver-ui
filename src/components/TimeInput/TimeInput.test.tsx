@@ -1,9 +1,13 @@
-import {act, fireEvent, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {useState} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {inputRecipe, inputStyles} from 'components/Field/inputStyles';
-import {TimeInput} from 'components/TimeInput/TimeInput';
+import {
+  TimeInput,
+  type PlainTime,
+  type TimeInputProps,
+} from 'components/TimeInput/TimeInput';
 import {Temporal} from 'internal/temporal';
 import {assertNonNull} from 'internal/testHelpers';
 
@@ -186,6 +190,202 @@ describe('TimeInput', () => {
     );
     expect(input).toHaveAttribute('min', '09:00:30');
     expect(input).toHaveAttribute('max', '17:00:30');
+  });
+
+  describe('times outside the bounds', () => {
+    function Fixture({
+      initialValue = null,
+      onChange,
+      ...props
+    }: Partial<TimeInputProps> & {
+      initialValue?: PlainTime | null;
+    }): React.JSX.Element {
+      const [value, setValue] = useState(initialValue);
+      return (
+        <TimeInput
+          label="Start"
+          {...props}
+          onChange={next => {
+            setValue(next);
+            onChange?.(next);
+          }}
+          value={value}
+        />
+      );
+    }
+
+    function type(text: string): HTMLElement {
+      const input = screen.getByLabelText('Start');
+      fireEvent.change(input, {target: {value: text}});
+      return input;
+    }
+
+    it.each([
+      {
+        message: /^Choose a time at or after 8:00\sAM$/,
+        props: {min: T('08:00')},
+        text: '07:00',
+      },
+      {
+        message: /^Choose a time at or before 6:00\sPM$/,
+        props: {max: T('18:00')},
+        text: '18:01',
+      },
+      {
+        message: /^Choose a time between 8:00\sAM and 6:00\sPM$/,
+        props: {max: T('18:00'), min: T('08:00')},
+        text: '07:59',
+      },
+      {
+        message: /^Choose a time at or after 8:00:30\sAM$/,
+        props: {hasSeconds: true, min: T('08:00:30')},
+        text: '08:00:29',
+      },
+      {
+        // An overnight range.
+        message: /^Choose a time between 10:00\sPM and 2:00\sAM$/,
+        props: {max: T('02:00'), min: T('22:00')},
+        text: '12:00',
+      },
+    ])(
+      'keeps $text and explains the bounds once it is finished',
+      ({message, props, text}) => {
+        const onChange = vi.fn();
+        render(<Fixture {...props} onChange={onChange} />);
+
+        const input = type(text);
+        expect(input).not.toHaveAttribute('aria-invalid');
+
+        fireEvent.blur(input);
+        expect(input).toHaveValue(text);
+        expect(input).toHaveAttribute('aria-invalid', 'true');
+        expect(input).toHaveAccessibleDescription(message);
+        expect(screen.getByRole('alert')).toHaveTextContent(message);
+        expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
+      },
+    );
+
+    it.each(['22:00', '23:30', '02:00'])(
+      'allows %s in an overnight range',
+      text => {
+        const onChange = vi.fn();
+        render(
+          <Fixture max={T('02:00')} min={T('22:00')} onChange={onChange} />,
+        );
+        fireEvent.blur(type(text));
+        expect(onChange).toHaveBeenCalledExactlyOnceWith(T(text));
+      },
+    );
+
+    it('keeps the error while correcting, until the time is in range', () => {
+      const onChange = vi.fn();
+      render(<Fixture min={T('08:00')} onChange={onChange} />);
+      const input = type('07:00');
+
+      fireEvent.keyDown(input, {key: 'Enter'});
+      type('07:30');
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+
+      type('08:30');
+      expect(input).not.toHaveAttribute('aria-invalid');
+      expect(onChange).toHaveBeenLastCalledWith(T('08:30'));
+    });
+
+    it('can be cleared with the clear button', async () => {
+      const user = userEvent.setup();
+      render(<Fixture hasClear min={T('08:00')} />);
+      const input = type('07:00');
+      fireEvent.blur(input);
+
+      await user.click(screen.getByRole('button', {name: 'Clear Start'}));
+      expect(input).toHaveValue('');
+      expect(input).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('is reported when new bounds allow it', () => {
+      const onChange = vi.fn();
+      const {rerender} = render(
+        <Fixture min={T('08:00')} onChange={onChange} />,
+      );
+      const input = type('07:00');
+      fireEvent.blur(input);
+
+      rerender(<Fixture min={T('06:00')} onChange={onChange} />);
+      expect(onChange).toHaveBeenLastCalledWith(T('07:00'));
+      expect(input).toHaveValue('07:00');
+      expect(input).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('is replaced by a new value and dropped when read-only', () => {
+      const props = {label: 'Start', min: T('08:00'), onChange: () => {}};
+      const {rerender} = render(<TimeInput {...props} value={null} />);
+      const input = type('07:00');
+      fireEvent.blur(input);
+      rerender(<TimeInput {...props} value={T('09:00')} />);
+      expect(input).toHaveValue('09:00');
+
+      type('07:00');
+      rerender(<TimeInput {...props} isReadOnly value={null} />);
+      expect(input).toHaveValue('');
+    });
+
+    it('checks a pasted time', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(<Fixture min={T('08:00')} onChange={onChange} />);
+      const input = screen.getByLabelText('Start');
+
+      await user.click(input);
+      await user.paste('7:00 AM');
+      expect(input).toHaveValue('07:00');
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
+
+      await user.tab();
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('keeps the entry when the parent applies an earlier time late', () => {
+      const props = {label: 'Start', min: T('08:00'), onChange: () => {}};
+      const {rerender} = render(<TimeInput {...props} value={null} />);
+      const input = type('07:00');
+      rerender(<TimeInput {...props} value={T('09:00')} />);
+      expect(input).toHaveValue('07:00');
+    });
+
+    it.each([true, false])(
+      'accepts what the picker offers for a min with a fraction of a second (hasSeconds: %s)',
+      async hasSeconds => {
+        const user = userEvent.setup();
+        const onChange = vi.fn();
+        render(
+          <Fixture
+            hasSeconds={hasSeconds}
+            initialValue={T('09:00')}
+            min={T('08:00:00.5')}
+            onChange={onChange}
+          />,
+        );
+        await user.click(screen.getByRole('button', {name: 'Choose Start'}));
+        const hours = within(
+          screen.getByRole('listbox', {hidden: true, name: 'Hours'}),
+        );
+        await user.click(hours.getByRole('option', {hidden: true, name: '08'}));
+        expect(onChange).toHaveBeenCalled();
+        expect(onChange).not.toHaveBeenCalledWith(null);
+      },
+    );
+
+    it('shows an app error in place of its own', () => {
+      render(
+        <Fixture
+          min={T('08:00')}
+          status={{message: 'From the app', type: 'error'}}
+        />,
+      );
+      const input = type('07:00');
+      fireEvent.blur(input);
+      expect(input).toHaveAccessibleDescription('From the app');
+    });
   });
 
   it('disables the input when isDisabled is true', () => {

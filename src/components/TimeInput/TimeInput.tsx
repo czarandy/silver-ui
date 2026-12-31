@@ -28,6 +28,7 @@ import {Popover} from 'components/Popover';
 import {timeInputRecipe} from 'components/TimeInput/TimeInput.recipe';
 import useMergeRefs from 'hooks/useMergeRefs';
 import {TimePickerPanel} from 'internal/TimePickerPanel';
+import {getCachedDateTimeFormat} from 'internal/dateTimeFormat';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {parseTimeInput} from 'internal/parseTimeInput';
 import {
@@ -36,6 +37,8 @@ import {
 } from 'internal/readOnlyInteraction';
 import {Temporal} from 'internal/temporal';
 import {roundTimeBound} from 'internal/time';
+import {useAfterPress} from 'internal/useAfterPress';
+import useLatest from 'internal/useLatest';
 import {cx} from 'utils/cx';
 
 const styles = timeInputRecipe();
@@ -130,7 +133,8 @@ export type TimeInputProps = {
    */
   onBlur?: (event: FocusEvent<HTMLInputElement>) => void;
   /**
-   * Called when the time value changes.
+   * Called when the time changes, including while typing. Called with `null`
+   * when the time is emptied, incomplete, or outside `min` and `max`.
    */
   onChange: (value: PlainTime | null) => void;
   /**
@@ -152,7 +156,8 @@ export type TimeInputProps = {
    */
   size?: InputSize;
   /**
-   * Validation status displayed below the input.
+   * Validation status displayed below the input. An `error` status replaces the
+   * field's own error for a time that is incomplete or outside `min` and `max`.
    */
   status?: InputStatus;
   /**
@@ -193,6 +198,51 @@ function fromInputString(value: string): PlainTime | null {
 }
 
 /**
+ * Returns why a time (null if incomplete) isn't allowed, or null if it is. A
+ * `min` later than `max` allows an overnight range.
+ */
+function getTimeError(
+  time: PlainTime | null,
+  {
+    hasSeconds,
+    max,
+    min,
+  }: {hasSeconds: boolean; max?: PlainTime; min?: PlainTime},
+): string | null {
+  if (time == null) {
+    return 'Enter a complete time';
+  }
+  const lower = min == null ? null : roundTimeBound(min, 'min', hasSeconds);
+  const upper = max == null ? null : roundTimeBound(max, 'max', hasSeconds);
+  const isAfterLower =
+    lower == null || Temporal.PlainTime.compare(time, lower) >= 0;
+  const isBeforeUpper =
+    upper == null || Temporal.PlainTime.compare(time, upper) <= 0;
+  const isOvernight =
+    min != null && max != null && Temporal.PlainTime.compare(min, max) > 0;
+  if (
+    isOvernight ? isAfterLower || isBeforeUpper : isAfterLower && isBeforeUpper
+  ) {
+    return null;
+  }
+
+  const format = (bound: PlainTime): string =>
+    getCachedDateTimeFormat({
+      hour: 'numeric',
+      minute: '2-digit',
+      ...(hasSeconds ? {second: '2-digit'} : undefined),
+    }).format(bound);
+  if (lower != null && upper != null) {
+    return `Choose a time between ${format(lower)} and ${format(upper)}`;
+  }
+  return lower != null
+    ? `Choose a time at or after ${format(lower)}`
+    : upper != null
+      ? `Choose a time at or before ${format(upper)}`
+      : null;
+}
+
+/**
  * Editable time field with a clock-triggered column picker and optional seconds.
  * Picker selections apply immediately; Done just closes the picker.
  * Pasting a complete time such as "14:30" or "2:30 PM" sets the value; any
@@ -219,7 +269,7 @@ export function TimeInput({
   isLoading = false,
   isReadOnly: isReadOnlyFromProps = false,
   htmlName,
-  status,
+  status: statusFromProps,
   labelEnd,
   labelIcon,
   labelTooltip,
@@ -234,8 +284,6 @@ export function TimeInput({
   const descriptionID = isNonEmptyReactNode(description)
     ? `${inputId}-description`
     : undefined;
-  const statusMessageID = getStatusMessageID(inputId, status);
-  const describedBy = getDescribedBy(descriptionID, statusMessageID);
   const inputRef = useRef<HTMLInputElement>(null);
   const pickerTriggerRef = useRef<HTMLButtonElement>(null);
   const fieldset = useFieldset();
@@ -247,11 +295,76 @@ export function TimeInput({
     setIsOpen(false);
   }
 
+  // The time picker ignores fractions of a second, so round them off for all.
+  const bounds = {
+    hasSeconds,
+    max: max == null ? undefined : roundTimeBound(max, 'max', true),
+    min: min == null ? undefined : roundTimeBound(min, 'min', true),
+  };
+
+  // A typed time that isn't allowed: outside the bounds, or null for one that
+  // is incomplete. Once finished (blur or Enter) it stays, with an error, until
+  // corrected.
+  const [rejected, setRejected] = useState<{
+    isFinished: boolean;
+    time: PlainTime | null;
+  } | null>(null);
+  if (isReadOnly && rejected != null) {
+    setRejected(null);
+  }
+  // A new time from the parent replaces a rejected one.
+  const valueKey = value?.toString();
+  const [previousValueKey, setPreviousValueKey] = useState(valueKey);
+  if (valueKey !== previousValueKey) {
+    setPreviousValueKey(valueKey);
+    if (rejected?.isFinished === true && value != null) {
+      setRejected(null);
+    }
+  }
+
   useEffect(() => {
     if (isDisabled || isReadOnly) {
       inputRef.current?.blur();
     }
   }, [isDisabled, isReadOnly]);
+
+  const timeError =
+    rejected?.isFinished === true ? getTimeError(rejected.time, bounds) : null;
+  const status: InputStatus | undefined =
+    timeError != null && statusFromProps?.type !== 'error'
+      ? {message: timeError, type: 'error'}
+      : statusFromProps;
+  const statusMessageID = getStatusMessageID(inputId, status);
+  const describedBy = getDescribedBy(descriptionID, statusMessageID);
+
+  // The browser reports a partly typed time as an empty value.
+  const isIncomplete = (): boolean =>
+    inputRef.current?.validity.badInput === true;
+
+  const handleChange = (time: PlainTime | null): void => {
+    const isAllowed =
+      time == null ? !isIncomplete() : getTimeError(time, bounds) == null;
+    if (isAllowed) {
+      setRejected(null);
+      onChange(time);
+      return;
+    }
+    // An error already shown stays until the time is emptied or allowed.
+    setRejected({isFinished: rejected?.isFinished === true, time});
+    if (rejected == null) {
+      onChange(null);
+    }
+  };
+  const handleChangeRef = useLatest(handleChange);
+
+  // New bounds can allow a rejected time. Its error goes away, so report it.
+  const rejectedRef = useLatest(rejected);
+  const isNewlyAllowed = rejected?.isFinished === true && timeError == null;
+  useEffect(() => {
+    if (isNewlyAllowed) {
+      handleChangeRef.current(rejectedRef.current?.time ?? null);
+    }
+  }, [handleChangeRef, isNewlyAllowed, rejectedRef]);
 
   // Browsers don't paste into time inputs themselves. Listen on the document
   // because Firefox fires the event on the body, not on the focused input.
@@ -264,12 +377,26 @@ export function TimeInput({
       if (time != null) {
         event.preventDefault();
         // Don't report seconds that the field can't show.
-        onChange(hasSeconds ? time : time.with({second: 0}));
+        handleChangeRef.current(hasSeconds ? time : time.with({second: 0}));
       }
     };
     document.addEventListener('paste', handlePaste);
     return () => document.removeEventListener('paste', handlePaste);
-  }, [hasSeconds, onChange]);
+  }, [handleChangeRef, hasSeconds]);
+
+  const afterPress = useAfterPress();
+  const finishEntry = (): void => {
+    // The error message moves what is below the field.
+    afterPress(() => {
+      if (isIncomplete()) {
+        setRejected({isFinished: true, time: null});
+      } else {
+        setRejected(current =>
+          current?.time == null ? null : {...current, isFinished: true},
+        );
+      }
+    });
+  };
 
   const necessity = getNecessity(isOptional, isRequired);
 
@@ -311,9 +438,9 @@ export function TimeInput({
             isOpen ? (
               <TimePickerPanel
                 hasSeconds={hasSeconds}
-                max={max}
-                min={min}
-                onChange={onChange}
+                max={bounds.max}
+                min={bounds.min}
+                onChange={handleChange}
                 onDone={() => {
                   setIsOpen(false);
                   pickerTriggerRef.current?.focus();
@@ -359,30 +486,49 @@ export function TimeInput({
             hasSeconds,
           )}
           name={htmlName}
-          onBlur={onBlur}
+          onBlur={event => {
+            finishEntry();
+            onBlur?.(event);
+          }}
           onChange={event => {
             if (!isReadOnly) {
-              onChange(fromInputString(event.target.value));
+              handleChange(fromInputString(event.target.value));
             }
           }}
           onFocus={onFocus}
+          onKeyDown={event => {
+            if (event.key === 'Enter') {
+              finishEntry();
+            }
+          }}
+          onKeyUp={() => {
+            // Emptying a partly typed time fires no other event.
+            if (rejected?.time === null && !isIncomplete()) {
+              setRejected(null);
+            }
+          }}
           placeholder={placeholder}
           readOnly={isReadOnly}
           ref={mergedRef}
           step={step ?? (hasSeconds ? 1 : 60)}
           tabIndex={isReadOnly ? -1 : undefined}
           type="time"
-          value={toInputString(value, hasSeconds)}
+          value={toInputString(rejected?.time ?? value, hasSeconds)}
         />
         <InputEndContent
           clear={
             hasClear === true && !isDisabled && !isReadOnly
               ? {
                   label,
-                  isVisible: value != null,
+                  isVisible: value != null || rejected != null,
                   onClick: () => {
+                    setRejected(null);
                     onChange(null);
-                    inputRef.current?.focus();
+                    if (inputRef.current != null) {
+                      // React sees a partly typed time as already empty.
+                      inputRef.current.value = '';
+                      inputRef.current.focus();
+                    }
                   },
                 }
               : undefined

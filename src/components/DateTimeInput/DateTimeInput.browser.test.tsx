@@ -1,0 +1,35 @@
+import {act, render, screen, waitFor} from '@testing-library/react';
+import {useState} from 'react';
+import {expect, it} from 'vitest';
+import {userEvent} from 'vitest/browser';
+import {
+  DateTimeInput,
+  type PlainDateTime,
+} from 'components/DateTimeInput/DateTimeInput';
+
+// Real browser: jsdom can't hold a partly typed time.
+it('keeps an incomplete time instead of filling in the current time', async () => {
+  function Fixture(): React.JSX.Element {
+    const [value, setValue] = useState<PlainDateTime | null>(null);
+    return (
+      <>
+        <DateTimeInput label="Meeting" onChange={setValue} value={value} />
+        <output aria-label="Value">{value?.toString() ?? 'none'}</output>
+      </>
+    );
+  }
+  render(<Fixture />);
+  const timeInput = screen.getByLabelText<HTMLInputElement>('Meeting time');
+  act(() => timeInput.focus());
+  await userEvent.keyboard('09');
+  const dateInput = screen.getByLabelText('Meeting date');
+  await userEvent.fill(dateInput, '2026-05-21');
+  await userEvent.keyboard('{Enter}');
+
+  expect(screen.getByLabelText('Value')).toHaveTextContent('none');
+  expect(dateInput).toHaveValue('May 21, 2026');
+  expect(timeInput.validity.badInput).toBe(true);
+  await waitFor(() =>
+    expect(timeInput).toHaveAccessibleDescription('Enter a complete time'),
+  );
+});

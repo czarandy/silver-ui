@@ -176,6 +176,18 @@ export const QuarterHourPicker: Story = {
   },
 };
 
+export const RejectedEntry: Story = {
+  args: {
+    description: 'Type a time before 8 AM and press Enter.',
+    max: time('18:00'),
+    min: time('08:00'),
+  },
+  render: (args: TimeInputProps) => {
+    const [value, setValue] = useState<PlainTime | null>(TIME_0900);
+    return <TimeInput {...args} onChange={setValue} value={value} />;
+  },
+};
+
 export const Overnight: Story = {
   args: {
     min: time('22:00'),
