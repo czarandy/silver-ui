@@ -135,7 +135,7 @@ describe('TagsInput at maxEntries', () => {
   });
 });
 
-describe('TagsInput with a closed unfocusedLayer', () => {
+describe('Collapsed TagsInput', () => {
   function renderField(
     props: Partial<TagsInputProps> = {},
     value: SearchableItem[] = [],
@@ -286,4 +286,32 @@ describe('TagsInput with a closed unfocusedLayer', () => {
       ).toBe(input);
     },
   );
+
+  it('moves focus through an unfocusedInline field with Tab', async () => {
+    const onFocus = vi.fn();
+    const {after, before, input} = renderField(
+      {onFocus, tagOverflowBehavior: 'unfocusedInline'},
+      people,
+    );
+
+    await userEvent.click(before);
+    await userEvent.tab();
+    expect(input).toHaveFocus();
+    expect(onFocus).toHaveBeenCalledOnce();
+
+    await userEvent.tab();
+    expect(after).toHaveFocus();
+
+    // The expanded tags come before the input.
+    await userEvent.tab({shift: true});
+    expect(input).toHaveFocus();
+    for (const {label} of [...people].reverse()) {
+      await userEvent.tab({shift: true});
+      expect(
+        screen.getByRole('button', {name: `Remove ${label}`}),
+      ).toHaveFocus();
+    }
+    await userEvent.tab({shift: true});
+    expect(before).toHaveFocus();
+  });
 });

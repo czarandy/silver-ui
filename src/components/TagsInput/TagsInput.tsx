@@ -689,6 +689,8 @@ export function TagsInput<T extends SearchableItem>({
       // toolbar moves focus to the field instead.
       data-silver-toolbar-skip
       gap={1}
+      // Focusing a tag expands the field, which replaces the tag.
+      onFocus={focusInput}
       // Focusing the pressed tag would expand the field, which replaces the tag
       // before its click. The click expands the field instead.
       onMouseDown={event => event.preventDefault()}
