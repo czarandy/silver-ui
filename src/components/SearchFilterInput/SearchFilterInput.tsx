@@ -3,6 +3,7 @@
 import {Search} from 'lucide-react';
 import {
   useCallback,
+  useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -41,8 +42,10 @@ import {
   type TagsInputOverflowBehavior,
 } from 'components/TagsInput';
 import {Text} from 'components/Text';
+import useAnnounce from 'hooks/useAnnounce';
 import type {ComponentSize} from 'internal/SizeContext';
 import {useResolvedSize} from 'internal/SizeContext';
+import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {css} from 'styled-system/css';
 
 export type SearchFilterInputSize = ComponentSize;
@@ -153,7 +156,8 @@ export interface SearchFilterInputProps {
    */
   ref?: Ref<HTMLDivElement>;
   /**
-   * Result count displayed at end of row.
+   * Result count displayed at end of row. Changes to it are announced to
+   * screen readers.
    */
   resultCount?: number | string;
   /**
@@ -543,20 +547,32 @@ export function SearchFilterInput({
       />
     );
 
-  const resultCountNode =
-    resultCount == null ? null : (
-      <Text
-        as="span"
-        className={styles.resultCount}
-        color="secondary"
-        type="supporting">
-        {typeof resultCount === 'number'
-          ? `${new Intl.NumberFormat().format(resultCount)} ${
-              resultCount === 1 ? 'result' : 'results'
-            }`
-          : resultCount}
-      </Text>
-    );
+  const resultCountText =
+    typeof resultCount === 'number'
+      ? `${new Intl.NumberFormat().format(resultCount)} ${
+          resultCount === 1 ? 'result' : 'results'
+        }`
+      : resultCount;
+  const {announce, announcer} = useAnnounce();
+  const previousResultCountTextRef = useRef(resultCountText);
+  useEffect(() => {
+    if (previousResultCountTextRef.current === resultCountText) {
+      return;
+    }
+    previousResultCountTextRef.current = resultCountText;
+    // A removed count empties the live region.
+    announce(resultCountText ?? '');
+  }, [announce, resultCountText]);
+
+  const resultCountNode = isNonEmptyReactNode(resultCountText) ? (
+    <Text
+      as="span"
+      className={styles.resultCount}
+      color="secondary"
+      type="supporting">
+      {resultCountText}
+    </Text>
+  ) : null;
 
   return (
     <>
@@ -611,6 +627,7 @@ export function SearchFilterInput({
           tagOverflowBehavior={tagOverflowBehavior}
           value={tagsInputValue}
         />
+        {announcer}
       </div>
       <Popover
         anchorRef={rootRef}
