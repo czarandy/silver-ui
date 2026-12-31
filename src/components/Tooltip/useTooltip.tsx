@@ -36,10 +36,6 @@ export interface UseTooltipOptions {
 }
 
 export interface TooltipRenderProps extends ContextRenderProps {
-  /**
-   * Inline styles applied to the tooltip content area. Set `maxWidth` to change
-   * how wide the content can grow before it wraps.
-   */
   contentStyle?: CSSProperties;
 }
 
