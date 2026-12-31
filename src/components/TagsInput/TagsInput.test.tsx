@@ -733,7 +733,7 @@ describe('TagsInput', () => {
     expect(screen.getByRole('combobox', {name: 'Team'})).toBeDisabled();
   });
 
-  it('hides input when maxEntries is reached', () => {
+  it('keeps the input focusable but not editable at maxEntries', () => {
     render(
       <TagsInput
         label="Team"
@@ -744,8 +744,87 @@ describe('TagsInput', () => {
       />,
     );
 
-    expect(screen.getByRole('combobox', {name: 'Team'})).toBeDisabled();
+    const input = screen.getByRole('combobox', {name: 'Team'});
+    expect(input).toBeEnabled();
+    expect(input).toHaveAttribute('readonly');
   });
+
+  it.each([
+    [1, 'Added Ada Lovelace. Limit of 1 reached.'],
+    [2, 'Added Ada Lovelace'],
+  ])(
+    'announces the limit only when the added tag reaches maxEntries (%i)',
+    async (maxEntries, message) => {
+      const user = userEvent.setup();
+      render(
+        <TagsInput
+          hasEntriesOnFocus
+          label="Team"
+          maxEntries={maxEntries}
+          onChange={() => {}}
+          searchSource={createStaticSearchSource(items)}
+          value={[]}
+        />,
+      );
+
+      await user.click(screen.getByRole('combobox', {name: 'Team'}));
+      await user.click(await screen.findByText('Ada Lovelace'));
+
+      expect(await screen.findByText(message)).toHaveAttribute(
+        'aria-live',
+        'polite',
+      );
+    },
+  );
+
+  it('announces the limit when a created tag reaches maxEntries', async () => {
+    const user = userEvent.setup();
+    render(
+      <TagsInput
+        hasCreate
+        label="Team"
+        maxEntries={1}
+        onChange={() => {}}
+        searchSource={emptySource}
+        value={[]}
+      />,
+    );
+
+    await user.type(screen.getByRole('combobox', {name: 'Team'}), 'new');
+    await user.click(await screen.findByText('Create "new"'));
+
+    expect(
+      await screen.findByText('Added new. Limit of 1 reached.'),
+    ).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it.each([
+    ['Remove Grace Hopper', [items[0]]],
+    ['Clear Team', []],
+  ])(
+    'makes room with the "%s" button at maxEntries',
+    async (name, expected) => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <TagsInput
+          hasClear
+          label="Team"
+          maxEntries={2}
+          onChange={onChange}
+          searchSource={emptySource}
+          value={[items[0], items[1]]}
+        />,
+      );
+
+      await user.click(screen.getByRole('button', {name}));
+
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(
+        expected,
+        expect.anything(),
+      );
+    },
+  );
 
   it('shows create option for free-text when hasCreate is true', async () => {
     const user = userEvent.setup();
@@ -1333,7 +1412,7 @@ describe('TagsInput', () => {
     },
   );
 
-  it('does not open a layer that could not close when clicked at maxEntries', async () => {
+  it('opens a layer that closes on blur when clicked at maxEntries', async () => {
     const user = userEvent.setup();
     render(
       <TagsInput
@@ -1349,11 +1428,16 @@ describe('TagsInput', () => {
 
     // The first copy is the hidden one OverflowList measures.
     await user.click(screen.getAllByTestId('tag')[1]);
-    await act(async () => {
-      await tick();
-    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole('combobox', {name: 'Team', hidden: true}),
+      ).toHaveFocus(),
+    );
+    expect(showPopover).toHaveBeenCalled();
+    hidePopover.mockClear();
 
-    expect(showPopover).not.toHaveBeenCalled();
+    await user.tab();
+    expect(hidePopover).toHaveBeenCalled();
   });
 
   it('re-bootstraps results after selecting an item with hasEntriesOnFocus', async () => {

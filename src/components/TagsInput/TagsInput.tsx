@@ -232,7 +232,8 @@ export type TagsInputProps<T extends SearchableItem = SearchableItem> = {
    */
   labelTooltip?: ReactNode;
   /**
-   * Maximum number of selected tags.
+   * Maximum number of selected tags. Once reached, no more can be added, but
+   * the input can still be focused and tags can still be removed.
    */
   maxEntries?: number;
   /**
@@ -563,6 +564,19 @@ export function TagsInput<T extends SearchableItem>({
     [isFocusInTagsInput, isLayerMode, layer, onFocus],
   );
 
+  const addItem = useCallback(
+    (item: T, type: 'add' | 'create') => {
+      const nextValue = [...valueRef.current, item];
+      onChangeRef.current(nextValue, {item, type});
+      announce(
+        maxEntries != null && nextValue.length >= maxEntries
+          ? `Added ${item.label}. Limit of ${maxEntries} reached.`
+          : `Added ${item.label}`,
+      );
+    },
+    [announce, maxEntries],
+  );
+
   const queryValueRef = useLatest(queryValue);
   const createItemOnBlurRef = useLatest(createItemOnBlur);
   const onQueryChangeRef = useLatest(onQueryChange);
@@ -581,12 +595,8 @@ export function TagsInput<T extends SearchableItem>({
     if (isDuplicate(createdItem)) {
       return;
     }
-    onChangeRef.current([...valueRef.current, createdItem], {
-      item: createdItem,
-      type: 'create',
-    });
-    announce(`Added ${createdItem.label}`);
-  }, [announce, isDuplicate]);
+    addItem(createdItem, 'create');
+  }, [addItem, isDuplicate]);
 
   const handleBlur = useCallback(
     (event: FocusEvent<HTMLDivElement>) => {
@@ -623,10 +633,8 @@ export function TagsInput<T extends SearchableItem>({
             event.target instanceof Node &&
             pressedElement.contains(event.target)
           ) {
-            // The input is in the layer, so it can't take focus until shown. At
-            // `maxEntries` it is disabled, and without focus in the layer no
-            // blur would ever close it.
-            if (isLayerMode && !isAtMaxRef.current) {
+            // The input is in the layer, so it can't take focus until shown.
+            if (isLayerMode) {
               layer.show();
               setIsFocusedWithin(true);
             }
@@ -737,7 +745,8 @@ export function TagsInput<T extends SearchableItem>({
         hasEntriesOnFocus={hasEntriesOnFocus}
         hasReopenOnSelect={hasEntriesOnFocus}
         inputId={inputId}
-        isDisabled={isDisabled || isAtMax}
+        isDisabled={isDisabled}
+        isEntryDisabled={isAtMax}
         isReadOnly={isReadOnly}
         maxMenuItems={maxMenuItems}
         onChange={item => {
@@ -757,25 +766,20 @@ export function TagsInput<T extends SearchableItem>({
             if (createdItem == null || isDuplicate(createdItem)) {
               return;
             }
-            onChangeRef.current([...valueRef.current, createdItem], {
-              item: createdItem,
-              type: 'create',
-            });
-            announce(`Added ${rawValue}`);
+            addItem(createdItem, 'create');
             return;
           }
-          onChangeRef.current([...valueRef.current, item], {
-            item,
-            type: 'add',
-          });
-          announce(`Added ${item.label}`);
+          addItem(item, 'add');
         }}
         onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
           if (
             event.key === 'Backspace' &&
-            event.currentTarget.value === '' &&
+            (isAtMax || event.currentTarget.value === '') &&
             valueRef.current.length > 0
           ) {
+            // At `maxEntries` the input can still hold unsent text. Removing the
+            // tag makes it editable before the browser would delete from it.
+            event.preventDefault();
             const item = valueRef.current[valueRef.current.length - 1];
             removeItem(item);
           }
@@ -810,8 +814,8 @@ export function TagsInput<T extends SearchableItem>({
                       },
                     );
                     announce('Cleared tags');
-                    // At `maxEntries` the input stays disabled until the cleared
-                    // value renders.
+                    // At `maxEntries` the menu can't open until the cleared value
+                    // renders.
                     requestAnimationFrame(() => inputRef.current?.focus());
                   },
                 }
