@@ -1259,6 +1259,24 @@ describe('SearchFilterInput interactions', () => {
     value: {type: 'string', value: 'John'},
   } as const;
 
+  it('names the edit popover after the input', async () => {
+    const user = userEvent.setup();
+    render(
+      <SearchFilterInput
+        config={config}
+        filters={[nameFilter]}
+        label="Filter people"
+        onChange={() => {}}
+      />,
+    );
+
+    await user.click(screen.getByText(/Name/));
+
+    expect(
+      screen.getByRole('dialog', {name: 'Filter people'}),
+    ).toBeInTheDocument();
+  });
+
   it('positions the edit popover below the input', async () => {
     const user = userEvent.setup();
     render(

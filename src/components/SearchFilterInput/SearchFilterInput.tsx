@@ -622,6 +622,7 @@ export function SearchFilterInput({
         // The anchor only positions the editor; its buttons are not triggers.
         isEnabled={false}
         isOpen={popoverState.type !== 'idle'}
+        label={label}
         onOpenChange={isOpen => {
           // Also called after we close the editor, when the state is already
           // idle. Otherwise Escape was pressed while focus was outside it.

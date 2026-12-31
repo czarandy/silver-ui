@@ -294,6 +294,20 @@ export function usePopover({
     };
   }, [contentRef, focusFirst, initialFocusRef, hasAutoFocus, layer.isOpen]);
 
+  const isUnnamedDialog =
+    role === 'dialog' && !hasCloseButton && !label?.trim() && !ariaLabelledby;
+  useEffect(() => {
+    if (
+      process.env.NODE_ENV !== 'production' &&
+      layer.isOpen &&
+      isUnnamedDialog
+    ) {
+      console.warn(
+        'usePopover: the open dialog has no accessible name. Pass `label`.',
+      );
+    }
+  }, [isUnnamedDialog, layer.isOpen]);
+
   const show = useCallback(
     (options?: {isAutoFocusSkipped?: boolean}) => {
       if (isDismissingRef.current) {

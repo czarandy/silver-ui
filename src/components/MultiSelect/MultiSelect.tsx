@@ -412,6 +412,7 @@ export function MultiSelect({
   } = usePopover({
     hasAutoFocus: hasSearch,
     hasCloseButton: false,
+    label,
   });
 
   const {

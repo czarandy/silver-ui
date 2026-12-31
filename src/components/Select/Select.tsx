@@ -360,6 +360,7 @@ export function BaseSelect<TAuxiliaryData = unknown>({
   } = usePopover({
     hasAutoFocus: hasSearch,
     hasCloseButton: false,
+    label,
   });
 
   const {

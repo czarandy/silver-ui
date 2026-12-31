@@ -636,6 +636,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
         // The anchor only positions the list; its buttons are not triggers.
         isEnabled={false}
         isOpen={isOpen}
+        label="Search results"
         onOpenChange={setOpen}
       />
     </>
