@@ -475,8 +475,7 @@ export function SearchFilterInputEditPopover({
   const isSaveDisabled =
     partialFilter.operator == null || partialFilter.value == null;
 
-  const handleSave = () => {
-    const {field, operator, value} = latestFilterRef.current;
+  const save = ({field, operator, value}: PartialFilter) => {
     if (operator != null && value != null) {
       onSave({field, operator, value});
     }
@@ -533,7 +532,7 @@ export function SearchFilterInputEditPopover({
             <Button
               isDisabled={isSaveDisabled}
               label={saveButtonLabel}
-              onClick={handleSave}
+              onClick={() => save(partialFilter)}
               size="sm"
               variant="primary"
             />
@@ -559,7 +558,7 @@ export function SearchFilterInputEditPopover({
             // does), so apply that change before reading the filter to save.
             // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the save must read the committed value
             flushSync(() => {});
-            handleSave();
+            save(latestFilterRef.current);
           }
         } else if (event.key === 'Escape' && isTopLayer()) {
           event.preventDefault();
@@ -601,16 +600,8 @@ export function SearchFilterInputEditPopover({
                   onChange={(value, shouldSave) => {
                     const updated = {...partialFilter, value};
                     setPartialFilter(updated);
-                    if (
-                      shouldSave === true &&
-                      updated.operator != null &&
-                      value != null
-                    ) {
-                      onSave({
-                        field: updated.field,
-                        operator: updated.operator,
-                        value,
-                      });
+                    if (shouldSave === true) {
+                      save(updated);
                     }
                   }}
                   operatorValue={operatorValue}

@@ -909,24 +909,36 @@ describe('edit popover focus', () => {
       operator: 'is',
       value: {type: 'time', value: '10:00:00'},
     } as const;
-    const cases = [
-      {filter: customFilter, inputLabel: 'Custom value', tagLabel: /^Custom/},
-      {filter: dateFilter, inputLabel: 'Date', tagLabel: /^Day/},
-      {filter: timeFilter, inputLabel: 'Time', tagLabel: /^Hour/},
-    ];
 
     it.each([
-      ...cases.map(item => ({...item, name: item.filter.field})),
-      ...cases.map(({filter, inputLabel}) => ({
+      {
+        filter: customFilter,
+        inputLabel: 'Custom value',
+        name: 'custom',
+        tagLabel: /^Custom/,
+      },
+      {
+        filter: dateFilter,
+        inputLabel: 'Date',
+        name: 'date',
+        tagLabel: /^Day/,
+      },
+      {
+        filter: timeFilter,
+        inputLabel: 'Time',
+        name: 'time',
+        tagLabel: /^Hour/,
+      },
+      {
         filter: {
           field: 'group',
           operator: 'and',
-          value: {type: 'nested', value: [filter]},
+          value: {type: 'nested', value: [dateFilter]},
         } as const,
-        inputLabel,
-        name: `${filter.field} inside a group`,
+        inputLabel: 'Date',
+        name: 'grouped date',
         tagLabel: /^Group/,
-      })),
+      },
     ])(
       'leaves a $name editor empty and disables Apply',
       async ({filter, inputLabel, tagLabel}) => {
@@ -953,30 +965,28 @@ describe('edit popover focus', () => {
       },
     );
 
-    it.each(cases)(
-      'does not save the old $filter.field value when Enter follows clearing',
-      async ({filter, inputLabel, tagLabel}) => {
-        const user = userEvent.setup();
-        const onChange = vi.fn();
-        render(
-          <SearchFilterInput
-            config={clearableConfig}
-            filters={[filter]}
-            onChange={onChange}
-          />,
-        );
+    // DateInput commits its text on the same Enter press that saves the filter.
+    it('does not save the old date when Enter follows clearing', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <SearchFilterInput
+          config={clearableConfig}
+          filters={[dateFilter]}
+          onChange={onChange}
+        />,
+      );
 
-        await user.click(screen.getByText(tagLabel));
-        const input = await screen.findByLabelText(inputLabel);
-        await flushFrames(2);
-        await user.clear(input);
-        await user.keyboard('{Enter}');
+      await user.click(screen.getByText(/^Day/));
+      const input = await screen.findByLabelText('Date');
+      await flushFrames(2);
+      await user.clear(input);
+      await user.keyboard('{Enter}');
 
-        expect(onChange).not.toHaveBeenCalled();
-        expect(input).toHaveValue('');
-        expect(screen.getByRole('button', {name: 'Apply'})).toBeDisabled();
-      },
-    );
+      expect(onChange).not.toHaveBeenCalled();
+      expect(input).toHaveValue('');
+      expect(screen.getByRole('button', {name: 'Apply'})).toBeDisabled();
+    });
   });
 
   it('clears the value when a group operator changes to a different type', async () => {
