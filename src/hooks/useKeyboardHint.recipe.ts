@@ -6,9 +6,8 @@ export const keyboardHintRecipe = sva({
     /**
      * The popover element itself. It carries only the fade, for two reasons:
      *
-     * - No `display`. The UA stylesheet hides a closed popover with
-     *   `display: none`, and an author `display` here would win on cascade
-     *   origin and pin the hint permanently open.
+     * - No `display`. `useLayer` hides the closed layer with `display: none`
+     *   and the browser shows the open one.
      * - No surface. `useLayer` resets the layer in Panda's lower-precedence
      *   recipe layer, so a utility surface could safely override it. The
      *   visible surface still lives on `content` to keep it separate from this

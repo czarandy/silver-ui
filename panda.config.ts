@@ -138,6 +138,10 @@ export default defineConfig({
             borderColor: 'transparent',
             overflow: 'visible',
             bg: 'transparent',
+            // The browser's own rule for closed popovers loses to any app rule
+            // that sets `display`, such as `.row > * {display: flex}`.
+            // `!important` because unlayered app rules outrank this recipe.
+            '&:not(:popover-open)': {display: 'none !important'},
             ...inheritanceResetStyles,
           },
         }),
