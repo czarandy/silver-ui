@@ -683,6 +683,9 @@ export function TagsInput<T extends SearchableItem>({
   const truncatedTokens = (
     <OverflowList
       behavior="observeParent"
+      // Focusing a collapsed tag expands the field, which replaces the tag, so a
+      // toolbar moves focus to the field instead.
+      data-silver-toolbar-skip
       gap={1}
       // Focusing the pressed tag would expand the field, which replaces the tag
       // before its click. The click expands the field instead.

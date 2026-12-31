@@ -97,7 +97,7 @@ export interface ToolbarProps {
  * child's popover (an open DropdownMenu's items are not toolbar items — but
  * a popover *around* the whole toolbar does not disqualify anything). A
  * focusable element that wraps other items (a tablist or radiogroup
- * container) is not itself an item; its controls are.
+ * container) is not itself an item; its controls are, unless they are skipped.
  */
 function getFocusableItems(
   container: HTMLElement | null,
@@ -119,18 +119,21 @@ function getFocusableItems(
   });
   return candidates.filter(
     element =>
-      !candidates.some(other => other !== element && element.contains(other)),
+      !candidates.some(
+        other =>
+          other !== element && element.contains(other) && !isSkipped(other),
+      ),
   );
 }
 
 /**
- * Whether a child has opted the element out of keyboard navigation, such as
- * the input AutocompleteInput hides while its tag is shown, or NumberInput's
- * stepper buttons. `tabindex="-1"` can't signal this, because the toolbar sets
- * it on its own inactive items.
+ * Whether a child has opted the element, or an element around it, out of
+ * keyboard navigation, such as the input AutocompleteInput hides while its tag
+ * is shown, or the copies OverflowList measures. `tabindex="-1"` can't signal
+ * this, because the toolbar sets it on its own inactive items.
  */
 function isSkipped(element: HTMLElement): boolean {
-  return element.hasAttribute('data-silver-toolbar-skip');
+  return element.closest('[data-silver-toolbar-skip]') != null;
 }
 
 /**

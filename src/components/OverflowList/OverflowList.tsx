@@ -272,6 +272,7 @@ export function OverflowList({
       <div
         aria-hidden="true"
         className={classes.measure}
+        data-silver-toolbar-skip
         data-testid={dataTestId == null ? undefined : `${dataTestId}-measure`}
         inert
         ref={measureRefCallback}>

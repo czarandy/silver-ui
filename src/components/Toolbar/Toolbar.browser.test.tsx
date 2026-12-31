@@ -2,8 +2,11 @@ import {act, render, screen, waitFor} from '@testing-library/react';
 import {StrictMode} from 'react';
 import {describe, expect, it} from 'vitest';
 import {userEvent} from 'vitest/browser';
+import {createStaticSearchSource} from 'components/AutocompleteInput';
 import {Button} from 'components/Button';
 import {HoverCard} from 'components/HoverCard';
+import {OverflowList} from 'components/OverflowList';
+import {TagsInput} from 'components/TagsInput';
 import {Toolbar} from 'components/Toolbar';
 import {Tooltip} from 'components/Tooltip';
 
@@ -102,6 +105,94 @@ describe('Toolbar hover layers', () => {
         await userEvent.keyboard('{ArrowLeft}');
       });
       await waitFor(() => expect(content).not.toBeVisible());
+    },
+  );
+});
+
+describe('Toolbar with an OverflowList', () => {
+  async function press(keys: string): Promise<void> {
+    // eslint-disable-next-line testing-library/no-unnecessary-act -- Native keys update React state.
+    await act(async () => {
+      await userEvent.keyboard(keys);
+    });
+  }
+  const button = (name: string) => screen.getByRole('button', {name});
+
+  it('moves through the visible items with arrow keys', async () => {
+    render(
+      <Toolbar
+        label="Actions"
+        startContent={
+          <>
+            <Button label="One" />
+            <OverflowList
+              overflowRenderer={items => `+${items.length}`}
+              style={{width: 300}}>
+              <Button label="A" />
+              <Button label="B" />
+            </OverflowList>
+            <Button label="Two" />
+          </>
+        }
+      />,
+    );
+
+    await press('{Tab}');
+    expect(button('One')).toHaveFocus();
+    for (const name of ['A', 'B', 'Two']) {
+      await press('{ArrowRight}');
+      expect(button(name)).toHaveFocus();
+    }
+  });
+
+  const people = [{id: 'ada', label: 'Ada'}];
+  const source = createStaticSearchSource(people);
+
+  it.each(['unfocusedInline', 'unfocusedLayer'] as const)(
+    'treats a collapsed TagsInput as one item with tagOverflowBehavior %s',
+    async tagOverflowBehavior => {
+      render(
+        <>
+          <button type="button">Before</button>
+          <Toolbar
+            label="Actions"
+            startContent={
+              <>
+                <Button label="One" />
+                <TagsInput
+                  label="Team"
+                  onChange={() => {}}
+                  searchSource={source}
+                  // Wide enough to show the tag while collapsed.
+                  style={{width: 500}}
+                  tagOverflowBehavior={tagOverflowBehavior}
+                  value={people}
+                />
+                <Button label="Two" />
+              </>
+            }
+          />
+          <button type="button">After</button>
+        </>,
+      );
+      const input = screen.getByRole('combobox', {hidden: true, name: 'Team'});
+
+      // The toolbar has one tab stop.
+      await press('{Tab}{Tab}');
+      expect(button('One')).toHaveFocus();
+      await press('{Tab}');
+      expect(button('After')).toHaveFocus();
+      await press('{Shift>}{Tab}{/Shift}');
+      expect(button('One')).toHaveFocus();
+
+      await press('{ArrowRight}');
+      expect(input).toHaveFocus();
+      await press('{Tab}');
+      expect(button('After')).toHaveFocus();
+
+      // The field was focused last, so it is the tab stop now.
+      await press('{Shift>}{Tab}{/Shift}');
+      expect(input).toHaveFocus();
     },
   );
 });
