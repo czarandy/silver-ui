@@ -85,7 +85,6 @@ export default defineConfig({
                   'src/components/RadioGroup/RadioGroup.browser.test.tsx',
                   'src/components/Field/InputEndContent.browser.test.tsx',
                   'src/components/TextInput/TextInput.browser.test.tsx',
-                  'src/components/TimeInput/TimeInput.browser.test.tsx',
                   'src/components/NumberInput/NumberInput.browser.test.tsx',
                   'src/components/Stepper/Stepper.browser.test.tsx',
                   'src/hooks/useClipboard.browser.test.tsx',

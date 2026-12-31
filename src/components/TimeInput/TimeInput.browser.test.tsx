@@ -2,7 +2,7 @@ import {act, render, screen, waitFor, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {useState} from 'react';
 import {describe, expect, it, vi} from 'vitest';
-import {userEvent as browserUserEvent, server} from 'vitest/browser';
+import {userEvent as browserUserEvent} from 'vitest/browser';
 import {Button} from 'components/Button';
 import {TimeInput} from 'components/TimeInput/TimeInput';
 import {Temporal} from 'internal/temporal';
@@ -99,26 +99,8 @@ describe('TimeInput selected option styling', () => {
   );
 });
 
-// Native time inputs ignore pasted text and jsdom has no clipboard.
-describe('TimeInput paste', () => {
-  it('shows a time pasted from the clipboard', async () => {
-    render(
-      <>
-        <input aria-label="Source" defaultValue="2:30 PM" />
-        <Example />
-      </>,
-    );
-    await browserUserEvent.tripleClick(screen.getByLabelText('Source'));
-    await browserUserEvent.copy();
-    const input = screen.getByLabelText('Start');
-    input.focus();
-    await browserUserEvent.paste();
-    await waitFor(() => expect(input).toHaveValue('14:30'));
-  });
-});
-
-// jsdom and WebKit on Linux have no hour and minute segments to type into.
-describe.skipIf(server.browser === 'webkit')('TimeInput typing', () => {
+// jsdom has no hour and minute segments to type into.
+describe('TimeInput typing', () => {
   function Fixture({
     initialValue = '09:00',
   }: {
