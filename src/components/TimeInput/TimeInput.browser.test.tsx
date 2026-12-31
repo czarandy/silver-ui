@@ -195,20 +195,20 @@ describe('TimeInput typing', () => {
 
   it('reports an error before a press on a button below clicks, and shows it after', async () => {
     const onEntryErrorChange = vi.fn();
-    const input = () => screen.getByLabelText('Start');
-    const onClick = vi.fn(() => {
-      expect(onEntryErrorChange).toHaveBeenCalledOnce();
-      expect(input()).not.toHaveAttribute('aria-invalid');
-    });
+    const onClick = vi.fn<(...args: unknown[]) => void>();
     render(<Fixture onEntryErrorChange={onEntryErrorChange} />);
+    const input = screen.getByLabelText('Start');
     const save = screen.getByRole('button', {name: 'Save'});
-    save.addEventListener('click', onClick);
-    act(() => input().focus());
+    save.addEventListener('click', () =>
+      onClick(
+        onEntryErrorChange.mock.calls.length,
+        input.getAttribute('aria-invalid'),
+      ),
+    );
+    act(() => input.focus());
     await press('07');
     await browserUserEvent.click(save);
-    expect(onClick).toHaveReturnedTimes(1);
-    await waitFor(() =>
-      expect(input()).toHaveAttribute('aria-invalid', 'true'),
-    );
+    expect(onClick).toHaveBeenCalledExactlyOnceWith(1, null);
+    await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'));
   });
 });

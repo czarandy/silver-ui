@@ -1,4 +1,4 @@
-import {render, screen} from '@testing-library/react';
+import {render, screen, waitFor} from '@testing-library/react';
 import {useState} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {userEvent} from 'vitest/browser';
@@ -68,9 +68,14 @@ describe('NumberInput clear button layout', () => {
 });
 
 // The click is lost when the button moves between press and release.
-it.each([{isGrouped: false}, {isGrouped: true}])(
-  'reports an error before a press on a button below clicks, and shows it after (isGrouped: $isGrouped)',
-  async ({isGrouped}) => {
+it.each([
+  {isGrouped: false, name: 'its own message'},
+  {isGrouped: true, name: 'its own message in a group'},
+  {groupMessage: 'Fix this', isGrouped: true, name: 'the group’s message'},
+])(
+  'reports an error before a press on a button below clicks, and shows $name after',
+  async ({groupMessage, isGrouped}) => {
+    const message = groupMessage ?? 'Enter a number';
     const onClick = vi.fn<(...args: unknown[]) => void>();
     function Fixture(): React.JSX.Element {
       const [error, setError] = useState<NumberEntryError | null>(null);
@@ -84,10 +89,25 @@ it.each([{isGrouped: false}, {isGrouped: true}])(
       );
       return (
         <>
-          {isGrouped ? <InputGroup label="Amount">{input}</InputGroup> : input}
+          {isGrouped ? (
+            <InputGroup
+              label="Price"
+              status={
+                error == null || groupMessage == null
+                  ? undefined
+                  : {message: groupMessage, type: 'error'}
+              }>
+              {input}
+            </InputGroup>
+          ) : (
+            input
+          )}
           <button
-            onClick={() =>
-              onClick(error?.kind, screen.queryAllByText('Enter a number'))
+            onClick={event =>
+              onClick(
+                error?.kind,
+                event.currentTarget.getBoundingClientRect().top,
+              )
             }
             type="button">
             Save
@@ -96,13 +116,16 @@ it.each([{isGrouped: false}, {isGrouped: true}])(
       );
     }
     render(<Fixture />);
+    const save = screen.getByRole('button', {name: 'Save'});
+    const {top} = save.getBoundingClientRect();
 
     await userEvent.fill(screen.getByRole('spinbutton'), '1,500');
-    await userEvent.click(screen.getByRole('button', {name: 'Save'}));
+    await userEvent.click(save);
 
-    expect(onClick).toHaveBeenCalledExactlyOnceWith('unreadable', []);
-    expect(
-      (await screen.findAllByText('Enter a number')).length,
-    ).toBeGreaterThan(0);
+    expect(onClick).toHaveBeenCalledExactlyOnceWith('unreadable', top);
+    await waitFor(() =>
+      expect(save.getBoundingClientRect().top).toBeGreaterThan(top),
+    );
+    expect(screen.getAllByText(message)).not.toHaveLength(0);
   },
 );

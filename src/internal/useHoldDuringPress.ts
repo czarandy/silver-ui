@@ -1,6 +1,7 @@
 'use client';
 
-import {useEffect, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
+import useLatest from 'internal/useLatest';
 
 let isPressed = false;
 let isListening = false;
@@ -14,6 +15,20 @@ function trackPresses(): void {
   // them around the blur that it causes.
   document.addEventListener('mousedown', () => (isPressed = true), true);
   document.addEventListener('mouseup', () => (isPressed = false), true);
+  // A press that starts a drag ends without a mouseup.
+  document.addEventListener('dragend', () => (isPressed = false), true);
+}
+
+function onPressEnd(callback: () => void): void {
+  const controller = new AbortController();
+  const handleEnd = (): void => {
+    controller.abort();
+    // The click follows mouseup, before any timer.
+    setTimeout(callback);
+  };
+  const options = {capture: true, signal: controller.signal};
+  document.addEventListener('mouseup', handleEnd, options);
+  document.addEventListener('dragend', handleEnd, options);
 }
 
 /**
@@ -25,17 +40,14 @@ function trackPresses(): void {
 export function useHoldDuringPress<T>(value: T): [T, () => void] {
   useEffect(trackPresses, []);
   const [held, setHeld] = useState<{value: T} | null>(null);
-  const hold = (): void => {
+  const valueRef = useLatest(value);
+  const hold = useCallback((): void => {
     if (!isPressed) {
       return;
     }
-    setHeld({value});
-    document.addEventListener(
-      'mouseup',
-      // The click follows mouseup, before any timer.
-      () => setTimeout(() => setHeld(null)),
-      {capture: true, once: true},
-    );
-  };
+    const current = valueRef.current;
+    setHeld(previous => previous ?? {value: current});
+    onPressEnd(() => setHeld(null));
+  }, [valueRef]);
   return [held == null ? value : held.value, hold];
 }

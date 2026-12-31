@@ -459,10 +459,8 @@ export function NumberInput({
           type: 'error',
         }
       : statusFromProps;
-  const [{entryMessage, status}, holdStatus] = useHoldDuringPress({
-    entryMessage: entryError == null ? null : currentStatus?.message,
-    status: currentStatus,
-  });
+  const [status, holdStatus] = useHoldDuringPress(currentStatus);
+  const entryMessage = entryError == null ? null : currentStatus?.message;
   const effectiveStatusType = status?.type ?? inputGroup?.statusType;
   // A group has no room for a message by the input, so the group shows it. The
   // input keeps a hidden copy, since another input's message may be showing.
