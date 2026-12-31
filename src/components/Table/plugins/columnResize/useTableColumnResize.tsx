@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -208,140 +207,124 @@ function ResizeHandle({
   minWidth: number;
   neighborKey: string | null;
 }): React.JSX.Element {
-  const buildDragState = useCallback(
-    (th: HTMLTableCellElement): DragState | null => {
-      const headerRow = th.parentElement;
-      if (headerRow == null) {
-        return null;
+  const buildDragState = (th: HTMLTableCellElement): DragState | null => {
+    const headerRow = th.parentElement;
+    if (headerRow == null) {
+      return null;
+    }
+
+    const table = th.closest('table');
+    const tableWidth = table?.getBoundingClientRect().width ?? 0;
+    const columns = configRef.current.columns;
+    const activeHeaderIndex = Array.from(headerRow.children).indexOf(th);
+    const activeColumnIndex =
+      columns?.findIndex(column => column.key === columnKey) ?? -1;
+    const columnIndexOffset =
+      activeHeaderIndex >= 0 && activeColumnIndex >= 0
+        ? activeHeaderIndex - activeColumnIndex
+        : 0;
+    const columnsByKey = new Map(columns?.map(column => [column.key, column]));
+    const currentWidths = configRef.current.columnWidths ?? {};
+    const snapshots: ColumnSnapshot[] = [];
+
+    const allHeaders = Array.from(headerRow.children).filter(
+      (child): child is HTMLTableCellElement =>
+        child instanceof HTMLTableCellElement,
+    );
+    for (const [index, header] of allHeaders.entries()) {
+      const key =
+        header
+          .querySelector<HTMLElement>('[data-column-key]')
+          ?.getAttribute('data-column-key') ??
+        columns?.[index - columnIndexOffset]?.key;
+      if (key == null) {
+        continue;
+      }
+      const snapshotColumn = columnsByKey.get(key);
+      if (columns != null && snapshotColumn == null) {
+        continue;
+      }
+      if (snapshotColumn?.resizable === false) {
+        continue;
       }
 
-      const table = th.closest('table');
-      const tableWidth = table?.getBoundingClientRect().width ?? 0;
-      const columns = configRef.current.columns;
-      const activeHeaderIndex = Array.from(headerRow.children).indexOf(th);
-      const activeColumnIndex =
-        columns?.findIndex(column => column.key === columnKey) ?? -1;
-      const columnIndexOffset =
-        activeHeaderIndex >= 0 && activeColumnIndex >= 0
-          ? activeHeaderIndex - activeColumnIndex
-          : 0;
-      const columnsByKey = new Map(
-        columns?.map(column => [column.key, column]),
-      );
-      const currentWidths = configRef.current.columnWidths ?? {};
-      const snapshots: ColumnSnapshot[] = [];
+      const renderedWidth = header.getBoundingClientRect().width;
+      const overrideWidth: number | undefined =
+        Object.prototype.hasOwnProperty.call(currentWidths, key)
+          ? currentWidths[key]
+          : undefined;
+      snapshots.push({
+        initialMaxWidth: header.style.maxWidth,
+        initialMinWidth: header.style.minWidth,
+        initialWidth:
+          overrideWidth ?? (renderedWidth > 0 ? renderedWidth : minWidth),
+        initialWidthStyle: header.style.width,
+        key,
+        maxWidth: configRef.current.maxWidth ?? Number.POSITIVE_INFINITY,
+        minWidth:
+          snapshotColumn == null
+            ? minWidth
+            : resolveColumnMinWidth(
+                snapshotColumn.width,
+                configRef.current.minWidth,
+              ),
+        th: header,
+      });
+    }
 
-      const allHeaders = Array.from(headerRow.children).filter(
-        (child): child is HTMLTableCellElement =>
-          child instanceof HTMLTableCellElement,
-      );
-      for (const [index, header] of allHeaders.entries()) {
-        const key =
-          header
-            .querySelector<HTMLElement>('[data-column-key]')
-            ?.getAttribute('data-column-key') ??
-          columns?.[index - columnIndexOffset]?.key;
-        if (key == null) {
-          continue;
+    const resizeIndex = snapshots.findIndex(
+      snapshot => snapshot.key === columnKey,
+    );
+    if (resizeIndex < 0) {
+      return null;
+    }
+
+    const neighborIndex =
+      neighborKey == null
+        ? null
+        : snapshots.findIndex(snapshot => snapshot.key === neighborKey);
+
+    return {
+      columnKey,
+      neighborIndex:
+        neighborIndex == null || neighborIndex < 0 ? null : neighborIndex,
+      resizeIndex,
+      snapshots,
+      tableWidth,
+    };
+  };
+
+  const startResize = (handle: HTMLElement): ResizeSession | null => {
+    const th = handle.closest('th');
+    const drag = th == null ? null : buildDragState(th);
+    if (drag == null) {
+      return null;
+    }
+    const resize = (delta: number) => {
+      applyWidths(drag.snapshots, computeColumnWidths(drag, delta));
+    };
+    resize(0);
+    const {
+      initialWidth,
+      maxWidth: max,
+      minWidth: min,
+    } = drag.snapshots[drag.resizeIndex];
+    return {
+      cancel: () => {
+        restoreSnapshotStyles(drag.snapshots);
+      },
+      commit: delta => {
+        resize(delta);
+        const updates = buildUpdates(drag, computeColumnWidths(drag, delta));
+        if (Object.keys(updates).length > 0) {
+          configRef.current.onColumnResizeEnd?.(updates);
         }
-        const snapshotColumn = columnsByKey.get(key);
-        if (columns != null && snapshotColumn == null) {
-          continue;
-        }
-        if (snapshotColumn?.resizable === false) {
-          continue;
-        }
-
-        const renderedWidth = header.getBoundingClientRect().width;
-        const overrideWidth: number | undefined =
-          Object.prototype.hasOwnProperty.call(currentWidths, key)
-            ? currentWidths[key]
-            : undefined;
-        snapshots.push({
-          initialMaxWidth: header.style.maxWidth,
-          initialMinWidth: header.style.minWidth,
-          initialWidth:
-            overrideWidth ?? (renderedWidth > 0 ? renderedWidth : minWidth),
-          initialWidthStyle: header.style.width,
-          key,
-          maxWidth: configRef.current.maxWidth ?? Number.POSITIVE_INFINITY,
-          minWidth:
-            snapshotColumn == null
-              ? minWidth
-              : resolveColumnMinWidth(
-                  snapshotColumn.width,
-                  configRef.current.minWidth,
-                ),
-          th: header,
-        });
-      }
-
-      const resizeIndex = snapshots.findIndex(
-        snapshot => snapshot.key === columnKey,
-      );
-      if (resizeIndex < 0) {
-        return null;
-      }
-
-      const neighborIndex =
-        neighborKey == null
-          ? null
-          : snapshots.findIndex(snapshot => snapshot.key === neighborKey);
-
-      return {
-        columnKey,
-        neighborIndex:
-          neighborIndex == null || neighborIndex < 0 ? null : neighborIndex,
-        resizeIndex,
-        snapshots,
-        tableWidth,
-      };
-    },
-    [columnKey, configRef, minWidth, neighborKey],
-  );
-
-  const commitResize = useCallback(
-    (drag: DragState, delta: number) => {
-      const widths = computeColumnWidths(drag, delta);
-      applyWidths(drag.snapshots, widths);
-      const updates = buildUpdates(drag, widths);
-      if (Object.keys(updates).length > 0) {
-        configRef.current.onColumnResizeEnd?.(updates);
-      }
-    },
-    [configRef],
-  );
-
-  const startResize = useCallback(
-    (handle: HTMLElement): ResizeSession | null => {
-      const th = handle.closest('th');
-      const drag = th == null ? null : buildDragState(th);
-      if (drag == null) {
-        return null;
-      }
-      const resize = (delta: number) => {
-        applyWidths(drag.snapshots, computeColumnWidths(drag, delta));
-      };
-      resize(0);
-      const {
-        initialWidth,
-        maxWidth: max,
-        minWidth: min,
-      } = drag.snapshots[drag.resizeIndex];
-      return {
-        cancel: () => {
-          restoreSnapshotStyles(drag.snapshots);
-        },
-        commit: delta => {
-          commitResize(drag, delta);
-        },
-        maxDelta: Number.isFinite(max) ? max - initialWidth : 0,
-        minDelta: min - initialWidth,
-        resize,
-      };
-    },
-    [buildDragState, commitResize],
-  );
+      },
+      maxDelta: Number.isFinite(max) ? max - initialWidth : 0,
+      minDelta: min - initialWidth,
+      resize,
+    };
+  };
   const handleProps = useResizeHandle({axis: 'x', onResizeStart: startResize});
   const headerLabel =
     typeof columnHeader === 'string' ? columnHeader : columnKey;

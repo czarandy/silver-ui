@@ -36,7 +36,7 @@ interface PaneMeasurement {
  * Measures the panes around a handle, and how far it can move before one of
  * its two neighbors hits a limit.
  */
-export function measurePanes(
+function measurePanes(
   handle: HTMLElement,
   {orientation, panes}: SplitterContextValue,
 ): PaneMeasurement | null {
@@ -90,6 +90,33 @@ export function measurePanes(
   };
 }
 
+/**
+ * Where a handle is and how far it can go, as percentages of the splitter.
+ */
+export interface HandlePosition {
+  max: number;
+  min: number;
+  now: number;
+}
+
+export function getHandlePosition(
+  handle: HTMLElement,
+  splitter: SplitterContextValue,
+): HandlePosition | null {
+  const measurement = measurePanes(handle, splitter);
+  if (measurement == null) {
+    return null;
+  }
+  const {index, maxDelta, measured, minDelta, total} = measurement;
+  const {pixels} = measured[index];
+  const toPercent = (value: number) => Math.round((value / total) * 100);
+  return {
+    max: toPercent(pixels + maxDelta),
+    min: toPercent(pixels + minDelta),
+    now: toPercent(pixels),
+  };
+}
+
 export function startResize(
   handle: HTMLElement,
   splitter: SplitterContextValue,
@@ -103,9 +130,15 @@ export function startResize(
   // a size, or they would share out the space this resize frees up.
   const fillIndex = measured.map(pane => pane.size).lastIndexOf(undefined);
   let applied = measured.map(pane => pane.size);
+  let hasMoved = false;
 
   const resize = (delta: number) => {
     const clamped = Math.min(Math.max(delta, minDelta), maxDelta);
+    // A press that goes nowhere must not replace sizes with measured ones.
+    if (clamped === 0 && !hasMoved) {
+      return;
+    }
+    hasMoved = true;
     const next = measured.map(({pixels, size}, paneIndex) => {
       if (paneIndex === fillIndex) {
         return undefined;

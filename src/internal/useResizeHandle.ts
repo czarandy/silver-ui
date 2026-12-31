@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  useCallback,
   useEffect,
   useRef,
   type KeyboardEvent,
@@ -69,93 +68,86 @@ export default function useResizeHandle({
 
   useEffect(() => () => stopDragRef.current?.(), []);
 
-  const onPointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLElement>) => {
-      if (event.button !== 0) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      stopDragRef.current?.();
+  const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.button !== 0) {
+      return;
+    }
+    event.stopPropagation();
+    stopDragRef.current?.();
 
-      const handle = event.currentTarget;
-      const session = onResizeStart(handle);
-      if (session == null) {
-        return;
-      }
+    const handle = event.currentTarget;
+    const session = onResizeStart(handle);
+    if (session == null) {
+      return;
+    }
 
-      const {pointerId} = event;
-      const direction = getDirection(handle, axis);
-      const getPosition = (pointer: {clientX: number; clientY: number}) =>
-        axis === 'x' ? pointer.clientX : pointer.clientY;
-      const start = getPosition(event);
-      const getDelta = (pointer: PointerEvent) =>
-        (getPosition(pointer) - start) * direction;
+    const {pointerId} = event;
+    const direction = getDirection(handle, axis);
+    const getPosition = (pointer: {clientX: number; clientY: number}) =>
+      axis === 'x' ? pointer.clientX : pointer.clientY;
+    const start = getPosition(event);
+    const getDelta = (pointer: PointerEvent) =>
+      (getPosition(pointer) - start) * direction;
 
-      const handleMove = (pointer: PointerEvent) => {
-        if (pointer.pointerId === pointerId) {
-          session.resize(getDelta(pointer));
-        }
-      };
-      const stopDrag = () => {
-        window.removeEventListener('pointermove', handleMove);
-        window.removeEventListener('pointerup', handleUp);
-        window.removeEventListener('pointercancel', handleCancel);
-        stopDragRef.current = null;
-      };
-      const handleUp = (pointer: PointerEvent) => {
-        if (pointer.pointerId === pointerId) {
-          stopDrag();
-          session.commit(getDelta(pointer));
-        }
-      };
-      const handleCancel = (pointer: PointerEvent) => {
-        if (pointer.pointerId === pointerId) {
-          stopDrag();
-          session.cancel();
-        }
-      };
+    const handleMove = (pointer: PointerEvent) => {
+      if (pointer.pointerId === pointerId) {
+        session.resize(getDelta(pointer));
+      }
+    };
+    const stopDrag = () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleCancel);
+      stopDragRef.current = null;
+    };
+    const handleUp = (pointer: PointerEvent) => {
+      if (pointer.pointerId === pointerId) {
+        stopDrag();
+        session.commit(getDelta(pointer));
+      }
+    };
+    const handleCancel = (pointer: PointerEvent) => {
+      if (pointer.pointerId === pointerId) {
+        stopDrag();
+        session.cancel();
+      }
+    };
 
-      // Capture keeps the events coming while the pointer is over an iframe,
-      // and keeps the handle's resize cursor. jsdom does not implement it.
-      if (typeof handle.setPointerCapture === 'function') {
-        handle.setPointerCapture(pointerId);
-      }
-      window.addEventListener('pointermove', handleMove);
-      window.addEventListener('pointerup', handleUp);
-      window.addEventListener('pointercancel', handleCancel);
-      stopDragRef.current = stopDrag;
-    },
-    [axis, onResizeStart],
-  );
+    // Capture keeps the events coming while the pointer is over an iframe,
+    // and keeps the handle's resize cursor. jsdom does not implement it.
+    if (typeof handle.setPointerCapture === 'function') {
+      handle.setPointerCapture(pointerId);
+    }
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleCancel);
+    stopDragRef.current = stopDrag;
+  };
 
-  const onKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLElement>) => {
-      const decreaseKey = axis === 'x' ? 'ArrowLeft' : 'ArrowUp';
-      const increaseKey = axis === 'x' ? 'ArrowRight' : 'ArrowDown';
-      if (![decreaseKey, increaseKey, 'Home', 'End'].includes(event.key)) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    const decreaseKey = axis === 'x' ? 'ArrowLeft' : 'ArrowUp';
+    const increaseKey = axis === 'x' ? 'ArrowRight' : 'ArrowDown';
+    if (![decreaseKey, increaseKey, 'Home', 'End'].includes(event.key)) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
 
-      const handle = event.currentTarget;
-      const session = onResizeStart(handle);
-      if (session == null) {
-        return;
-      }
-      if (event.key === 'Home') {
-        session.commit(session.minDelta);
-      } else if (event.key === 'End') {
-        session.commit(session.maxDelta);
-      } else {
-        const step = event.shiftKey ? KEYBOARD_LARGE_STEP : KEYBOARD_STEP;
-        const sign = event.key === decreaseKey ? -1 : 1;
-        session.commit(step * sign * getDirection(handle, axis));
-      }
-    },
-    [axis, onResizeStart],
-  );
+    const handle = event.currentTarget;
+    const session = onResizeStart(handle);
+    if (session == null) {
+      return;
+    }
+    if (event.key === 'Home') {
+      session.commit(session.minDelta);
+    } else if (event.key === 'End') {
+      session.commit(session.maxDelta);
+    } else {
+      const step = event.shiftKey ? KEYBOARD_LARGE_STEP : KEYBOARD_STEP;
+      const sign = event.key === decreaseKey ? -1 : 1;
+      session.commit(step * sign * getDirection(handle, axis));
+    }
+  };
 
   return {onKeyDown, onPointerDown};
 }

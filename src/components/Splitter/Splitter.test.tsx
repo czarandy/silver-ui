@@ -3,19 +3,18 @@ import {createRef} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {Splitter, SplitterPane} from 'components/Splitter';
 
-// Resizing needs real layout, so it is covered in Splitter.browser.test.tsx.
+// Resizing and hiding the last handle need real CSS, so they are covered in Splitter.browser.test.tsx.
 describe('Splitter', () => {
-  it('renders a labelled handle between each pair of panes', () => {
+  it('labels each handle after the pane before it', () => {
     render(
       <Splitter>
         <SplitterPane label="Files">One</SplitterPane>
         <SplitterPane>Two</SplitterPane>
-        <SplitterPane label="Unused">Three</SplitterPane>
+        <SplitterPane>Three</SplitterPane>
       </Splitter>,
     );
 
     const handles = screen.getAllByRole('separator');
-    expect(handles).toHaveLength(2);
     expect(handles[0]).toHaveAccessibleName('Resize Files');
     expect(handles[1]).toHaveAccessibleName('Resize');
     expect(handles[0]).toHaveAttribute('tabindex', '0');
@@ -27,32 +26,15 @@ describe('Splitter', () => {
       <SplitterPane key="b">Two</SplitterPane>,
     ];
     const {rerender} = render(<Splitter>{panes}</Splitter>);
-    expect(screen.getByRole('separator')).toHaveAttribute(
+    expect(screen.getAllByRole('separator')[0]).toHaveAttribute(
       'aria-orientation',
       'vertical',
     );
     rerender(<Splitter orientation="vertical">{panes}</Splitter>);
-    expect(screen.getByRole('separator')).toHaveAttribute(
+    expect(screen.getAllByRole('separator')[0]).toHaveAttribute(
       'aria-orientation',
       'horizontal',
     );
-  });
-
-  it('skips empty children and supports panes from wrapper components', () => {
-    function Sidebar() {
-      return <SplitterPane label="Sidebar">Sidebar</SplitterPane>;
-    }
-    const renderSplitter = (hasDetails: boolean) => (
-      <Splitter>
-        <Sidebar />
-        <SplitterPane label="Content">Content</SplitterPane>
-        {hasDetails ? <SplitterPane>Details</SplitterPane> : null}
-      </Splitter>
-    );
-    const {rerender} = render(renderSplitter(false));
-    expect(screen.getAllByRole('separator')).toHaveLength(1);
-    rerender(renderSplitter(true));
-    expect(screen.getAllByRole('separator')).toHaveLength(2);
   });
 
   it('forwards refs, class names, styles, and test IDs', () => {

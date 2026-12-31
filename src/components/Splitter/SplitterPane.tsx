@@ -2,7 +2,6 @@
 
 import {
   use,
-  useCallback,
   useEffect,
   useRef,
   useState,
@@ -13,11 +12,13 @@ import {
 import {splitterRecipe} from 'components/Splitter/Splitter.recipe';
 import {
   SplitterContext,
-  SplitterHasHandleContext,
-  type SplitterContextValue,
   type SplitterSize,
 } from 'components/Splitter/SplitterContext';
-import {measurePanes, startResize} from 'components/Splitter/resizePanes';
+import {
+  getHandlePosition,
+  startResize,
+  type HandlePosition,
+} from 'components/Splitter/resizePanes';
 import useMergeRefs from 'hooks/useMergeRefs';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {observeResize, unobserveResize} from 'internal/sharedResizeObserver';
@@ -67,7 +68,8 @@ export interface SplitterPaneProps {
   /**
    * Called with the new size as the user resizes the pane, including on every
    * move of a drag. Keeps the unit of the current size: pixels stay a number,
-   * percentages stay a percentage.
+   * percentages stay a percentage. Not called on a pane without a size while it
+   * fills the leftover space, so put it on the pane that has one.
    */
   onSizeChange?: (size: SplitterSize) => void;
   /**
@@ -82,86 +84,6 @@ export interface SplitterPaneProps {
    * Inline styles applied to the pane element.
    */
   style?: CSSProperties;
-}
-
-/**
- * Draggable separator that resizes the panes on either side of it.
- */
-function SplitterHandle({
-  label,
-  splitter,
-}: {
-  label: string | undefined;
-  splitter: SplitterContextValue;
-}): React.JSX.Element {
-  const {orientation} = splitter;
-  const isHorizontal = orientation === 'horizontal';
-  const handleRef = useRef<HTMLDivElement>(null);
-  const [values, setValues] = useState<{
-    max: number;
-    min: number;
-    now: number;
-  } | null>(null);
-
-  useEffect(() => {
-    const handle = handleRef.current;
-    const before = handle?.previousElementSibling;
-    const after = handle?.nextElementSibling;
-    if (
-      handle == null ||
-      before == null ||
-      after == null ||
-      typeof ResizeObserver === 'undefined'
-    ) {
-      return;
-    }
-    const update = () => {
-      const measurement = measurePanes(handle, splitter);
-      if (measurement == null) {
-        setValues(null);
-        return;
-      }
-      const {index, maxDelta, measured, minDelta, total} = measurement;
-      const {pixels} = measured[index];
-      const toPercent = (value: number) => Math.round((value / total) * 100);
-      setValues({
-        max: toPercent(pixels + maxDelta),
-        min: toPercent(pixels + minDelta),
-        now: toPercent(pixels),
-      });
-    };
-    observeResize(before, update);
-    observeResize(after, update);
-    return () => {
-      unobserveResize(before, update);
-      unobserveResize(after, update);
-    };
-  }, [splitter]);
-
-  const handleProps = useResizeHandle({
-    axis: isHorizontal ? 'x' : 'y',
-    onResizeStart: useCallback(
-      (handle: HTMLElement) => startResize(handle, splitter),
-      [splitter],
-    ),
-  });
-
-  /* eslint-disable jsx-a11y-x/no-noninteractive-tabindex -- ARIA separator uses the window splitter keyboard pattern. */
-  return (
-    <div
-      {...handleProps}
-      aria-label={isNonEmptyReactNode(label) ? `Resize ${label}` : 'Resize'}
-      aria-orientation={isHorizontal ? 'vertical' : 'horizontal'}
-      aria-valuemax={values?.max}
-      aria-valuemin={values?.min}
-      aria-valuenow={values?.now}
-      className={splitterRecipe({orientation}).handle}
-      ref={handleRef}
-      role="separator"
-      tabIndex={0}
-    />
-  );
-  /* eslint-enable jsx-a11y-x/no-noninteractive-tabindex */
 }
 
 export function SplitterPane({
@@ -182,11 +104,12 @@ export function SplitterPane({
     throw new Error('SplitterPane must be used within a Splitter.');
   }
   const {orientation, panes} = splitter;
-  const hasHandle = use(SplitterHasHandleContext);
   const [internalSize, setInternalSize] = useState(defaultSize);
   const size = controlledSize ?? internalSize;
 
   const paneRef = useRef<HTMLDivElement>(null);
+  const handleRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<HandlePosition | null>(null);
   const mergedRef = useMergeRefs(paneRef, ref);
   const stateRef = useLatest({
     maxSize,
@@ -198,6 +121,10 @@ export function SplitterPane({
       onSizeChange?.(nextSize);
     },
     size,
+    updateHandle: () => {
+      const handle = handleRef.current;
+      setPosition(handle == null ? null : getHandlePosition(handle, splitter));
+    },
   });
 
   useIsomorphicLayoutEffect(() => {
@@ -211,27 +138,64 @@ export function SplitterPane({
     };
   }, [panes, stateRef]);
 
-  const isFlexible = size === undefined;
+  // Resizing any pane, or changing its limits, can move the range of the other
+  // handles. Observing also reports the initial size.
+  useEffect(() => {
+    const element = paneRef.current;
+    if (element == null || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const updateHandles = () => {
+      panes.forEach(pane => {
+        pane.current.updateHandle();
+      });
+    };
+    observeResize(element, updateHandles);
+    return () => {
+      unobserveResize(element, updateHandles);
+    };
+  }, [maxSize, minSize, orientation, panes]);
+
+  const isHorizontal = orientation === 'horizontal';
+  const handleProps = useResizeHandle({
+    axis: isHorizontal ? 'x' : 'y',
+    onResizeStart: handle => startResize(handle, splitter),
+  });
+
+  const classes = splitterRecipe({orientation});
   const min = toPixelSize(minSize);
   const max = toPixelSize(maxSize);
 
   return (
     <>
       <div
-        className={cx(splitterRecipe({isFlexible}).pane, className)}
-        data-flexible={isFlexible ? '' : undefined}
+        className={cx(classes.pane, className)}
+        data-flexible={size === undefined ? '' : undefined}
         data-testid={dataTestId}
         ref={mergedRef}
         style={{
           flexBasis: toPixelSize(size),
-          ...(orientation === 'horizontal'
+          ...(isHorizontal
             ? {maxWidth: max, minWidth: min}
             : {maxHeight: max, minHeight: min}),
           ...style,
         }}>
         {children}
       </div>
-      {hasHandle ? <SplitterHandle label={label} splitter={splitter} /> : null}
+      {/* eslint-disable jsx-a11y-x/no-noninteractive-tabindex -- ARIA separator uses the window splitter keyboard pattern. */}
+      <div
+        {...handleProps}
+        aria-label={isNonEmptyReactNode(label) ? `Resize ${label}` : 'Resize'}
+        aria-orientation={isHorizontal ? 'vertical' : 'horizontal'}
+        aria-valuemax={position?.max}
+        aria-valuemin={position?.min}
+        aria-valuenow={position?.now}
+        className={classes.handle}
+        ref={handleRef}
+        role="separator"
+        tabIndex={0}
+      />
+      {/* eslint-enable jsx-a11y-x/no-noninteractive-tabindex */}
     </>
   );
 }

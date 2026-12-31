@@ -10,7 +10,7 @@ export const splitterRecipe = sva({
       minW: 0,
       minH: 0,
       // When every pane has a size, the last one takes up any slack.
-      '&:not(:has(> [data-flexible])) > :last-child': {
+      '&:not(:has(> [data-flexible])) > :nth-last-child(2)': {
         flexGrow: 1,
       },
     },
@@ -18,6 +18,7 @@ export const splitterRecipe = sva({
       minW: 0,
       minH: 0,
       overflow: 'auto',
+      '&[data-flexible]': {flexGrow: 1, flexBasis: 0},
     },
     // A hairline in the layout, with a wider invisible hit area (`_before`)
     // and a thicker highlight (`_after`) overlapping the panes beside it.
@@ -43,8 +44,14 @@ export const splitterRecipe = sva({
       _hover: {_after: {bg: 'primary'}},
       _active: {_after: {bg: 'primary'}},
       // The highlight is the focus ring: an outline around a hairline reads as
-      // extra lines.
-      _focusVisible: {outline: 'none', _after: {bg: 'primary'}},
+      // extra lines. The transparent one shows up in forced-colors mode, which
+      // drops the highlight.
+      _focusVisible: {
+        outline: '2px solid transparent',
+        _after: {bg: 'primary'},
+      },
+      // Every pane renders a handle after it; the last has nothing to resize.
+      _last: {display: 'none'},
     },
   },
   variants: {
@@ -75,12 +82,8 @@ export const splitterRecipe = sva({
         },
       },
     },
-    isFlexible: {
-      true: {pane: {flexGrow: 1, flexBasis: 0}},
-    },
   },
   defaultVariants: {
     orientation: 'horizontal',
-    isFlexible: false,
   },
 });

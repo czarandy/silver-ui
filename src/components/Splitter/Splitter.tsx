@@ -1,17 +1,9 @@
 'use client';
 
-import {
-  Children,
-  isValidElement,
-  useMemo,
-  type CSSProperties,
-  type ReactNode,
-  type Ref,
-} from 'react';
+import {useMemo, type CSSProperties, type ReactNode, type Ref} from 'react';
 import {splitterRecipe} from 'components/Splitter/Splitter.recipe';
 import {
   SplitterContext,
-  SplitterHasHandleContext,
   type SplitterContextValue,
   type SplitterOrientation,
 } from 'components/Splitter/SplitterContext';
@@ -26,8 +18,7 @@ export type {SplitterOrientation} from 'components/Splitter/SplitterContext';
  */
 export interface SplitterProps {
   /**
-   * Two or more `SplitterPane`s. Each child must render exactly one pane;
-   * `null`, `undefined`, and booleans are skipped.
+   * Two or more `SplitterPane`s, with no elements around or between them.
    */
   children: ReactNode;
   /**
@@ -67,8 +58,6 @@ export function Splitter({
     () => ({orientation, panes}),
     [orientation, panes],
   );
-  // eslint-disable-next-line @eslint-react/no-children-to-array -- drops empty children, so the last pane is known to have no handle
-  const items = Children.toArray(children);
 
   return (
     <SplitterContext value={contextValue}>
@@ -77,14 +66,7 @@ export function Splitter({
         data-testid={dataTestId}
         ref={ref}
         style={style}>
-        {items.map((item, index) => (
-          <SplitterHasHandleContext
-            // eslint-disable-next-line @eslint-react/no-array-index-key -- fallback only for text children
-            key={isValidElement(item) ? item.key : index}
-            value={index < items.length - 1}>
-            {item}
-          </SplitterHasHandleContext>
-        ))}
+        {children}
       </div>
     </SplitterContext>
   );

@@ -62,13 +62,81 @@ describe('Splitter layout', () => {
     expect(width('a')).toBe(240);
     expect(width('b')).toBe(759);
 
-    // Drops at the center of the second pane, across the first pane's limit.
+    // Drops at the center of the second pane.
     await userEvent.dragAndDrop(
       screen.getByRole('separator'),
       screen.getByTestId('b'),
     );
     expect(width('a')).toBeGreaterThan(600);
     expect(width('a') + width('b')).toBe(999);
+    expect(screen.getByRole('separator')).toHaveFocus();
+  });
+
+  it('keeps sizes when a handle is pressed without moving', async () => {
+    const onSizeChange = vi.fn();
+    renderSplitter([
+      <SplitterPane defaultSize={500} key="a" onSizeChange={onSizeChange} />,
+      <SplitterPane key="b" minSize={200} />,
+      <SplitterPane defaultSize={500} key="c" onSizeChange={onSizeChange} />,
+    ]);
+    const [handle] = screen.getAllByRole('separator');
+    drag(handle, 0);
+    await userEvent.click(handle);
+    expect(onSizeChange).not.toHaveBeenCalled();
+  });
+
+  it('renders no handle after the last pane, including in fragments', () => {
+    const renderPanes = (hasDetails: boolean) => (
+      <Splitter>
+        <SplitterPane label="A" />
+        <>
+          <SplitterPane label="B" />
+          {hasDetails ? <SplitterPane label="C" /> : null}
+        </>
+      </Splitter>
+    );
+    const {rerender} = render(renderPanes(false));
+    expect(screen.getAllByRole('separator')).toHaveLength(1);
+    rerender(renderPanes(true));
+    expect(screen.getAllByRole('separator')).toHaveLength(2);
+    expect(
+      screen.getByRole('separator', {name: 'Resize B'}),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the reported position current', async () => {
+    const renderPanes = (
+      frameWidth: number,
+      {hasMiddle = true, minSize = 0} = {},
+    ) => (
+      <div style={{height: 100, width: frameWidth}}>
+        <Splitter>
+          <SplitterPane defaultSize={200} label="A" minSize={minSize} />
+          {hasMiddle ? <SplitterPane defaultSize={200} label="B" /> : null}
+          <SplitterPane />
+        </Splitter>
+      </div>
+    );
+    const {rerender} = render(renderPanes(1000));
+    const handle = screen.getByRole('separator', {name: 'Resize A'});
+    const expectPosition = async (min: number, now: number, max: number) => {
+      await waitFor(() => {
+        expect([
+          handle.getAttribute('aria-valuemin'),
+          handle.getAttribute('aria-valuenow'),
+          handle.getAttribute('aria-valuemax'),
+        ]).toEqual([String(min), String(now), String(max)]);
+      });
+    };
+    await expectPosition(0, 20, 40);
+    rerender(renderPanes(500));
+    await expectPosition(0, 40, 80);
+    rerender(renderPanes(500, {minSize: 100}));
+    await expectPosition(20, 40, 80);
+    rerender(renderPanes(500, {hasMiddle: false, minSize: 100}));
+    await expectPosition(20, 40, 100);
+    rerender(renderPanes(1000, {hasMiddle: false, minSize: 100}));
+    await expectPosition(10, 20, 100);
   });
 
   it('clamps to the limits of both neighbors', () => {

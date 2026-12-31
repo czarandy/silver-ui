@@ -11,13 +11,17 @@ export type SplitterSize = number | `${number}%`;
 export type SplitterOrientation = 'horizontal' | 'vertical';
 
 /**
- * What a handle needs to know about the panes it resizes.
+ * What the handles need to know about each pane.
  */
 export interface SplitterPaneState {
   maxSize: SplitterSize | undefined;
   minSize: SplitterSize | undefined;
   setSize: (size: SplitterSize) => void;
   size: SplitterSize | undefined;
+  /**
+   * Refreshes the position that the pane's handle reports.
+   */
+  updateHandle: () => void;
 }
 
 export interface SplitterContextValue {
@@ -27,9 +31,3 @@ export interface SplitterContextValue {
 
 export const SplitterContext = createContext<SplitterContextValue | null>(null);
 SplitterContext.displayName = 'SplitterContext';
-
-/**
- * Whether a pane is followed by another one, and so renders a handle.
- */
-export const SplitterHasHandleContext = createContext(false);
-SplitterHasHandleContext.displayName = 'SplitterHasHandleContext';
