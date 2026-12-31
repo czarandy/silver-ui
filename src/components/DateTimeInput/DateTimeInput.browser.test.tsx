@@ -1,6 +1,6 @@
 import {act, render, screen, waitFor} from '@testing-library/react';
 import {useState} from 'react';
-import {expect, it} from 'vitest';
+import {expect, it, vi} from 'vitest';
 import {userEvent} from 'vitest/browser';
 import {
   DateTimeInput,
@@ -9,11 +9,17 @@ import {
 
 // Real browser: jsdom can't hold a partly typed time.
 it('keeps an incomplete time instead of filling in the current time', async () => {
+  const onEntryErrorChange = vi.fn();
   function Fixture(): React.JSX.Element {
     const [value, setValue] = useState<PlainDateTime | null>(null);
     return (
       <>
-        <DateTimeInput label="Meeting" onChange={setValue} value={value} />
+        <DateTimeInput
+          label="Meeting"
+          onChange={setValue}
+          onEntryErrorChange={onEntryErrorChange}
+          value={value}
+        />
         <output aria-label="Value">{value?.toString() ?? 'none'}</output>
       </>
     );
@@ -31,5 +37,23 @@ it('keeps an incomplete time instead of filling in the current time', async () =
   expect(timeInput.validity.badInput).toBe(true);
   await waitFor(() =>
     expect(timeInput).toHaveAccessibleDescription('Enter a complete time'),
+  );
+
+  const timeError = {field: 'time', kind: 'incomplete', text: ''};
+  expect(onEntryErrorChange).toHaveBeenLastCalledWith(timeError);
+
+  // The date's error comes first when both are rejected.
+  await userEvent.fill(dateInput, 'nope');
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() =>
+    expect(onEntryErrorChange).toHaveBeenLastCalledWith({
+      field: 'date',
+      kind: 'unreadable',
+      text: 'nope',
+    }),
+  );
+  await userEvent.fill(dateInput, '');
+  await waitFor(() =>
+    expect(onEntryErrorChange).toHaveBeenLastCalledWith(timeError),
   );
 });

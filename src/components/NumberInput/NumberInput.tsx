@@ -40,6 +40,7 @@ import {
 } from 'internal/readOnlyInteraction';
 import {useAfterPress} from 'internal/useAfterPress';
 import {useEntryError} from 'internal/useEntryError';
+import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
 
@@ -273,15 +274,15 @@ function parseNumberInput(
  */
 function getEntryError(
   text: string,
-  options: {isIntegerOnly: boolean},
+  {isIntegerOnly}: {isIntegerOnly: boolean},
 ): NumberEntryError | null {
-  if (parseNumberInput(text, options) != null) {
-    return null;
-  }
   const value = parseNumberInput(text, {isIntegerOnly: false});
-  return value == null
-    ? {kind: 'unreadable', text}
-    : {kind: 'fractional', text, value};
+  if (value == null) {
+    return {kind: 'unreadable', text};
+  }
+  return isIntegerOnly && !Number.isInteger(value)
+    ? {kind: 'fractional', text, value}
+    : null;
 }
 
 function clampValue(
@@ -447,25 +448,22 @@ export function NumberInput({
   const finishedText = entry?.isFinished === true ? entry.text : null;
   const entryError =
     finishedText == null ? null : getEntryError(finishedText, {isIntegerOnly});
-  const entryMessage =
-    entryError != null &&
-    !(
-      statusFromProps?.type === 'error' &&
-      isNonEmptyReactNode(statusFromProps.message)
-    )
-      ? isIntegerOnly
-        ? 'Enter a whole number'
-        : 'Enter a number'
-      : null;
+  const hasCustomMessage =
+    statusFromProps?.type === 'error' &&
+    isNonEmptyReactNode(statusFromProps.message);
   const status: InputStatus | undefined =
-    entryMessage != null
-      ? {message: entryMessage, type: 'error'}
+    entryError != null && !hasCustomMessage
+      ? {
+          message: isIntegerOnly ? 'Enter a whole number' : 'Enter a number',
+          type: 'error',
+        }
       : statusFromProps;
+  const entryMessage = entryError == null ? null : status?.message;
   const effectiveStatusType = status?.type ?? inputGroup?.statusType;
   // A group has no room for a message by the input, so the group shows it. The
   // input keeps a hidden copy, since another input's message may be showing.
   const setGroupEntryError = inputGroup?.setEntryError;
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (entryMessage == null) {
       return;
     }
@@ -496,13 +494,6 @@ export function NumberInput({
     [onChange, value],
   );
 
-  useEntryError({
-    error: entryError,
-    isFinished: finishedText != null,
-    onAllowed: () => finishEntry(),
-    onEntryErrorChange,
-  });
-
   const afterPress = useAfterPress();
   /**
    * Settles typed text. Returns false when it isn't a number.
@@ -529,6 +520,13 @@ export function NumberInput({
     );
     return false;
   };
+
+  useEntryError({
+    error: entryError,
+    isFinished: finishedText != null,
+    onAllowed: finishEntry,
+    onEntryErrorChange,
+  });
 
   const stepValue = useCallback(
     (direction: -1 | 1): void => {
@@ -730,7 +728,7 @@ export function NumberInput({
         type="text"
         value={displayValue}
       />
-      {inputGroup != null && entryMessage != null ? (
+      {inputGroup != null && isNonEmptyReactNode(entryMessage) ? (
         <VisuallyHidden id={statusMessageID}>{entryMessage}</VisuallyHidden>
       ) : null}
 

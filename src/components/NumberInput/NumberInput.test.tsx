@@ -4,7 +4,10 @@ import {useState} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {inputRecipe} from 'components/Field/inputStyles';
 import {InputGroup} from 'components/InputGroup';
-import {NumberInput} from 'components/NumberInput/NumberInput';
+import {
+  NumberInput,
+  type NumberEntryError,
+} from 'components/NumberInput/NumberInput';
 import {numberInputRecipe} from 'components/NumberInput/NumberInput.recipe';
 import {SizeContext} from 'internal/SizeContext';
 import {expectSameMarkup} from 'internal/testHelpers';
@@ -1025,5 +1028,36 @@ describe('NumberInput onEntryErrorChange', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith(1.5);
     expect(onEntryErrorChange).toHaveBeenLastCalledWith(null);
     expect(input).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('shows the app\u2019s message in an InputGroup', () => {
+    function Fixture(): React.JSX.Element {
+      const [error, setError] = useState<NumberEntryError | null>(null);
+      return (
+        <InputGroup label="Price">
+          <NumberInput
+            label="Amount"
+            onChange={() => {}}
+            onEntryErrorChange={setError}
+            status={
+              error == null
+                ? undefined
+                : {message: `Not a price: ${error.text}`, type: 'error'}
+            }
+            value={3}
+          />
+        </InputGroup>
+      );
+    }
+    render(<Fixture />);
+    const input = screen.getByLabelText('Amount');
+    fireEvent.change(input, {target: {value: 'abc'}});
+    fireEvent.blur(input);
+    expect(input).toHaveAccessibleDescription('Not a price: abc');
+    expect(screen.getByRole('alert')).toHaveTextContent('Not a price: abc');
+
+    fireEvent.change(input, {target: {value: '4'}});
+    expect(input).not.toHaveAccessibleDescription();
+    expect(screen.queryByText(/Not a price/)).not.toBeInTheDocument();
   });
 });

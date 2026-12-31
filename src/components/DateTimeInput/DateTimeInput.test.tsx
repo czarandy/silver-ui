@@ -562,38 +562,58 @@ describe('DateTimeInput', () => {
 });
 
 describe('DateTimeInput onEntryErrorChange', () => {
-  it('reports the date error first, then the time error, then null', () => {
+  it('reports each field\u2019s errors, and null when they end', () => {
     const onEntryErrorChange = vi.fn();
-    const value = Temporal.PlainDateTime.from('2026-05-21T09:00');
-    render(
-      <DateTimeInput
-        label="Meeting"
-        min={value}
-        onChange={() => {}}
-        onEntryErrorChange={onEntryErrorChange}
-        value={value}
-      />,
-    );
+    const initialValue = Temporal.PlainDateTime.from('2026-05-21T09:00');
+    function Fixture(): React.JSX.Element {
+      const [value, setValue] = useState<PlainDateTime | null>(initialValue);
+      return (
+        <DateTimeInput
+          label="Meeting"
+          min={initialValue}
+          onChange={setValue}
+          onEntryErrorChange={onEntryErrorChange}
+          value={value}
+        />
+      );
+    }
+    render(<Fixture />);
     const dateInput = screen.getByLabelText('Meeting date');
     const timeInput = screen.getByLabelText('Meeting time');
     fireEvent.change(timeInput, {target: {value: '07:00'}});
     fireEvent.blur(timeInput);
+    // Without a date, any time is allowed.
     fireEvent.change(dateInput, {target: {value: 'nope'}});
     fireEvent.blur(dateInput);
     fireEvent.change(dateInput, {target: {value: ''}});
-    fireEvent.change(timeInput, {target: {value: '10:00'}});
 
-    const timeError = {
-      field: 'time',
-      kind: 'outOfRange',
-      text: '07:00',
-      value: Temporal.PlainTime.from('07:00'),
-    };
     expect(onEntryErrorChange.mock.calls).toEqual([
-      [timeError],
+      [
+        {
+          field: 'time',
+          kind: 'outOfRange',
+          text: '07:00',
+          value: Temporal.PlainTime.from('07:00'),
+        },
+      ],
+      [null],
       [{field: 'date', kind: 'unreadable', text: 'nope'}],
-      [timeError],
       [null],
     ]);
+  });
+
+  it('keeps a rejected date when a time is entered', () => {
+    const onChange = vi.fn();
+    render(<DateTimeInput label="Meeting" onChange={onChange} value={null} />);
+    const dateInput = screen.getByLabelText('Meeting date');
+    fireEvent.change(dateInput, {target: {value: 'nope'}});
+    fireEvent.blur(dateInput);
+    onChange.mockClear();
+
+    fireEvent.change(screen.getByLabelText('Meeting time'), {
+      target: {value: '09:00'},
+    });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(dateInput).toHaveValue('nope');
   });
 });

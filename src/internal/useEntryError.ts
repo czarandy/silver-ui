@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect} from 'react';
+import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
 import useLatest from 'internal/useLatest';
 
 /**
@@ -24,23 +24,24 @@ export function useEntryError<T extends object>({
   const latestRef = useLatest({error, onAllowed, onEntryErrorChange});
   // The error is a new object on every render.
   const key = error == null ? null : JSON.stringify(error);
-  useEffect(() => {
+  // Layout effects, so that a message the app sets in response replaces the
+  // built-in one before a screen reader can announce it.
+  useIsomorphicLayoutEffect(() => {
     if (key != null) {
       latestRef.current.onEntryErrorChange?.(latestRef.current.error);
     }
   }, [key, latestRef]);
 
   const hasError = error != null;
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (hasError) {
       // Also runs when the field unmounts.
-      // eslint-disable-next-line silver-ui/exhaustive-deps -- the latest callback is the one to call
       return () => latestRef.current.onEntryErrorChange?.(null);
     }
   }, [hasError, latestRef]);
 
   const isNewlyAllowed = isFinished && !hasError;
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (isNewlyAllowed) {
       latestRef.current.onAllowed?.();
     }

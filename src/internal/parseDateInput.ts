@@ -1,32 +1,38 @@
 import {plainDateCreate, type PlainDate} from 'internal/plainDate';
 
-const MONTH_NAMES = new Map(
-  Object.entries({
-    jan: 1,
-    january: 1,
-    feb: 2,
-    february: 2,
-    mar: 3,
-    march: 3,
-    apr: 4,
-    april: 4,
-    may: 5,
-    jun: 6,
-    june: 6,
-    jul: 7,
-    july: 7,
-    aug: 8,
-    august: 8,
-    sep: 9,
-    september: 9,
-    oct: 10,
-    october: 10,
-    nov: 11,
-    november: 11,
-    dec: 12,
-    december: 12,
-  }),
-);
+const MONTHS = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+];
+
+const DATE_FORMATS = [
+  // ISO: 2026-05-21
+  /^(?<year>\d{4})-(?<month>\d{1,2})-(?<day>\d{1,2})$/,
+  // US: 05/21/2026, 5/21/2026, or 3/4/25 (2-digit year). A 3-digit year is only
+  // ever a 4-digit year mid-typing, never one to commit.
+  /^(?<month>\d{1,2})[/\-.](?<day>\d{1,2})[/\-.](?<year>\d{2}|\d{4})$/,
+  // Named month: "May 21, 2026" or "May 21 2026"
+  /^(?<month>[a-z]+)\s+(?<day>\d{1,2}),?\s+(?<year>\d{4})$/i,
+  // Named month reversed: "21 May 2026"
+  /^(?<day>\d{1,2})\s+(?<month>[a-z]+),?\s+(?<year>\d{4})$/i,
+];
+
+// What can complete the start of a date in one of those formats.
+const DATE_ENDINGS = [
+  ...['0-1-1', '-1-1', '1-1', '-1', '1'],
+  ...['/1/2000', '1/2000', '/2000', '2000', '000', '00', '0'],
+  ...[' 1, 2000', ' 2000', ''],
+];
 
 /**
  * Reads the parts of a complete date, whether or not that date exists.
@@ -34,32 +40,26 @@ const MONTH_NAMES = new Map(
 function matchDateParts(
   text: string,
 ): {day: number; month: number; year: number} | null {
-  // ISO format: 2026-05-21
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
-  if (iso != null) {
-    return {day: Number(iso[3]), month: Number(iso[2]), year: Number(iso[1])};
+  const groups = DATE_FORMATS.map(format => format.exec(text)?.groups).find(
+    match => match != null,
+  );
+  if (groups == null) {
+    return null;
   }
-
-  // US format: 05/21/2026, 5/21/2026, or 3/4/25 (2-digit year). A 3-digit
-  // year is only ever a 4-digit year mid-typing, never one to commit.
-  const us = /^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2}|\d{4})$/.exec(text);
-  if (us != null) {
-    const year = Number(us[3]);
-    return {
-      day: Number(us[2]),
-      month: Number(us[1]),
-      year: year >= 100 ? year : year + (year < 50 ? 2000 : 1900),
-    };
+  const monthText = groups.month.toLowerCase();
+  const monthIndex = MONTHS.findIndex(
+    name => name === monthText || name.slice(0, 3) === monthText,
+  );
+  const month = monthIndex === -1 ? Number(monthText) : monthIndex + 1;
+  if (Number.isNaN(month)) {
+    return null;
   }
-
-  // Named month: "May 21, 2026", "May 21 2026", or "21 May 2026"
-  const monthFirst = /^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/.exec(text);
-  const dayFirst = /^(\d{1,2})\s+([A-Za-z]+),?\s+(\d{4})$/.exec(text);
-  const [, monthName, day, year] =
-    monthFirst ??
-    (dayFirst == null ? [] : ['', dayFirst[2], dayFirst[1], dayFirst[3]]);
-  const month = MONTH_NAMES.get(monthName?.toLowerCase() ?? '');
-  return month == null ? null : {day: Number(day), month, year: Number(year)};
+  const year = Number(groups.year);
+  return {
+    day: Number(groups.day),
+    month,
+    year: groups.year.length > 2 ? year : year + (year < 50 ? 2000 : 1900),
+  };
 }
 
 /**
@@ -72,15 +72,6 @@ export function parseDateInput(input: string): PlainDate | null {
   return parts == null ? null : tryCreate(parts.year, parts.month, parts.day);
 }
 
-// The start of each format above, up to an unfinished year.
-const INCOMPLETE_DATES = [
-  /^\d{1,4}$/,
-  /^\d{4}-(\d{1,2}-?)?$/,
-  /^\d{1,2}[/\-.](\d{1,2}([/\-.]\d{0,3})?)?$/,
-  /^(?<month>[A-Za-z]+)(\s+\d{1,2}(,|,?\s+\d{0,3})?)?$/,
-  /^\d{1,2}\s+(?<month>[A-Za-z]+)(,|,?\s+\d{0,3})?$/,
-];
-
 /**
  * Says why `parseDateInput` returns null for some text.
  */
@@ -91,13 +82,10 @@ export function getDateTextErrorKind(
   if (matchDateParts(text) != null) {
     return 'nonexistent';
   }
-  const isIncomplete = INCOMPLETE_DATES.some(pattern => {
-    const match = pattern.exec(text);
-    const month = match?.groups?.month;
-    return (
-      match != null && (month == null || MONTH_NAMES.has(month.toLowerCase()))
-    );
-  });
+  // "May 2026" is only missing its day.
+  const isIncomplete = [text, `1 ${text}`].some(start =>
+    DATE_ENDINGS.some(ending => matchDateParts(start + ending) != null),
+  );
   return isIncomplete ? 'incomplete' : 'unreadable';
 }
 
