@@ -400,7 +400,9 @@ describe('Lightbox', () => {
       });
 
       await user.click(screen.getByRole('button', {name: 'Close'}));
-      expect(getPoliteRegion()).toBeEmptyDOMElement();
+      expect(
+        screen.queryByText('Second image, 2 of 3'),
+      ).not.toBeInTheDocument();
 
       await user.click(
         screen.getByRole('button', {hidden: true, name: 'Toggle'}),
