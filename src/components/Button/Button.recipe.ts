@@ -124,6 +124,9 @@ export const buttonRecipe = sva({
       transitionProperty: 'background-color, color, opacity, transform',
       transitionDuration: 'fast',
       transitionTimingFunction: 'default',
+      '@media (prefers-reduced-motion: reduce)': {
+        transitionDuration: '0.01s',
+      },
       userSelect: 'none',
       lineHeight: 'tight',
       textDecoration: 'none',

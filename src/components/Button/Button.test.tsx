@@ -811,4 +811,13 @@ describe('Button empty values', () => {
     expect(button).toBeDisabled();
     expect(button).not.toHaveAttribute('aria-disabled');
   });
+
+  it('shortens transition duration under prefers-reduced-motion: reduce', () => {
+    render(<Button label="Save" />);
+
+    const button = screen.getByRole('button', {name: 'Save'});
+    expect(button).toHaveClass(
+      '[@media_(prefers-reduced-motion:_reduce)]:silver-trs-dur_0.01s',
+    );
+  });
 });

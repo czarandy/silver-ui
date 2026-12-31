@@ -474,4 +474,17 @@ describe('Alert', () => {
     expect(alert).toHaveStyle({color: 'rgb(255, 0, 0)'});
     expect(ref).toHaveBeenCalledWith(expect.any(HTMLDivElement));
   });
+
+  it('shortens expand chevron transition duration under prefers-reduced-motion: reduce', () => {
+    render(
+      <Alert status="info" title="Alert">
+        Details
+      </Alert>,
+    );
+
+    const expandButton = screen.getByRole('button', {name: 'Expand'});
+    expect(expandButton).toHaveClass(
+      '[@media_(prefers-reduced-motion:_reduce)]:silver-trs-dur_0.01s',
+    );
+  });
 });
