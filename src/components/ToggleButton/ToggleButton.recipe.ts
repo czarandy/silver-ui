@@ -42,6 +42,9 @@ export const toggleButtonRecipe = sva({
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
+      // Presses target the button itself: a click can swap or remove the icon,
+      // which would leave document listeners a detached target.
+      pointerEvents: 'none',
     },
     spinner: {
       display: 'inline-flex',

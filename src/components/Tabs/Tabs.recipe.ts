@@ -65,6 +65,9 @@ export const tabsRecipe = sva({
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
+      // Presses target the tab itself: a click can swap or remove the icon,
+      // which would leave document listeners a detached target.
+      pointerEvents: 'none',
     },
     label: {
       display: 'inline-grid',
