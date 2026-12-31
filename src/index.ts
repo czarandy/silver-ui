@@ -835,7 +835,11 @@ export {
   type TimestampValue,
 } from 'components/Timestamp';
 export {Blockquote, type BlockquoteProps} from 'components/Blockquote';
-export {NumberInput, type NumberInputProps} from 'components/NumberInput';
+export {
+  NumberInput,
+  type NumberEntryError,
+  type NumberInputProps,
+} from 'components/NumberInput';
 export {
   CheckboxInput,
   type CheckboxInputProps,
@@ -854,15 +858,18 @@ export {
 export {
   DateInput,
   type DateFormat,
+  type DateEntryError,
   type DateInputProps,
 } from 'components/DateInput';
 export {
   TimeInput,
   type PlainTime,
+  type TimeEntryError,
   type TimeInputProps,
 } from 'components/TimeInput';
 export {
   DateTimeInput,
+  type DateTimeEntryError,
   type DateTimeInputProps,
   type PlainDateTime,
 } from 'components/DateTimeInput';

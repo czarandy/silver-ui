@@ -38,6 +38,7 @@ import {
 import {Temporal} from 'internal/temporal';
 import {roundTimeBound} from 'internal/time';
 import {useAfterPress} from 'internal/useAfterPress';
+import {useEntryError} from 'internal/useEntryError';
 import useLatest from 'internal/useLatest';
 import {cx} from 'utils/cx';
 
@@ -49,6 +50,27 @@ const triggerStyles = buttonRecipe({
 });
 
 export type PlainTime = Temporal.PlainTime;
+
+/**
+ * Why a time typed into a `TimeInput` was rejected.
+ */
+export type TimeEntryError =
+  | {
+      /**
+       * Part of the time is missing. Browsers don't reveal the part that was
+       * typed, so `text` is empty.
+       */
+      kind: 'incomplete';
+      text: string;
+    }
+  | {
+      /**
+       * Outside `min` and `max`.
+       */
+      kind: 'outOfRange';
+      text: string;
+      value: PlainTime;
+    };
 
 export type TimeInputProps = {
   /**
@@ -138,6 +160,12 @@ export type TimeInputProps = {
    */
   onChange: (value: PlainTime | null) => void;
   /**
+   * Called when a typed time is rejected (on blur or Enter), when the reason or
+   * the time changes, and with `null` once there is no error. To show your own
+   * message, pass it as an `error` `status`.
+   */
+  onEntryErrorChange?: (error: TimeEntryError | null) => void;
+  /**
    * Called when the input gains focus.
    */
   onFocus?: (event: FocusEvent<HTMLInputElement>) => void;
@@ -197,49 +225,58 @@ function fromInputString(value: string): PlainTime | null {
   }
 }
 
+type TimeRules = {hasSeconds: boolean; max?: PlainTime; min?: PlainTime};
+
 /**
  * Returns why a time (null if incomplete) isn't allowed, or null if it is. A
  * `min` later than `max` allows an overnight range.
  */
-function getTimeError(
+function getEntryError(
   time: PlainTime | null,
-  {
-    hasSeconds,
-    max,
-    min,
-  }: {hasSeconds: boolean; max?: PlainTime; min?: PlainTime},
-): string | null {
+  {hasSeconds, max, min}: TimeRules,
+): TimeEntryError | null {
   if (time == null) {
-    return 'Enter a complete time';
+    return {kind: 'incomplete', text: ''};
   }
-  const lower = min == null ? null : roundTimeBound(min, 'min', hasSeconds);
-  const upper = max == null ? null : roundTimeBound(max, 'max', hasSeconds);
-  const isAfterLower =
-    lower == null || Temporal.PlainTime.compare(time, lower) >= 0;
-  const isBeforeUpper =
-    upper == null || Temporal.PlainTime.compare(time, upper) <= 0;
+  const isAfterMin =
+    min == null ||
+    Temporal.PlainTime.compare(time, roundTimeBound(min, 'min', hasSeconds)) >=
+      0;
+  const isBeforeMax =
+    max == null ||
+    Temporal.PlainTime.compare(time, roundTimeBound(max, 'max', hasSeconds)) <=
+      0;
   const isOvernight =
     min != null && max != null && Temporal.PlainTime.compare(min, max) > 0;
-  if (
-    isOvernight ? isAfterLower || isBeforeUpper : isAfterLower && isBeforeUpper
-  ) {
-    return null;
-  }
+  const isAllowed = isOvernight
+    ? isAfterMin || isBeforeMax
+    : isAfterMin && isBeforeMax;
+  return isAllowed
+    ? null
+    : {kind: 'outOfRange', text: toInputString(time, hasSeconds), value: time};
+}
 
-  const format = (bound: PlainTime): string =>
-    getCachedDateTimeFormat({
-      hour: 'numeric',
-      minute: '2-digit',
-      ...(hasSeconds ? {second: '2-digit'} : undefined),
-    }).format(bound);
-  if (lower != null && upper != null) {
-    return `Choose a time between ${format(lower)} and ${format(upper)}`;
+function getEntryErrorMessage(
+  {kind}: TimeEntryError,
+  {hasSeconds, max, min}: TimeRules,
+): string {
+  if (kind === 'incomplete') {
+    return 'Enter a complete time';
   }
-  return lower != null
-    ? `Choose a time at or after ${format(lower)}`
-    : upper != null
-      ? `Choose a time at or before ${format(upper)}`
-      : null;
+  const format = (bound: PlainTime | undefined, type: 'max' | 'min'): string =>
+    bound == null
+      ? ''
+      : getCachedDateTimeFormat({
+          hour: 'numeric',
+          minute: '2-digit',
+          ...(hasSeconds ? {second: '2-digit'} : undefined),
+        }).format(roundTimeBound(bound, type, hasSeconds));
+  if (min != null && max != null) {
+    return `Choose a time between ${format(min, 'min')} and ${format(max, 'max')}`;
+  }
+  return min != null
+    ? `Choose a time at or after ${format(min, 'min')}`
+    : `Choose a time at or before ${format(max, 'max')}`;
 }
 
 /**
@@ -253,6 +290,7 @@ export function TimeInput({
   value,
   onBlur,
   onChange,
+  onEntryErrorChange,
   onFocus,
   hasSeconds = false,
   hasClear = false,
@@ -328,11 +366,11 @@ export function TimeInput({
     }
   }, [isDisabled, isReadOnly]);
 
-  const timeError =
-    rejected?.isFinished === true ? getTimeError(rejected.time, bounds) : null;
+  const entryError =
+    rejected?.isFinished === true ? getEntryError(rejected.time, bounds) : null;
   const status: InputStatus | undefined =
-    timeError != null && statusFromProps?.type !== 'error'
-      ? {message: timeError, type: 'error'}
+    entryError != null && statusFromProps?.type !== 'error'
+      ? {message: getEntryErrorMessage(entryError, bounds), type: 'error'}
       : statusFromProps;
   const statusMessageID = getStatusMessageID(inputId, status);
   const describedBy = getDescribedBy(descriptionID, statusMessageID);
@@ -343,7 +381,7 @@ export function TimeInput({
 
   const handleChange = (time: PlainTime | null): void => {
     const isAllowed =
-      time == null ? !isIncomplete() : getTimeError(time, bounds) == null;
+      time == null ? !isIncomplete() : getEntryError(time, bounds) == null;
     if (isAllowed) {
       setRejected(null);
       onChange(time);
@@ -357,14 +395,12 @@ export function TimeInput({
   };
   const handleChangeRef = useLatest(handleChange);
 
-  // New bounds can allow a rejected time. Its error goes away, so report it.
-  const rejectedRef = useLatest(rejected);
-  const isNewlyAllowed = rejected?.isFinished === true && timeError == null;
-  useEffect(() => {
-    if (isNewlyAllowed) {
-      handleChangeRef.current(rejectedRef.current?.time ?? null);
-    }
-  }, [handleChangeRef, isNewlyAllowed, rejectedRef]);
+  useEntryError({
+    error: entryError,
+    isFinished: rejected?.isFinished === true,
+    onAllowed: () => handleChange(rejected?.time ?? null),
+    onEntryErrorChange,
+  });
 
   // Browsers don't paste into time inputs themselves. Listen on the document
   // because Firefox fires the event on the body, not on the focused input.

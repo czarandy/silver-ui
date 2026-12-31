@@ -4,7 +4,10 @@ import {useState} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {inputRecipe} from 'components/Field/inputStyles';
 import {InputGroup} from 'components/InputGroup';
-import {NumberInput} from 'components/NumberInput/NumberInput';
+import {
+  NumberInput,
+  type NumberEntryError,
+} from 'components/NumberInput/NumberInput';
 import {numberInputRecipe} from 'components/NumberInput/NumberInput.recipe';
 import {SizeContext} from 'internal/SizeContext';
 import {expectSameMarkup} from 'internal/testHelpers';
@@ -988,4 +991,73 @@ it('tabs through focusable end content before Clear', async () => {
   expect(screen.getByRole('button', {name: 'Units'})).toHaveFocus();
   await user.tab();
   expect(screen.getByRole('button', {name: 'Clear Amount'})).toHaveFocus();
+});
+
+describe('NumberInput onEntryErrorChange', () => {
+  it.each([
+    {error: {kind: 'unreadable', text: '-'}, isIntegerOnly: false},
+    {error: {kind: 'unreadable', text: 'abc'}, isIntegerOnly: true},
+    {error: {kind: 'fractional', text: '1.5', value: 1.5}, isIntegerOnly: true},
+  ])('reports $error, then null', ({error, isIntegerOnly}) => {
+    const onEntryErrorChange = vi.fn();
+    render(
+      <NumberInput
+        isIntegerOnly={isIntegerOnly}
+        label="Quantity"
+        onChange={() => {}}
+        onEntryErrorChange={onEntryErrorChange}
+        value={3}
+      />,
+    );
+    const input = screen.getByLabelText('Quantity');
+    fireEvent.change(input, {target: {value: error.text}});
+    fireEvent.blur(input);
+    fireEvent.change(input, {target: {value: '4'}});
+    expect(onEntryErrorChange.mock.calls).toEqual([[error], [null]]);
+  });
+
+  it('accepts a rejected fraction once fractions are allowed', () => {
+    const onChange = vi.fn();
+    const onEntryErrorChange = vi.fn();
+    const props = {label: 'Quantity', onChange, onEntryErrorChange, value: 3};
+    const {rerender} = render(<NumberInput {...props} isIntegerOnly />);
+    const input = screen.getByLabelText('Quantity');
+    fireEvent.change(input, {target: {value: '1.5'}});
+    fireEvent.blur(input);
+    rerender(<NumberInput {...props} />);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(1.5);
+    expect(onEntryErrorChange).toHaveBeenLastCalledWith(null);
+    expect(input).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('shows the app\u2019s message in an InputGroup', () => {
+    function Fixture(): React.JSX.Element {
+      const [error, setError] = useState<NumberEntryError | null>(null);
+      return (
+        <InputGroup label="Price">
+          <NumberInput
+            label="Amount"
+            onChange={() => {}}
+            onEntryErrorChange={setError}
+            status={
+              error == null
+                ? undefined
+                : {message: `Not a price: ${error.text}`, type: 'error'}
+            }
+            value={3}
+          />
+        </InputGroup>
+      );
+    }
+    render(<Fixture />);
+    const input = screen.getByLabelText('Amount');
+    fireEvent.change(input, {target: {value: 'abc'}});
+    fireEvent.blur(input);
+    expect(input).toHaveAccessibleDescription('Not a price: abc');
+    expect(screen.getByRole('alert')).toHaveTextContent('Not a price: abc');
+
+    fireEvent.change(input, {target: {value: '4'}});
+    expect(input).not.toHaveAccessibleDescription();
+    expect(screen.queryByText(/Not a price/)).not.toBeInTheDocument();
+  });
 });

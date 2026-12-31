@@ -2,7 +2,11 @@
 
 import type {Meta, StoryObj} from '@storybook/react-vite';
 import {useState} from 'react';
-import {DateInput, type DateInputProps} from 'components/DateInput/DateInput';
+import {
+  DateInput,
+  type DateEntryError,
+  type DateInputProps,
+} from 'components/DateInput/DateInput';
 import {plainDateCreate, type PlainDate} from 'internal/plainDate';
 
 const meta = {
@@ -62,6 +66,33 @@ export const RejectedEntry: Story = {
   render: (args: DateInputProps) => {
     const [value, setValue] = useState<PlainDate | null>(null);
     return <DateInput {...args} onChange={setValue} value={value} />;
+  },
+};
+
+/**
+ * Replace the built-in message using `onEntryErrorChange` and `status`.
+ */
+export const CustomEntryError: Story = {
+  args: {
+    description: 'Type a weekend date and press Enter.',
+    getIsDateDisabled: date => date.dayOfWeek > 5,
+  },
+  render: (args: DateInputProps) => {
+    const [value, setValue] = useState<PlainDate | null>(null);
+    const [error, setError] = useState<DateEntryError | null>(null);
+    return (
+      <DateInput
+        {...args}
+        onChange={setValue}
+        onEntryErrorChange={setError}
+        status={
+          error?.kind === 'unavailable'
+            ? {message: 'Pick a weekday', type: 'error'}
+            : undefined
+        }
+        value={value}
+      />
+    );
   },
 };
 

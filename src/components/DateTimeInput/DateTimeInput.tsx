@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import {DateInput} from 'components/DateInput';
+import {DateInput, type DateEntryError} from 'components/DateInput';
 import {
   Field,
   getNecessity,
@@ -18,15 +18,26 @@ import {
   type InputStatus,
 } from 'components/Field';
 import type {IconComponent} from 'components/Icon';
-import {TimeInput, type PlainTime} from 'components/TimeInput';
+import {
+  TimeInput,
+  type PlainTime,
+  type TimeEntryError,
+} from 'components/TimeInput';
 import useMergeRefs from 'hooks/useMergeRefs';
 import type {DateFormat, PlainDate} from 'internal/plainDate';
 import {Temporal} from 'internal/temporal';
 import {roundTimeBound} from 'internal/time';
+import {useEntryError} from 'internal/useEntryError';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
 
 export type PlainDateTime = Temporal.PlainDateTime;
+
+/**
+ * Why text typed into a `DateTimeInput` was rejected, and which field it is in.
+ */
+export type DateTimeEntryError =
+  (DateEntryError & {field: 'date'}) | (TimeEntryError & {field: 'time'});
 
 export type DateTimeInputProps = {
   /**
@@ -109,6 +120,13 @@ export type DateTimeInputProps = {
    */
   onChange: (value: PlainDateTime | null) => void;
   /**
+   * Called when a typed date or time is rejected (on blur or Enter), when the
+   * reason or the text changes, and with `null` once there is no error. If both
+   * are rejected, it gets the date's error. To show your own message, pass it as
+   * an `error` `status`.
+   */
+  onEntryErrorChange?: (error: DateTimeEntryError | null) => void;
+  /**
    * Ref forwarded to the date input element.
    */
   ref?: Ref<HTMLInputElement>;
@@ -156,16 +174,6 @@ function splitDateTime(value: PlainDateTime | null | undefined): {
   };
 }
 
-/**
- * Whether an input without a value still holds text, such as a rejected date or
- * a time with only its hour typed. An empty input can be filled in instead.
- */
-function hasUnfinishedText(input: HTMLInputElement | null): boolean {
-  return (
-    input != null && (input.value.trim() !== '' || input.validity.badInput)
-  );
-}
-
 function clampTime(
   time: PlainTime,
   min: PlainTime | undefined,
@@ -188,6 +196,7 @@ export function DateTimeInput({
   label,
   value,
   onChange,
+  onEntryErrorChange,
   min,
   max,
   getIsDateDisabled,
@@ -213,10 +222,20 @@ export function DateTimeInput({
 }: DateTimeInputProps): React.JSX.Element {
   const fieldId = useId();
   const dateInputRef = useRef<HTMLInputElement | null>(null);
-  const timeInputRef = useRef<HTMLInputElement | null>(null);
   const mergedRef = useMergeRefs(ref, dateInputRef);
   // What to show, and combine with the other half, while there is no value.
   const [draft, setDraft] = useState<{date?: PlainDate; time?: PlainTime}>({});
+  const [dateError, setDateError] = useState<DateEntryError | null>(null);
+  const [timeError, setTimeError] = useState<TimeEntryError | null>(null);
+  useEntryError<DateTimeEntryError>({
+    error:
+      dateError != null
+        ? {...dateError, field: 'date'}
+        : timeError != null
+          ? {...timeError, field: 'time'}
+          : null,
+    onEntryErrorChange,
+  });
   const valueKey = value?.toString();
   const [previousValueKey, setPreviousValueKey] = useState(valueKey);
   if (valueKey !== previousValueKey) {
@@ -250,7 +269,7 @@ export function DateTimeInput({
       onChange(null);
       return;
     }
-    if (time == null && hasUnfinishedText(timeInputRef.current)) {
+    if (time == null && timeError != null) {
       setDraft({date: nextDate});
       return;
     }
@@ -280,7 +299,7 @@ export function DateTimeInput({
     const today = Temporal.Now.plainDateISO();
     const next = today.toPlainDateTime(nextTime);
     if (
-      hasUnfinishedText(dateInputRef.current) ||
+      dateError != null ||
       dateInputRef.current?.matches(':focus') === true ||
       getIsDateDisabled?.(today) === true ||
       (min != null && Temporal.PlainDateTime.compare(next, min) < 0) ||
@@ -332,6 +351,7 @@ export function DateTimeInput({
           max={maxParts.date}
           min={minParts.date}
           onChange={handleDateChange}
+          onEntryErrorChange={setDateError}
           ref={mergedRef}
           size={size}
           status={inputStatus}
@@ -346,7 +366,7 @@ export function DateTimeInput({
           {...getTimeBounds(date)}
           label={`${label} time`}
           onChange={handleTimeChange}
-          ref={timeInputRef}
+          onEntryErrorChange={setTimeError}
           size={size}
           status={inputStatus}
           step={step}

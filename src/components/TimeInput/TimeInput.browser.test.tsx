@@ -4,7 +4,7 @@ import {useState} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {userEvent as browserUserEvent} from 'vitest/browser';
 import {Button} from 'components/Button';
-import {TimeInput} from 'components/TimeInput/TimeInput';
+import {TimeInput, type TimeEntryError} from 'components/TimeInput/TimeInput';
 import {Temporal} from 'internal/temporal';
 
 function Example(): React.JSX.Element {
@@ -103,8 +103,10 @@ describe('TimeInput selected option styling', () => {
 describe('TimeInput typing', () => {
   function Fixture({
     initialValue = '09:00',
+    onEntryErrorChange,
   }: {
     initialValue?: string | null;
+    onEntryErrorChange?: (error: TimeEntryError | null) => void;
   }): React.JSX.Element {
     const [value, setValue] = useState(
       initialValue == null ? null : Temporal.PlainTime.from(initialValue),
@@ -116,6 +118,7 @@ describe('TimeInput typing', () => {
           label="Start"
           min={Temporal.PlainTime.from('08:00')}
           onChange={setValue}
+          onEntryErrorChange={onEntryErrorChange}
           value={value}
         />
         <output aria-label="Value">{value?.toString() ?? 'none'}</output>
@@ -144,7 +147,10 @@ describe('TimeInput typing', () => {
   });
 
   it('flags an incomplete time until it is emptied', async () => {
-    render(<Fixture initialValue={null} />);
+    const onEntryErrorChange = vi.fn();
+    render(
+      <Fixture initialValue={null} onEntryErrorChange={onEntryErrorChange} />,
+    );
     const input = screen.getByLabelText('Start');
     act(() => input.focus());
     await press('09');
@@ -156,6 +162,10 @@ describe('TimeInput typing', () => {
 
     await press('{ArrowLeft}{Backspace}');
     expect(input).not.toHaveAttribute('aria-invalid');
+    expect(onEntryErrorChange.mock.calls).toEqual([
+      [{kind: 'incomplete', text: ''}],
+      [null],
+    ]);
   });
 
   it('flags a time that loses its hour', async () => {
