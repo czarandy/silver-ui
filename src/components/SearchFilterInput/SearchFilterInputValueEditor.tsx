@@ -1,7 +1,7 @@
 /* eslint-disable silver-ui/require-component-props */
 'use client';
 
-import {useCallback, useMemo} from 'react';
+import {useMemo, useState} from 'react';
 import {
   AutocompleteInput,
   createStaticSearchSource,
@@ -12,6 +12,8 @@ import {DateInput} from 'components/DateInput';
 import {NumberInput} from 'components/NumberInput';
 import type {InternalSearchFilterInputConfig} from 'components/SearchFilterInput/internalConfig';
 import type {
+  DateTimeRange,
+  DateTimeRangePart,
   EnumItem,
   FilterValue,
   OperatorValue,
@@ -300,81 +302,59 @@ function DateRelativeEditor({
   );
 }
 
+const NOW = {type: 'NOW'} as const;
+
 function DateRangeEditor({
   filterValue,
   onChange,
   timezoneID,
 }: {
   filterValue: FilterValue | undefined;
-  onChange: (value: FilterValue) => void;
+  onChange: (value: FilterValue | undefined) => void;
   timezoneID: string;
 }): React.JSX.Element {
-  const startValue =
-    filterValue?.type === 'date_range' &&
-    filterValue.value.start.type === 'ABSOLUTE'
-      ? plainDateFromUnixSeconds(
-          filterValue.value.start.unixSeconds,
-          timezoneID,
-        )
+  // Keeps the other end while one is empty and there is no complete value.
+  const [draft, setDraft] = useState<Partial<DateTimeRange>>({
+    end: NOW,
+    start: NOW,
+  });
+  const range = filterValue?.type === 'date_range' ? filterValue.value : draft;
+  const toPlainDate = (part: DateTimeRangePart | undefined) =>
+    part?.type === 'ABSOLUTE'
+      ? plainDateFromUnixSeconds(part.unixSeconds, timezoneID)
       : null;
-  const endValue =
-    filterValue?.type === 'date_range' &&
-    filterValue.value.end.type === 'ABSOLUTE'
-      ? plainDateFromUnixSeconds(filterValue.value.end.unixSeconds, timezoneID)
-      : null;
-  const handleStartChange = useCallback(
-    (value: PlainDate | null) => {
-      const existingEnd =
-        filterValue?.type === 'date_range'
-          ? filterValue.value.end
-          : {type: 'NOW' as const};
-      onChange({
-        type: 'date_range',
-        value: {
-          end: existingEnd,
-          start: {
-            type: 'ABSOLUTE',
-            unixSeconds:
-              value == null ? 0 : plainDateToUnixSeconds(value, timezoneID),
-          },
-        },
-      });
-    },
-    [filterValue, onChange, timezoneID],
-  );
-  const handleEndChange = useCallback(
-    (value: PlainDate | null) => {
-      const existingStart =
-        filterValue?.type === 'date_range'
-          ? filterValue.value.start
-          : {type: 'NOW' as const};
-      onChange({
-        type: 'date_range',
-        value: {
-          end: {
-            type: 'ABSOLUTE',
-            unixSeconds:
-              value == null ? 0 : plainDateToUnixSeconds(value, timezoneID),
-          },
-          start: existingStart,
-        },
-      });
-    },
-    [filterValue, onChange, timezoneID],
-  );
+  const handleChange = (key: 'end' | 'start', date: PlainDate | null) => {
+    const nextDraft: Partial<DateTimeRange> = {
+      ...range,
+      [key]:
+        date == null
+          ? undefined
+          : {
+              type: 'ABSOLUTE',
+              unixSeconds: plainDateToUnixSeconds(date, timezoneID),
+            },
+    };
+    setDraft(nextDraft);
+    const {end, start} = nextDraft;
+    onChange(
+      end == null || start == null
+        ? undefined
+        : {type: 'date_range', value: {end, start}},
+    );
+  };
   return (
     <>
       <DateInput
         isLabelHidden
         label="Start date"
-        onChange={handleStartChange}
-        value={startValue}
+        onChange={date => handleChange('start', date)}
+        value={toPlainDate(range.start)}
       />
       <DateInput
         isLabelHidden
         label="End date"
-        onChange={handleEndChange}
-        value={endValue}
+        onChange={date => handleChange('end', date)}
+        value={toPlainDate(range.end)}
       />
     </>
   );

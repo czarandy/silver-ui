@@ -54,6 +54,17 @@ export const WithConstraints: Story = {
   },
 };
 
+export const RejectedEntry: Story = {
+  args: {
+    description: 'Type a date after May 28, 2026 and press Enter.',
+    max: plainDateCreate(2026, 5, 28),
+  },
+  render: (args: DateInputProps) => {
+    const [value, setValue] = useState<PlainDate | null>(null);
+    return <DateInput {...args} onChange={setValue} value={value} />;
+  },
+};
+
 export const Disabled: Story = {
   args: {isDisabled: true},
   render: (args: DateInputProps) => (

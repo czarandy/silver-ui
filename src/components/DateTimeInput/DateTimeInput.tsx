@@ -4,6 +4,8 @@ import {
   useCallback,
   useId,
   useMemo,
+  useRef,
+  useState,
   type CSSProperties,
   type ReactNode,
   type Ref,
@@ -18,6 +20,7 @@ import {
 } from 'components/Field';
 import type {IconComponent} from 'components/Icon';
 import {TimeInput, type PlainTime} from 'components/TimeInput';
+import useMergeRefs from 'hooks/useMergeRefs';
 import {
   plainDateIsEqual,
   type DateFormat,
@@ -106,7 +109,9 @@ export type DateTimeInputProps = {
    */
   min?: PlainDateTime;
   /**
-   * Called when the selected date-time changes.
+   * Called when the selected date-time changes. Called with `null` when the
+   * date is emptied or its text isn't an allowed date; the time stays in its
+   * field for the next date.
    */
   onChange: (value: PlainDateTime | null) => void;
   /**
@@ -215,13 +220,30 @@ export function DateTimeInput({
   ref,
 }: DateTimeInputProps): React.JSX.Element {
   const fieldId = useId();
-  const {date, time} = useMemo(() => splitDateTime(value), [value]);
+  const dateInputRef = useRef<HTMLInputElement | null>(null);
+  const mergedRef = useMergeRefs(ref, dateInputRef);
+  // The time to show and combine with the next date while there is no value.
+  const [draftTime, setDraftTime] = useState<PlainTime>();
+  const valueKey = value?.toString();
+  const [previousValueKey, setPreviousValueKey] = useState(valueKey);
+  if (valueKey !== previousValueKey) {
+    setPreviousValueKey(valueKey);
+    if (value != null) {
+      setDraftTime(undefined);
+    }
+  }
+  const {date, time = draftTime} = useMemo(() => splitDateTime(value), [value]);
   const minParts = useMemo(() => splitDateTime(min), [min]);
   const maxParts = useMemo(() => splitDateTime(max), [max]);
 
   const handleDateChange = useCallback(
     (nextDate: PlainDate | null) => {
-      if (nextDate == null || time == null) {
+      if (nextDate == null) {
+        setDraftTime(time);
+        onChange(null);
+        return;
+      }
+      if (time == null) {
         onChange(combineDateTime(nextDate, time));
         return;
       }
@@ -243,11 +265,23 @@ export function DateTimeInput({
     [onChange, time, min, max, hasSeconds],
   );
   const handleTimeChange = useCallback(
-    (nextTime: PlainTime | null) => onChange(combineDateTime(date, nextTime)),
+    (nextTime: PlainTime | null) => {
+      const isDateUnfinished =
+        date == null && (dateInputRef.current?.value ?? '').trim() !== '';
+      if (date == null && (nextTime == null || isDateUnfinished)) {
+        setDraftTime(nextTime ?? undefined);
+        return;
+      }
+      onChange(combineDateTime(date, nextTime));
+    },
     [onChange, date],
   );
 
   const necessity = getNecessity(isOptional, isRequired);
+  // Marks both inputs invalid and replaces their own errors; the message is
+  // shown once, below the pair.
+  const inputStatus: InputStatus | undefined =
+    status?.type === 'error' ? {type: 'error'} : undefined;
 
   return (
     <Field
@@ -261,7 +295,12 @@ export function DateTimeInput({
       labelEnd={labelEnd}
       labelIcon={labelIcon}
       labelTooltip={labelTooltip}
-      status={status}>
+      status={
+        // The date input's own message already uses `${fieldId}-status`.
+        status == null
+          ? undefined
+          : {...status, messageID: `${fieldId}-group-status`}
+      }>
       <div
         className={cx(styles.row, className)}
         data-testid={dataTestId}
@@ -278,8 +317,9 @@ export function DateTimeInput({
           max={maxParts.date}
           min={minParts.date}
           onChange={handleDateChange}
-          ref={ref}
+          ref={mergedRef}
           size={size}
+          status={inputStatus}
           value={date ?? null}
         />
         <TimeInput
@@ -305,6 +345,7 @@ export function DateTimeInput({
           }
           onChange={handleTimeChange}
           size={size}
+          status={inputStatus}
           step={step}
           value={time ?? null}
         />

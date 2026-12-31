@@ -1,7 +1,11 @@
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {useState} from 'react';
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
-import {DateTimeInput} from 'components/DateTimeInput/DateTimeInput';
+import {
+  DateTimeInput,
+  type PlainDateTime,
+} from 'components/DateTimeInput/DateTimeInput';
 import {Temporal} from 'internal/temporal';
 
 beforeAll(() => {
@@ -79,6 +83,117 @@ describe('DateTimeInput', () => {
     );
   });
 
+  describe('without a date', () => {
+    // `delay` applies changes late, like a parent that saves first.
+    function Fixture({
+      delay,
+      onChange,
+      value: valueFromProps = '2026-05-21T09:00',
+    }: {
+      delay?: number;
+      onChange?: (value: string | null) => void;
+      value?: string | null;
+    }): React.JSX.Element {
+      const [value, setValue] = useState<PlainDateTime | null>(null);
+      const [previous, setPrevious] = useState<string | null>(null);
+      if (valueFromProps !== previous) {
+        setPrevious(valueFromProps);
+        setValue(
+          valueFromProps == null
+            ? null
+            : Temporal.PlainDateTime.from(valueFromProps),
+        );
+      }
+      return (
+        <DateTimeInput
+          label="Meeting"
+          onChange={next => {
+            onChange?.(next?.toString() ?? null);
+            if (delay == null) {
+              setValue(next);
+            } else {
+              setTimeout(() => setValue(next), delay);
+            }
+          }}
+          value={value}
+        />
+      );
+    }
+
+    it('keeps the time but reports null while the date is not allowed', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(<Fixture onChange={onChange} />);
+      const dateInput = screen.getByLabelText('Meeting date');
+      const timeInput = screen.getByLabelText('Meeting time');
+
+      await user.clear(dateInput);
+      await user.type(dateInput, 'Feb 30, 2026{Enter}');
+      expect(onChange).toHaveBeenLastCalledWith(null);
+      expect(timeInput).toHaveValue('09:00');
+
+      // Changing the time doesn't replace the rejected text with today.
+      fireEvent.change(timeInput, {target: {value: '10:30'}});
+      expect(onChange).toHaveBeenLastCalledWith(null);
+      expect(dateInput).toHaveValue('Feb 30, 2026');
+      expect(dateInput).toHaveAttribute('aria-invalid', 'true');
+
+      await user.clear(dateInput);
+      await user.type(dateInput, '2026-02-28');
+      expect(onChange).toHaveBeenLastCalledWith('2026-02-28T10:30:00');
+    });
+
+    it('can be emptied', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(<Fixture onChange={onChange} />);
+      const timeInput = screen.getByLabelText('Meeting time');
+
+      await user.clear(screen.getByLabelText('Meeting date'));
+      fireEvent.change(timeInput, {target: {value: ''}});
+      expect(timeInput).toHaveValue('');
+      expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it('keeps the time when the parent applies the change late', async () => {
+      const user = userEvent.setup();
+      render(<Fixture delay={20} />);
+      const dateInput = screen.getByLabelText('Meeting date');
+
+      await user.clear(dateInput);
+      await user.tab();
+      await waitFor(() => expect(dateInput).toHaveValue(''));
+      expect(screen.getByLabelText('Meeting time')).toHaveValue('09:00');
+    });
+
+    it('forgets the time once there is a new value', async () => {
+      const user = userEvent.setup();
+      const {rerender} = render(<Fixture />);
+      await user.clear(screen.getByLabelText('Meeting date'));
+
+      rerender(<Fixture value="2026-06-01T14:00" />);
+      rerender(<Fixture value={null} />);
+      expect(screen.getByLabelText('Meeting time')).toHaveValue('');
+    });
+  });
+
+  it('gives its message and the date field\u2019s message different ids', async () => {
+    const user = userEvent.setup();
+    render(
+      <DateTimeInput
+        label="Meeting"
+        onChange={() => {}}
+        status={{message: 'Outside business hours', type: 'warning'}}
+        value={null}
+      />,
+    );
+    await user.type(screen.getByLabelText('Meeting date'), 'nope{Enter}');
+
+    expect(screen.getByRole('alert').id).not.toBe(
+      screen.getByText('Outside business hours').id,
+    );
+  });
+
   it('auto-fills current time when only date is set', () => {
     const onChange = vi.fn();
 
@@ -144,7 +259,8 @@ describe('DateTimeInput', () => {
     expect(screen.getByLabelText('Meeting time')).toBeDisabled();
   });
 
-  it('renders error status with aria-invalid', () => {
+  it('shows an app error in place of its own for a rejected date', async () => {
+    const user = userEvent.setup();
     render(
       <DateTimeInput
         label="Meeting"
@@ -154,7 +270,15 @@ describe('DateTimeInput', () => {
       />,
     );
 
-    expect(screen.getByText('Invalid date-time')).toBeInTheDocument();
+    const dateInput = screen.getByLabelText('Meeting date');
+    await user.type(dateInput, 'nope{Enter}');
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Invalid date-time');
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Meeting time')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
   });
 
   it('associates the field label with the date input', () => {
