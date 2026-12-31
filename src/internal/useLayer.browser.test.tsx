@@ -1,6 +1,12 @@
-import {render, screen} from '@testing-library/react';
-import {useEffect} from 'react';
+import {act, render, screen, waitFor} from '@testing-library/react';
+import {useEffect, type ComponentProps} from 'react';
 import {afterEach, describe, expect, it} from 'vitest';
+import {userEvent} from 'vitest/browser';
+import {Button} from 'components/Button';
+import {Popover} from 'components/Popover';
+import {Tooltip} from 'components/Tooltip';
+import useKeyboardHint from 'hooks/useKeyboardHint';
+import {assertNonNull} from 'internal/testHelpers';
 import {
   useLayer,
   type LayerAlignment,
@@ -395,5 +401,89 @@ describe('useLayer inherited text styles', () => {
       textTransform: 'none',
       whiteSpace: 'normal',
     });
+  });
+});
+
+function getOnlyLayer(): Element {
+  return assertNonNull(
+    document.querySelector('[popover]'),
+    'layer should always be rendered',
+  );
+}
+
+function getDisplay(element: Element): string {
+  return getComputedStyle(element).display;
+}
+
+// The rule is unlayered, as in a consuming app, so it outranks every silver-ui
+// layer.
+function Row(props: ComponentProps<'div'>): React.JSX.Element {
+  return (
+    <>
+      <style>{'.row > * { display: inline-flex; }'}</style>
+      <div className="row" {...props} />
+    </>
+  );
+}
+
+function HintRow(): React.JSX.Element {
+  const hint = useKeyboardHint();
+  return (
+    <Row onBlur={hint.onBlur} onFocus={hint.onFocus}>
+      <button type="button">Item</button>
+      {hint.hintElement}
+    </Row>
+  );
+}
+
+describe('useLayer inside a row that sets display on its children', () => {
+  it('hides a tooltip before it opens and after it closes', async () => {
+    render(
+      <Row>
+        <Tooltip content="Tip" delay={0}>
+          <Button label="Trigger" />
+        </Tooltip>
+      </Row>,
+    );
+    const layer = getOnlyLayer();
+    expect(getDisplay(layer)).toBe('none');
+
+    act(() => screen.getByRole('button', {name: 'Trigger'}).focus());
+    await waitFor(() => expect(getDisplay(layer)).not.toBe('none'));
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(getDisplay(layer)).toBe('none'));
+  });
+
+  it('hides a popover before it opens and after it closes', async () => {
+    render(
+      <Row>
+        <Popover content="Details" label="Details">
+          <Button label="Trigger" />
+        </Popover>
+      </Row>,
+    );
+    const layer = getOnlyLayer();
+    expect(getDisplay(layer)).toBe('none');
+
+    await userEvent.click(screen.getByRole('button', {name: 'Trigger'}));
+    await waitFor(() => expect(getDisplay(layer)).not.toBe('none'));
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(getDisplay(layer)).toBe('none'));
+  });
+
+  it('still lets a layer transition display while it closes', async () => {
+    render(<HintRow />);
+    const layer = getOnlyLayer();
+    expect(getDisplay(layer)).toBe('none');
+
+    await userEvent.tab();
+    await waitFor(() => expect(getComputedStyle(layer).opacity).toBe('1'));
+
+    act(() => screen.getByRole('button', {name: 'Item'}).blur());
+    expect(layer.matches(':popover-open')).toBe(false);
+    expect(getDisplay(layer)).not.toBe('none');
+    await waitFor(() => expect(getDisplay(layer)).toBe('none'));
   });
 });
