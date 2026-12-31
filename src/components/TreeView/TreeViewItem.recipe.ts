@@ -68,6 +68,9 @@ export const treeViewItemRecipe = sva({
       transitionDuration: 'fast',
       transitionProperty: 'transform',
       transitionTimingFunction: 'default',
+      '@media (prefers-reduced-motion: reduce)': {
+        transitionDuration: '0.01ms',
+      },
     },
     startContent: {
       display: 'flex',

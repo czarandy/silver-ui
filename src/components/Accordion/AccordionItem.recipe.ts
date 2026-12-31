@@ -38,6 +38,9 @@ export const accordionItemRecipe = sva({
       transitionProperty: 'transform',
       transitionDuration: 'fast',
       transitionTimingFunction: 'default',
+      '@media (prefers-reduced-motion: reduce)': {
+        transitionDuration: '0.01ms',
+      },
       color: 'fg.muted',
     },
     panel: {

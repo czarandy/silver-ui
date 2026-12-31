@@ -31,6 +31,13 @@ describe('Button', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
+  it('drops transitions for reduced motion preferences', () => {
+    render(<Button label="Click me" />);
+    expect(screen.getByRole('button')).toHaveClass(
+      '[@media_(prefers-reduced-motion:_reduce)]:silver-trs-dur_0.01ms',
+    );
+  });
+
   it('defaults type to button', () => {
     render(<Button label="Click me" />);
     expect(screen.getByRole('button', {name: 'Click me'})).toHaveAttribute(
