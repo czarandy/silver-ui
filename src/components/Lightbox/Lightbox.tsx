@@ -15,11 +15,11 @@ import {
 import {Button} from 'components/Button';
 import {lightboxRecipe} from 'components/Lightbox/Lightbox.recipe';
 import {Spinner} from 'components/Spinner';
-import useAnnounce from 'hooks/useAnnounce';
 import useMergeRefs from 'hooks/useMergeRefs';
 import {LayerContext} from 'internal/LayerContext';
 import {LogicalChevronEnd, LogicalChevronStart} from 'internal/LogicalChevron';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+import useAnnounceOnChange from 'internal/useAnnounceOnChange';
 import {useBackdropDismiss} from 'internal/useBackdropDismiss';
 import {useEscapeDismiss} from 'internal/useEscapeDismiss';
 import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
@@ -121,6 +121,28 @@ function isMediaArray(
 }
 
 /**
+ * Announces the shown item when it changes: focus stays on the Previous/Next
+ * button, so its alt text is never read. Mount it only while media is shown, so
+ * that opening the lightbox is not itself announced.
+ */
+function LightboxAnnouncer({
+  alt,
+  index,
+  total,
+}: {
+  alt: string;
+  index: number;
+  total: number;
+}): ReactNode {
+  // Not the visual "3 / 12" counter, which would be read as "3 slash 12".
+  const position = `${index + 1} of ${total}`;
+  return useAnnounceOnChange(
+    alt !== '' ? `${alt}, ${position}` : position,
+    index,
+  );
+}
+
+/**
  * Fullscreen dialog for viewing image, video, or PDF media, with optional gallery navigation.
  */
 export function Lightbox({
@@ -189,40 +211,6 @@ export function Lightbox({
   const classes = lightboxRecipe({cursor, isDragging});
 
   useScrollLock(isOpen);
-
-  const {announce, announcer, clear: clearAnnouncement} = useAnnounce();
-  const announcedIndexRef = useRef<number | null>(null);
-  const currentAlt = currentItem?.alt;
-  // Focus stays on the Previous/Next button while the media swaps, so the new
-  // item's alt text is never read. Announce it with its position instead of
-  // exposing the visual "3 / 12" counter, which would be read as "3 slash 12".
-  // Keyed off the displayed index so controlled galleries announce what is
-  // actually shown; opening the lightbox is not itself announced.
-  useEffect(() => {
-    if (!isOpen || mediaItems.length === 0) {
-      announcedIndexRef.current = null;
-      clearAnnouncement();
-      return;
-    }
-    const previousIndex = announcedIndexRef.current;
-    announcedIndexRef.current = currentIndex;
-    if (previousIndex == null || previousIndex === currentIndex) {
-      return;
-    }
-    const position = `${currentIndex + 1} of ${mediaItems.length}`;
-    announce(
-      currentAlt != null && currentAlt !== ''
-        ? `${currentAlt}, ${position}`
-        : position,
-    );
-  }, [
-    announce,
-    clearAnnouncement,
-    currentAlt,
-    currentIndex,
-    isOpen,
-    mediaItems.length,
-  ]);
 
   const setIndex = useCallback(
     (nextIndex: number) => {
@@ -458,7 +446,13 @@ export function Lightbox({
             </div>
           ) : null}
         </div>
-        {announcer}
+        {isMediaShown ? (
+          <LightboxAnnouncer
+            alt={currentItem.alt}
+            index={currentIndex}
+            total={mediaItems.length}
+          />
+        ) : null}
       </LayerContext>
     </dialog>
   );
