@@ -20,6 +20,7 @@ export const componentCategories: Record<string, readonly string[]> = {
     'Grid',
     'Layout',
     'OverflowList',
+    'Splitter',
     'Stack',
   ],
   Typography: ['Blockquote', 'CodeBlock', 'Highlight', 'Kbd', 'Text'],

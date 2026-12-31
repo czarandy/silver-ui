@@ -15,6 +15,7 @@ import type {
   TableColumn,
   TablePlugin,
 } from 'components/Table/types';
+import useResizeHandle, {type ResizeSession} from 'internal/useResizeHandle';
 import {css} from 'styled-system/css';
 
 export interface UseTableColumnResizeConfig {
@@ -30,7 +31,6 @@ interface DragState {
   neighborIndex: number | null;
   resizeIndex: number;
   snapshots: ColumnSnapshot[];
-  startX: number;
   tableWidth: number;
 }
 
@@ -44,15 +44,6 @@ interface ColumnSnapshot {
   minWidth: number;
   th: HTMLTableCellElement;
 }
-
-interface PointerListeners {
-  cancel: (event: PointerEvent) => void;
-  move: (event: PointerEvent) => void;
-  up: (event: PointerEvent) => void;
-}
-
-const KEYBOARD_STEP = 10;
-const KEYBOARD_LARGE_STEP = 50;
 
 const styles = {
   handle: css({
@@ -122,10 +113,6 @@ function applyWidth(th: HTMLTableCellElement, width: number): void {
 
 function isProportionalColumn(width: ColumnWidth | undefined): boolean {
   return width == null || width.type === 'proportional';
-}
-
-function getRTLMultiplier(element: HTMLElement): number {
-  return getComputedStyle(element).direction === 'rtl' ? -1 : 1;
 }
 
 function computeColumnWidths(drag: DragState, delta: number): number[] {
@@ -221,30 +208,8 @@ function ResizeHandle({
   minWidth: number;
   neighborKey: string | null;
 }): React.JSX.Element {
-  const dragStateRef = useRef<DragState | null>(null);
-  const pointerListenersRef = useRef<PointerListeners | null>(null);
-
-  const removePointerListeners = useCallback(() => {
-    const listeners = pointerListenersRef.current;
-    if (listeners == null) {
-      return;
-    }
-    window.removeEventListener('pointermove', listeners.move);
-    window.removeEventListener('pointerup', listeners.up);
-    window.removeEventListener('pointercancel', listeners.cancel);
-    pointerListenersRef.current = null;
-  }, []);
-
-  useEffect(
-    () => () => {
-      removePointerListeners();
-      dragStateRef.current = null;
-    },
-    [removePointerListeners],
-  );
-
   const buildDragState = useCallback(
-    (th: HTMLTableCellElement, startX: number): DragState | null => {
+    (th: HTMLTableCellElement): DragState | null => {
       const headerRow = th.parentElement;
       if (headerRow == null) {
         return null;
@@ -329,7 +294,6 @@ function ResizeHandle({
           neighborIndex == null || neighborIndex < 0 ? null : neighborIndex,
         resizeIndex,
         snapshots,
-        startX,
         tableWidth,
       };
     },
@@ -348,118 +312,44 @@ function ResizeHandle({
     [configRef],
   );
 
-  const handlePointerMove = useCallback(
-    (event: PointerEvent) => {
-      const drag = dragStateRef.current;
+  const startResize = useCallback(
+    (handle: HTMLElement): ResizeSession | null => {
+      const th = handle.closest('th');
+      const drag = th == null ? null : buildDragState(th);
       if (drag == null) {
-        return;
+        return null;
       }
-      const delta =
-        (event.clientX - drag.startX) *
-        getRTLMultiplier(drag.snapshots[drag.resizeIndex].th);
-      applyWidths(drag.snapshots, computeColumnWidths(drag, delta));
-    },
-    [dragStateRef],
-  );
-
-  const handlePointerUp = useCallback(
-    (event: PointerEvent) => {
-      const drag = dragStateRef.current;
-      removePointerListeners();
-      if (drag != null) {
-        const delta =
-          (event.clientX - drag.startX) *
-          getRTLMultiplier(drag.snapshots[drag.resizeIndex].th);
-        commitResize(drag, delta);
-      }
-      dragStateRef.current = null;
-    },
-    [commitResize, dragStateRef, removePointerListeners],
-  );
-
-  const handlePointerCancel = useCallback(() => {
-    const drag = dragStateRef.current;
-    if (drag != null) {
-      restoreSnapshotStyles(drag.snapshots);
-    }
-    removePointerListeners();
-    dragStateRef.current = null;
-  }, [dragStateRef, removePointerListeners]);
-
-  const handlePointerDown = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      event.stopPropagation();
-      const th = event.currentTarget.closest('th');
-      if (th == null) {
-        return;
-      }
-      const drag = buildDragState(th, event.clientX);
-      if (drag == null) {
-        return;
-      }
-      dragStateRef.current = drag;
-      applyWidths(drag.snapshots, computeColumnWidths(drag, 0));
-      pointerListenersRef.current = {
-        cancel: handlePointerCancel,
-        move: handlePointerMove,
-        up: handlePointerUp,
+      const resize = (delta: number) => {
+        applyWidths(drag.snapshots, computeColumnWidths(drag, delta));
       };
-      window.addEventListener('pointermove', handlePointerMove);
-      window.addEventListener('pointerup', handlePointerUp);
-      window.addEventListener('pointercancel', handlePointerCancel);
-    },
-    [
-      buildDragState,
-      dragStateRef,
-      handlePointerCancel,
-      handlePointerMove,
-      handlePointerUp,
-    ],
-  );
-
-  const handleKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>) => {
-      if (
-        event.key !== 'ArrowLeft' &&
-        event.key !== 'ArrowRight' &&
-        event.key !== 'Home' &&
-        event.key !== 'End'
-      ) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      const th = event.currentTarget.closest('th');
-      if (th == null) {
-        return;
-      }
-      const drag = buildDragState(th, 0);
-      if (drag == null) {
-        return;
-      }
-      const activeSnapshot = drag.snapshots[drag.resizeIndex];
-      const step = event.shiftKey ? KEYBOARD_LARGE_STEP : KEYBOARD_STEP;
-      const delta =
-        event.key === 'Home'
-          ? activeSnapshot.minWidth - activeSnapshot.initialWidth
-          : event.key === 'End'
-            ? Number.isFinite(activeSnapshot.maxWidth)
-              ? activeSnapshot.maxWidth - activeSnapshot.initialWidth
-              : 0
-            : event.key === 'ArrowLeft'
-              ? -step * getRTLMultiplier(th)
-              : step * getRTLMultiplier(th);
-      commitResize(drag, delta);
+      resize(0);
+      const {
+        initialWidth,
+        maxWidth: max,
+        minWidth: min,
+      } = drag.snapshots[drag.resizeIndex];
+      return {
+        cancel: () => {
+          restoreSnapshotStyles(drag.snapshots);
+        },
+        commit: delta => {
+          commitResize(drag, delta);
+        },
+        maxDelta: Number.isFinite(max) ? max - initialWidth : 0,
+        minDelta: min - initialWidth,
+        resize,
+      };
     },
     [buildDragState, commitResize],
   );
+  const handleProps = useResizeHandle({axis: 'x', onResizeStart: startResize});
   const headerLabel =
     typeof columnHeader === 'string' ? columnHeader : columnKey;
 
-  /* eslint-disable jsx-a11y-x/no-noninteractive-element-interactions, jsx-a11y-x/no-noninteractive-tabindex -- ARIA separator uses the window splitter keyboard pattern. */
+  /* eslint-disable jsx-a11y-x/no-noninteractive-tabindex -- ARIA separator uses the window splitter keyboard pattern. */
   return (
     <div
+      {...handleProps}
       aria-label={`Resize column ${headerLabel}`}
       aria-orientation="vertical"
       aria-valuemax={Number.isFinite(maxWidth) ? maxWidth : undefined}
@@ -467,13 +357,11 @@ function ResizeHandle({
       aria-valuenow={currentWidth}
       className={styles.handle}
       data-column-key={columnKey}
-      onKeyDown={handleKeyDown}
-      onPointerDown={handlePointerDown}
       role="separator"
       tabIndex={0}
     />
   );
-  /* eslint-enable jsx-a11y-x/no-noninteractive-element-interactions, jsx-a11y-x/no-noninteractive-tabindex */
+  /* eslint-enable jsx-a11y-x/no-noninteractive-tabindex */
 }
 
 export function useTableColumnResize<T extends Record<string, unknown>>(

@@ -198,6 +198,7 @@ mode details, scoped theming examples, and per-instance overrides.
 - **Grid** — responsive equal-width columns with minimum-child-width reflow
 - **Layout** — page shell with header, footer, side panels, and content slots
 - **OverflowList** — shows the items that fit and collapses the rest into a custom overflow indicator
+- **Splitter** — resizable panes with a draggable, keyboard-accessible handle between each
 - **HStack / VStack** — horizontal and vertical flex containers with gap
 
 ### Typography
