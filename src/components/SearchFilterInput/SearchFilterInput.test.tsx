@@ -965,7 +965,6 @@ describe('edit popover focus', () => {
       },
     );
 
-    // DateInput commits its text on the same Enter press that saves the filter.
     it('does not save the old date when Enter follows clearing', async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();

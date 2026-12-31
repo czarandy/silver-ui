@@ -460,11 +460,11 @@ describe('DateInput', () => {
       await user.clear(input);
       await user.type(input, 'not a date{Enter}');
 
-      expect(onChange).not.toHaveBeenCalled();
+      expect(onChange).toHaveBeenLastCalledWith(plainDateCreate(2026, 5, 21));
       expect(input).toHaveValue('May 21, 2026');
     });
 
-    it('clears the value when the field is emptied and Enter is pressed', async () => {
+    it('clears the value as soon as the field is emptied', async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
 
@@ -477,9 +477,10 @@ describe('DateInput', () => {
 
       const input = screen.getByRole('combobox', {name: 'Due date'});
       await user.clear(input);
-      await user.keyboard('{Enter}');
-
       expect(onChange).toHaveBeenLastCalledWith(null);
+
+      await user.keyboard('{Enter}');
+      expect(onChange).toHaveBeenCalledTimes(1);
       expect(input).toHaveValue('');
     });
 

@@ -11,7 +11,6 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
-import {flushSync} from 'react-dom';
 import {Button} from 'components/Button';
 import {searchFilterInputEditPopoverRecipe} from 'components/SearchFilterInput/SearchFilterInputEditPopover.recipe';
 import {SearchFilterInputValueEditor} from 'components/SearchFilterInput/SearchFilterInputValueEditor';
@@ -25,7 +24,6 @@ import type {
 import {Select} from 'components/Select';
 import {HStack, VStack} from 'components/Stack';
 import {useIsTopLayer} from 'internal/LayerContext';
-import useLatest from 'internal/useLatest';
 import {cx} from 'utils/cx';
 
 export interface SearchFilterInputEditPopoverProps {
@@ -400,7 +398,6 @@ export function SearchFilterInputEditPopover({
 }: SearchFilterInputEditPopoverProps): React.JSX.Element {
   const [partialFilter, setPartialFilter] =
     useState<PartialFilter>(initialFilter);
-  const latestFilterRef = useLatest(partialFilter);
   const valueEditorRef = useRef<HTMLDivElement>(null);
   const previousSelectionRef = useRef<{
     field: string;
@@ -554,11 +551,7 @@ export function SearchFilterInputEditPopover({
             target.getAttribute('aria-expanded') === 'true';
           if (!isInsideSelect) {
             event.preventDefault();
-            // An editor may commit its text on this same key press (DateInput
-            // does), so apply that change before reading the filter to save.
-            // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the save must read the committed value
-            flushSync(() => {});
-            save(latestFilterRef.current);
+            save(partialFilter);
           }
         } else if (event.key === 'Escape' && isTopLayer()) {
           event.preventDefault();
