@@ -18,21 +18,18 @@ export function nowMonotonicMilliseconds(): number {
 }
 
 /**
- * Rounds a time-field bound inward to whole minutes when the field has no
- * seconds column, so a no-seconds field never offers or displays a minute that
- * falls outside the real bound: `min` rounds up and `max` rounds down. A `min`
- * that would round past midnight is returned unchanged.
+ * Rounds a time-field bound inward to the smallest unit the field has (seconds
+ * or minutes), so it never offers or displays a time that falls outside the
+ * real bound: `min` rounds up and `max` rounds down. A `min` that would round
+ * past midnight is returned unchanged.
  */
 export function roundTimeBound(
   time: Temporal.PlainTime,
   bound: 'min' | 'max',
   hasSeconds: boolean,
 ): Temporal.PlainTime {
-  if (hasSeconds) {
-    return time;
-  }
   const rounded = time.round({
-    smallestUnit: 'minute',
+    smallestUnit: hasSeconds ? 'second' : 'minute',
     roundingMode: bound === 'min' ? 'ceil' : 'floor',
   });
   // Rounding a min up past 23:59 wraps to 00:00; keep the bound instead.

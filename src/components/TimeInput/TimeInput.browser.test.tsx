@@ -1,8 +1,8 @@
 import {act, render, screen, waitFor, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {useState} from 'react';
-import {describe, expect, it} from 'vitest';
-import {userEvent as browserUserEvent} from 'vitest/browser';
+import {describe, expect, it, vi} from 'vitest';
+import {userEvent as browserUserEvent, server} from 'vitest/browser';
 import {Button} from 'components/Button';
 import {TimeInput} from 'components/TimeInput/TimeInput';
 import {Temporal} from 'internal/temporal';
@@ -114,5 +114,103 @@ describe('TimeInput paste', () => {
     input.focus();
     await browserUserEvent.paste();
     await waitFor(() => expect(input).toHaveValue('14:30'));
+  });
+});
+
+// jsdom and WebKit on Linux have no hour and minute segments to type into.
+describe.skipIf(server.browser === 'webkit')('TimeInput typing', () => {
+  function Fixture({
+    initialValue = '09:00',
+  }: {
+    initialValue?: string | null;
+  }): React.JSX.Element {
+    const [value, setValue] = useState(
+      initialValue == null ? null : Temporal.PlainTime.from(initialValue),
+    );
+    return (
+      <>
+        <TimeInput
+          hasClear
+          label="Start"
+          min={Temporal.PlainTime.from('08:00')}
+          onChange={setValue}
+          value={value}
+        />
+        <output aria-label="Value">{value?.toString() ?? 'none'}</output>
+        <button type="button">Save</button>
+      </>
+    );
+  }
+
+  const press = async (keys: string) =>
+    act(async () => browserUserEvent.keyboard(keys));
+
+  it('accepts a time whose first digits are out of range', async () => {
+    render(<Fixture />);
+    const input = screen.getByLabelText('Start');
+    act(() => input.focus());
+    // "1" alone is 1:00 AM, which is too early.
+    await press('1');
+    expect(screen.getByLabelText('Value')).toHaveTextContent('none');
+    await press('0');
+    expect(screen.getByLabelText('Value')).toHaveTextContent('10:00:00');
+
+    await press('{ArrowLeft}07{Enter}');
+    expect(screen.getByLabelText('Value')).toHaveTextContent('none');
+    expect(input).toHaveValue('07:00');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('flags an incomplete time until it is emptied', async () => {
+    render(<Fixture initialValue={null} />);
+    const input = screen.getByLabelText('Start');
+    act(() => input.focus());
+    await press('09');
+    expect(input).not.toHaveAttribute('aria-invalid');
+
+    await press('{Enter}');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription('Enter a complete time');
+
+    await press('{ArrowLeft}{Backspace}');
+    expect(input).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('flags a time that loses its hour', async () => {
+    render(<Fixture />);
+    const input = screen.getByLabelText('Start');
+    act(() => input.focus());
+    await press('{Backspace}{Tab}{Tab}{Tab}{Tab}');
+    await waitFor(() =>
+      expect(input).toHaveAccessibleDescription('Enter a complete time'),
+    );
+    expect(screen.getByLabelText('Value')).toHaveTextContent('none');
+  });
+
+  it('clears an incomplete time with the clear button', async () => {
+    render(<Fixture initialValue={null} />);
+    const input = screen.getByLabelText<HTMLInputElement>('Start');
+    act(() => input.focus());
+    await press('09{Enter}');
+    await browserUserEvent.click(
+      screen.getByRole('button', {name: 'Clear Start'}),
+    );
+    expect(input.validity.badInput).toBe(false);
+    // Outlast the error that waits for the press to end.
+    await act(async () => new Promise(resolve => setTimeout(resolve, 50)));
+    expect(input).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('lets a press on a button below finish before showing an error', async () => {
+    const onClick = vi.fn();
+    render(<Fixture />);
+    const save = screen.getByRole('button', {name: 'Save'});
+    save.addEventListener('click', onClick);
+    const input = screen.getByLabelText('Start');
+    act(() => input.focus());
+    await press('07');
+    await browserUserEvent.click(save);
+    expect(onClick).toHaveBeenCalledOnce();
+    await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'));
   });
 });

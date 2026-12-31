@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  useCallback,
   useId,
   useMemo,
   useRef,
@@ -21,11 +20,7 @@ import {
 import type {IconComponent} from 'components/Icon';
 import {TimeInput, type PlainTime} from 'components/TimeInput';
 import useMergeRefs from 'hooks/useMergeRefs';
-import {
-  plainDateIsEqual,
-  type DateFormat,
-  type PlainDate,
-} from 'internal/plainDate';
+import type {DateFormat, PlainDate} from 'internal/plainDate';
 import {Temporal} from 'internal/temporal';
 import {roundTimeBound} from 'internal/time';
 import {css} from 'styled-system/css';
@@ -110,8 +105,7 @@ export type DateTimeInputProps = {
   min?: PlainDateTime;
   /**
    * Called when the selected date-time changes. Called with `null` when the
-   * date is emptied or its text isn't an allowed date; the time stays in its
-   * field for the next date.
+   * date or time is emptied or isn't allowed; the other half stays in its field.
    */
   onChange: (value: PlainDateTime | null) => void;
   /**
@@ -162,16 +156,14 @@ function splitDateTime(value: PlainDateTime | null | undefined): {
   };
 }
 
-function combineDateTime(
-  date: PlainDate | null | undefined,
-  time: PlainTime | null | undefined,
-): PlainDateTime | null {
-  if (date == null && time == null) {
-    return null;
-  }
-  const resolvedDate = date ?? Temporal.Now.plainDateISO();
-  const resolvedTime = time ?? Temporal.Now.plainTimeISO();
-  return resolvedDate.toPlainDateTime(resolvedTime);
+/**
+ * Whether an input without a value still holds text, such as a rejected date or
+ * a time with only its hour typed. An empty input can be filled in instead.
+ */
+function hasUnfinishedText(input: HTMLInputElement | null): boolean {
+  return (
+    input != null && (input.value.trim() !== '' || input.validity.badInput)
+  );
 }
 
 function clampTime(
@@ -221,61 +213,84 @@ export function DateTimeInput({
 }: DateTimeInputProps): React.JSX.Element {
   const fieldId = useId();
   const dateInputRef = useRef<HTMLInputElement | null>(null);
+  const timeInputRef = useRef<HTMLInputElement | null>(null);
   const mergedRef = useMergeRefs(ref, dateInputRef);
-  // The time to show and combine with the next date while there is no value.
-  const [draftTime, setDraftTime] = useState<PlainTime>();
+  // What to show, and combine with the other half, while there is no value.
+  const [draft, setDraft] = useState<{date?: PlainDate; time?: PlainTime}>({});
   const valueKey = value?.toString();
   const [previousValueKey, setPreviousValueKey] = useState(valueKey);
   if (valueKey !== previousValueKey) {
     setPreviousValueKey(valueKey);
     if (value != null) {
-      setDraftTime(undefined);
+      setDraft({});
     }
   }
-  const {date, time = draftTime} = useMemo(() => splitDateTime(value), [value]);
+  const {date, time} = useMemo(
+    () => (value == null ? draft : splitDateTime(value)),
+    [draft, value],
+  );
   const minParts = useMemo(() => splitDateTime(min), [min]);
   const maxParts = useMemo(() => splitDateTime(max), [max]);
 
-  const handleDateChange = useCallback(
-    (nextDate: PlainDate | null) => {
-      if (nextDate == null) {
-        setDraftTime(time);
-        onChange(null);
-        return;
-      }
-      if (time == null) {
-        onChange(combineDateTime(nextDate, time));
-        return;
-      }
-      const effectiveTimeMin =
-        min != null && nextDate.equals(min.toPlainDate())
-          ? min.toPlainTime()
-          : undefined;
-      const effectiveTimeMax =
-        max != null && nextDate.equals(max.toPlainDate())
-          ? max.toPlainTime()
-          : undefined;
-      onChange(
-        combineDateTime(
-          nextDate,
-          clampTime(time, effectiveTimeMin, effectiveTimeMax, hasSeconds),
+  // The time is only limited on the first and last allowed days.
+  const getTimeBounds = (day: PlainDate | undefined) => ({
+    max:
+      day != null && maxParts.date?.equals(day) === true
+        ? maxParts.time
+        : undefined,
+    min:
+      day != null && minParts.date?.equals(day) === true
+        ? minParts.time
+        : undefined,
+  });
+
+  const handleDateChange = (nextDate: PlainDate | null) => {
+    if (nextDate == null) {
+      setDraft({time});
+      onChange(null);
+      return;
+    }
+    if (time == null && hasUnfinishedText(timeInputRef.current)) {
+      setDraft({date: nextDate});
+      return;
+    }
+    const bounds = getTimeBounds(nextDate);
+    onChange(
+      nextDate.toPlainDateTime(
+        clampTime(
+          time ?? Temporal.Now.plainTimeISO(),
+          bounds.min,
+          bounds.max,
+          hasSeconds,
         ),
-      );
-    },
-    [onChange, time, min, max, hasSeconds],
-  );
-  const handleTimeChange = useCallback(
-    (nextTime: PlainTime | null) => {
-      const isDateUnfinished =
-        date == null && (dateInputRef.current?.value ?? '').trim() !== '';
-      if (date == null && (nextTime == null || isDateUnfinished)) {
-        setDraftTime(nextTime ?? undefined);
-        return;
-      }
-      onChange(combineDateTime(date, nextTime));
-    },
-    [onChange, date],
-  );
+      ),
+    );
+  };
+  const handleTimeChange = (nextTime: PlainTime | null) => {
+    if (nextTime == null) {
+      setDraft({date});
+      onChange(null);
+      return;
+    }
+    if (date != null) {
+      onChange(date.toPlainDateTime(nextTime));
+      return;
+    }
+    // Fill in today, unless the user is entering a date or today isn't allowed.
+    const today = Temporal.Now.plainDateISO();
+    const next = today.toPlainDateTime(nextTime);
+    if (
+      hasUnfinishedText(dateInputRef.current) ||
+      dateInputRef.current?.matches(':focus') === true ||
+      getIsDateDisabled?.(today) === true ||
+      (min != null && Temporal.PlainDateTime.compare(next, min) < 0) ||
+      (max != null && Temporal.PlainDateTime.compare(next, max) > 0)
+    ) {
+      setDraft({time: nextTime});
+      return;
+    }
+    onChange(next);
+  };
 
   const necessity = getNecessity(isOptional, isRequired);
   // Marks both inputs invalid and replaces their own errors; the message is
@@ -328,22 +343,10 @@ export function DateTimeInput({
           isLabelHidden
           isLoading={isLoading}
           isReadOnly={isReadOnly}
+          {...getTimeBounds(date)}
           label={`${label} time`}
-          max={
-            date != null &&
-            maxParts.date != null &&
-            plainDateIsEqual(date, maxParts.date)
-              ? maxParts.time
-              : undefined
-          }
-          min={
-            date != null &&
-            minParts.date != null &&
-            plainDateIsEqual(date, minParts.date)
-              ? minParts.time
-              : undefined
-          }
           onChange={handleTimeChange}
+          ref={timeInputRef}
           size={size}
           status={inputStatus}
           step={step}
