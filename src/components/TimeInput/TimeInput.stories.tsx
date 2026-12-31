@@ -195,3 +195,17 @@ export const Empty: Story = {
     return <TimeInput {...args} hasClear onChange={setValue} value={value} />;
   },
 };
+
+/**
+ * Paste a complete time into the field. Other text, such as a time range or a
+ * time with a zone, is ignored.
+ */
+export const PasteTime: Story = {
+  args: {
+    description: 'Copy a time such as 2:30 PM or 14:30 and paste it here.',
+  },
+  render: (args: TimeInputProps) => {
+    const [value, setValue] = useState<PlainTime | null>(null);
+    return <TimeInput {...args} hasClear onChange={setValue} value={value} />;
+  },
+};

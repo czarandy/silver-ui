@@ -29,6 +29,7 @@ import {timeInputRecipe} from 'components/TimeInput/TimeInput.recipe';
 import useMergeRefs from 'hooks/useMergeRefs';
 import {TimePickerPanel} from 'internal/TimePickerPanel';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+import {parseTimeInput} from 'internal/parseTimeInput';
 import {
   blurReadOnlyInteraction,
   preventReadOnlyInteraction,
@@ -194,6 +195,8 @@ function fromInputString(value: string): PlainTime | null {
 /**
  * Editable time field with a clock-triggered column picker and optional seconds.
  * Picker selections apply immediately; Done just closes the picker.
+ * Pasting a complete time such as "14:30" or "2:30 PM" sets the value; any
+ * other pasted text is ignored.
  */
 export function TimeInput({
   label,
@@ -249,6 +252,24 @@ export function TimeInput({
       inputRef.current?.blur();
     }
   }, [isDisabled, isReadOnly]);
+
+  // Browsers don't paste into time inputs themselves. Listen on the document
+  // because Firefox fires the event on the body, not on the focused input.
+  useEffect(() => {
+    const handlePaste = (event: ClipboardEvent): void => {
+      if (inputRef.current?.matches(':focus') !== true) {
+        return;
+      }
+      const time = parseTimeInput(event.clipboardData?.getData('text') ?? '');
+      if (time != null) {
+        event.preventDefault();
+        // Don't report seconds that the field can't show.
+        onChange(hasSeconds ? time : time.with({second: 0}));
+      }
+    };
+    document.addEventListener('paste', handlePaste);
+    return () => document.removeEventListener('paste', handlePaste);
+  }, [hasSeconds, onChange]);
 
   const necessity = getNecessity(isOptional, isRequired);
 

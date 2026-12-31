@@ -316,4 +316,21 @@ describe('DateTimeInput', () => {
       (onChange.mock.lastCall?.[0] as Temporal.PlainDateTime).toString(),
     ).toBe('2026-05-01T09:00:30');
   });
+
+  it('sets the time from a pasted time', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <DateTimeInput
+        label="Meeting"
+        onChange={onChange}
+        value={Temporal.PlainDateTime.from('2026-05-15T09:00')}
+      />,
+    );
+    await user.click(screen.getByLabelText('Meeting time'));
+    await user.paste('2:30 PM');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(
+      Temporal.PlainDateTime.from('2026-05-15T14:30'),
+    );
+  });
 });
