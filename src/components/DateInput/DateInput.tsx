@@ -231,9 +231,9 @@ export function DateInput({
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [pendingInput, setPendingInput] = useState<string | null>(null);
-  // The value when typing began. Keystrokes commit each allowed date they
-  // pass through (10/28/20 is 2020), so a finished entry that is invalid or
-  // out of range restores this instead of keeping the last partial date.
+  // The value when typing began. Keystrokes commit an emptied field and each
+  // allowed date they pass through (10/28/20 is 2020), so a finished entry that
+  // is invalid or out of range restores this instead of the last commit.
   const valueBeforeTypingRef = useRef<PlainDate | null>(null);
   const fieldset = useFieldset();
   const isDisabled = isDisabledFromProps || fieldset?.isDisabled === true;
@@ -282,6 +282,13 @@ export function DateInput({
       }
       setPendingInput(text);
 
+      if (text.trim() === '') {
+        if (value != null) {
+          onChange(null);
+        }
+        return;
+      }
+
       const parsed = parseDateInput(text);
       if (
         parsed != null &&
@@ -302,10 +309,8 @@ export function DateInput({
       return;
     }
 
+    // Emptying the field already reported null.
     if (pendingInput.trim() === '') {
-      if (value != null) {
-        onChange(null);
-      }
       setPendingInput(null);
       return;
     }

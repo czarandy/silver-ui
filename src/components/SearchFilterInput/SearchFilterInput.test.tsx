@@ -843,6 +843,151 @@ describe('edit popover focus', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  describe('clearing the value', () => {
+    const clearableConfig: SearchFilterInputConfig = {
+      fields: [
+        {
+          key: 'group',
+          label: 'Group',
+          operators: [{key: 'and', label: 'All of', value: {type: 'nested'}}],
+        },
+        {
+          key: 'custom',
+          label: 'Custom',
+          operators: [
+            {
+              key: 'is',
+              label: 'is',
+              value: {
+                type: 'custom',
+                Editor: ({onChange, value}) => (
+                  <input
+                    aria-label="Custom value"
+                    onChange={event =>
+                      onChange(
+                        event.target.value === '' ? null : event.target.value,
+                      )
+                    }
+                    value={value ?? ''}
+                  />
+                ),
+                getString: value => value,
+              },
+            },
+          ],
+        },
+        {
+          key: 'date',
+          label: 'Day',
+          operators: [{key: 'is', label: 'is', value: {type: 'date_absolute'}}],
+        },
+        {
+          key: 'time',
+          label: 'Hour',
+          operators: [{key: 'is', label: 'is', value: {type: 'time'}}],
+        },
+      ],
+      name: 'ClearableTestConfig',
+    };
+    const customFilter = {
+      field: 'custom',
+      operator: 'is',
+      value: {type: 'custom', value: 'x'},
+    } as const;
+    const dateFilter = {
+      field: 'date',
+      operator: 'is',
+      value: {
+        type: 'date_absolute',
+        unixSeconds:
+          Temporal.Instant.from('2027-01-15T12:00:00Z').epochMilliseconds /
+          1000,
+      },
+    } as const;
+    const timeFilter = {
+      field: 'time',
+      operator: 'is',
+      value: {type: 'time', value: '10:00:00'},
+    } as const;
+
+    it.each([
+      {
+        filter: customFilter,
+        inputLabel: 'Custom value',
+        name: 'custom',
+        tagLabel: /^Custom/,
+      },
+      {
+        filter: dateFilter,
+        inputLabel: 'Date',
+        name: 'date',
+        tagLabel: /^Day/,
+      },
+      {
+        filter: timeFilter,
+        inputLabel: 'Time',
+        name: 'time',
+        tagLabel: /^Hour/,
+      },
+      {
+        filter: {
+          field: 'group',
+          operator: 'and',
+          value: {type: 'nested', value: [dateFilter]},
+        } as const,
+        inputLabel: 'Date',
+        name: 'grouped date',
+        tagLabel: /^Group/,
+      },
+    ])(
+      'leaves a $name editor empty and disables Apply',
+      async ({filter, inputLabel, tagLabel}) => {
+        const user = userEvent.setup();
+        render(
+          <SearchFilterInput
+            config={clearableConfig}
+            filters={[filter]}
+            onChange={() => {}}
+          />,
+        );
+
+        await user.click(screen.getByText(tagLabel));
+        const input = await screen.findByLabelText(inputLabel);
+        await flushFrames(2);
+        expect(input).not.toHaveValue('');
+        expect(screen.getByRole('button', {name: 'Apply'})).toBeEnabled();
+
+        await user.clear(input);
+        await user.tab();
+
+        expect(input).toHaveValue('');
+        expect(screen.getByRole('button', {name: 'Apply'})).toBeDisabled();
+      },
+    );
+
+    it('does not save the old date when Enter follows clearing', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <SearchFilterInput
+          config={clearableConfig}
+          filters={[dateFilter]}
+          onChange={onChange}
+        />,
+      );
+
+      await user.click(screen.getByText(/^Day/));
+      const input = await screen.findByLabelText('Date');
+      await flushFrames(2);
+      await user.clear(input);
+      await user.keyboard('{Enter}');
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(input).toHaveValue('');
+      expect(screen.getByRole('button', {name: 'Apply'})).toBeDisabled();
+    });
+  });
+
   it('clears the value when a group operator changes to a different type', async () => {
     const user = userEvent.setup();
     render(

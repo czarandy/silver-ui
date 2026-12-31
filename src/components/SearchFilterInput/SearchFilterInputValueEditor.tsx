@@ -33,7 +33,10 @@ export interface SearchFilterInputValueEditorProps {
   config: InternalSearchFilterInputConfig;
   filterValue: FilterValue | undefined;
   isDisabled?: boolean;
-  onChange: (value: FilterValue, shouldSave?: boolean) => void;
+  /**
+   * Called with the edited value, or undefined when the editor is cleared.
+   */
+  onChange: (value: FilterValue | undefined, shouldSave?: boolean) => void;
   operatorValue: OperatorValue;
   timezoneID?: string;
 }
@@ -178,7 +181,7 @@ function TimeEditor({
   onChange,
 }: {
   filterValue: FilterValue | undefined;
-  onChange: (value: FilterValue) => void;
+  onChange: (value: FilterValue | undefined) => void;
   operatorValue: OperatorValue & {type: 'time'};
 }): React.JSX.Element {
   return (
@@ -196,9 +199,9 @@ function TimeEditor({
           : undefined
       }
       onChange={value => {
-        if (value != null) {
-          onChange({type: 'time', value: value.toString()});
-        }
+        onChange(
+          value == null ? undefined : {type: 'time', value: value.toString()},
+        );
       }}
       value={
         filterValue?.type === 'time'
@@ -215,7 +218,7 @@ function DateAbsoluteEditor({
   timezoneID,
 }: {
   filterValue: FilterValue | undefined;
-  onChange: (value: FilterValue) => void;
+  onChange: (value: FilterValue | undefined) => void;
   timezoneID: string;
 }): React.JSX.Element {
   return (
@@ -223,12 +226,14 @@ function DateAbsoluteEditor({
       isLabelHidden
       label="Date"
       onChange={value => {
-        if (value != null) {
-          onChange({
-            type: 'date_absolute',
-            unixSeconds: plainDateToUnixSeconds(value, timezoneID),
-          });
-        }
+        onChange(
+          value == null
+            ? undefined
+            : {
+                type: 'date_absolute',
+                unixSeconds: plainDateToUnixSeconds(value, timezoneID),
+              },
+        );
       }}
       value={
         filterValue?.type === 'date_absolute'
@@ -499,7 +504,7 @@ function CustomEditor({
 }: {
   filterValue: FilterValue | undefined;
   isDisabled?: boolean;
-  onChange: (value: FilterValue) => void;
+  onChange: (value: FilterValue | undefined) => void;
   operatorValue: OperatorValue & {type: 'custom'};
 }): React.JSX.Element {
   const EditorComponent = operatorValue.Editor;
@@ -507,9 +512,7 @@ function CustomEditor({
     <EditorComponent
       isDisabled={isDisabled}
       onChange={value => {
-        if (value != null) {
-          onChange({type: 'custom', value});
-        }
+        onChange(value == null ? undefined : {type: 'custom', value});
       }}
       placeholder="Enter value..."
       value={filterValue?.type === 'custom' ? filterValue.value : null}

@@ -472,13 +472,9 @@ export function SearchFilterInputEditPopover({
   const isSaveDisabled =
     partialFilter.operator == null || partialFilter.value == null;
 
-  const handleSave = () => {
-    if (partialFilter.operator != null && partialFilter.value != null) {
-      onSave({
-        field: partialFilter.field,
-        operator: partialFilter.operator,
-        value: partialFilter.value,
-      });
+  const save = ({field, operator, value}: PartialFilter) => {
+    if (operator != null && value != null) {
+      onSave({field, operator, value});
     }
   };
 
@@ -533,7 +529,7 @@ export function SearchFilterInputEditPopover({
             <Button
               isDisabled={isSaveDisabled}
               label={saveButtonLabel}
-              onClick={handleSave}
+              onClick={() => save(partialFilter)}
               size="sm"
               variant="primary"
             />
@@ -555,7 +551,7 @@ export function SearchFilterInputEditPopover({
             target.getAttribute('aria-expanded') === 'true';
           if (!isInsideSelect) {
             event.preventDefault();
-            handleSave();
+            save(partialFilter);
           }
         } else if (event.key === 'Escape' && isTopLayer()) {
           event.preventDefault();
@@ -597,12 +593,8 @@ export function SearchFilterInputEditPopover({
                   onChange={(value, shouldSave) => {
                     const updated = {...partialFilter, value};
                     setPartialFilter(updated);
-                    if (shouldSave === true && updated.operator != null) {
-                      onSave({
-                        field: updated.field,
-                        operator: updated.operator,
-                        value: updated.value,
-                      });
+                    if (shouldSave === true) {
+                      save(updated);
                     }
                   }}
                   operatorValue={operatorValue}
