@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -15,6 +14,7 @@ import type {
   TableColumn,
   TablePlugin,
 } from 'components/Table/types';
+import useResizeHandle, {type ResizeSession} from 'internal/useResizeHandle';
 import {css} from 'styled-system/css';
 
 export interface UseTableColumnResizeConfig {
@@ -30,7 +30,6 @@ interface DragState {
   neighborIndex: number | null;
   resizeIndex: number;
   snapshots: ColumnSnapshot[];
-  startX: number;
   tableWidth: number;
 }
 
@@ -44,15 +43,6 @@ interface ColumnSnapshot {
   minWidth: number;
   th: HTMLTableCellElement;
 }
-
-interface PointerListeners {
-  cancel: (event: PointerEvent) => void;
-  move: (event: PointerEvent) => void;
-  up: (event: PointerEvent) => void;
-}
-
-const KEYBOARD_STEP = 10;
-const KEYBOARD_LARGE_STEP = 50;
 
 const styles = {
   handle: css({
@@ -122,10 +112,6 @@ function applyWidth(th: HTMLTableCellElement, width: number): void {
 
 function isProportionalColumn(width: ColumnWidth | undefined): boolean {
   return width == null || width.type === 'proportional';
-}
-
-function getRTLMultiplier(element: HTMLElement): number {
-  return getComputedStyle(element).direction === 'rtl' ? -1 : 1;
 }
 
 function computeColumnWidths(drag: DragState, delta: number): number[] {
@@ -221,245 +207,132 @@ function ResizeHandle({
   minWidth: number;
   neighborKey: string | null;
 }): React.JSX.Element {
-  const dragStateRef = useRef<DragState | null>(null);
-  const pointerListenersRef = useRef<PointerListeners | null>(null);
-
-  const removePointerListeners = useCallback(() => {
-    const listeners = pointerListenersRef.current;
-    if (listeners == null) {
-      return;
+  const buildDragState = (th: HTMLTableCellElement): DragState | null => {
+    const headerRow = th.parentElement;
+    if (headerRow == null) {
+      return null;
     }
-    window.removeEventListener('pointermove', listeners.move);
-    window.removeEventListener('pointerup', listeners.up);
-    window.removeEventListener('pointercancel', listeners.cancel);
-    pointerListenersRef.current = null;
-  }, []);
 
-  useEffect(
-    () => () => {
-      removePointerListeners();
-      dragStateRef.current = null;
-    },
-    [removePointerListeners],
-  );
+    const table = th.closest('table');
+    const tableWidth = table?.getBoundingClientRect().width ?? 0;
+    const columns = configRef.current.columns;
+    const activeHeaderIndex = Array.from(headerRow.children).indexOf(th);
+    const activeColumnIndex =
+      columns?.findIndex(column => column.key === columnKey) ?? -1;
+    const columnIndexOffset =
+      activeHeaderIndex >= 0 && activeColumnIndex >= 0
+        ? activeHeaderIndex - activeColumnIndex
+        : 0;
+    const columnsByKey = new Map(columns?.map(column => [column.key, column]));
+    const currentWidths = configRef.current.columnWidths ?? {};
+    const snapshots: ColumnSnapshot[] = [];
 
-  const buildDragState = useCallback(
-    (th: HTMLTableCellElement, startX: number): DragState | null => {
-      const headerRow = th.parentElement;
-      if (headerRow == null) {
-        return null;
+    const allHeaders = Array.from(headerRow.children).filter(
+      (child): child is HTMLTableCellElement =>
+        child instanceof HTMLTableCellElement,
+    );
+    for (const [index, header] of allHeaders.entries()) {
+      const key =
+        header
+          .querySelector<HTMLElement>('[data-column-key]')
+          ?.getAttribute('data-column-key') ??
+        columns?.[index - columnIndexOffset]?.key;
+      if (key == null) {
+        continue;
+      }
+      const snapshotColumn = columnsByKey.get(key);
+      if (columns != null && snapshotColumn == null) {
+        continue;
+      }
+      if (snapshotColumn?.resizable === false) {
+        continue;
       }
 
-      const table = th.closest('table');
-      const tableWidth = table?.getBoundingClientRect().width ?? 0;
-      const columns = configRef.current.columns;
-      const activeHeaderIndex = Array.from(headerRow.children).indexOf(th);
-      const activeColumnIndex =
-        columns?.findIndex(column => column.key === columnKey) ?? -1;
-      const columnIndexOffset =
-        activeHeaderIndex >= 0 && activeColumnIndex >= 0
-          ? activeHeaderIndex - activeColumnIndex
-          : 0;
-      const columnsByKey = new Map(
-        columns?.map(column => [column.key, column]),
-      );
-      const currentWidths = configRef.current.columnWidths ?? {};
-      const snapshots: ColumnSnapshot[] = [];
+      const renderedWidth = header.getBoundingClientRect().width;
+      const overrideWidth: number | undefined =
+        Object.prototype.hasOwnProperty.call(currentWidths, key)
+          ? currentWidths[key]
+          : undefined;
+      snapshots.push({
+        initialMaxWidth: header.style.maxWidth,
+        initialMinWidth: header.style.minWidth,
+        initialWidth:
+          overrideWidth ?? (renderedWidth > 0 ? renderedWidth : minWidth),
+        initialWidthStyle: header.style.width,
+        key,
+        maxWidth: configRef.current.maxWidth ?? Number.POSITIVE_INFINITY,
+        minWidth:
+          snapshotColumn == null
+            ? minWidth
+            : resolveColumnMinWidth(
+                snapshotColumn.width,
+                configRef.current.minWidth,
+              ),
+        th: header,
+      });
+    }
 
-      const allHeaders = Array.from(headerRow.children).filter(
-        (child): child is HTMLTableCellElement =>
-          child instanceof HTMLTableCellElement,
-      );
-      for (const [index, header] of allHeaders.entries()) {
-        const key =
-          header
-            .querySelector<HTMLElement>('[data-column-key]')
-            ?.getAttribute('data-column-key') ??
-          columns?.[index - columnIndexOffset]?.key;
-        if (key == null) {
-          continue;
-        }
-        const snapshotColumn = columnsByKey.get(key);
-        if (columns != null && snapshotColumn == null) {
-          continue;
-        }
-        if (snapshotColumn?.resizable === false) {
-          continue;
-        }
+    const resizeIndex = snapshots.findIndex(
+      snapshot => snapshot.key === columnKey,
+    );
+    if (resizeIndex < 0) {
+      return null;
+    }
 
-        const renderedWidth = header.getBoundingClientRect().width;
-        const overrideWidth: number | undefined =
-          Object.prototype.hasOwnProperty.call(currentWidths, key)
-            ? currentWidths[key]
-            : undefined;
-        snapshots.push({
-          initialMaxWidth: header.style.maxWidth,
-          initialMinWidth: header.style.minWidth,
-          initialWidth:
-            overrideWidth ?? (renderedWidth > 0 ? renderedWidth : minWidth),
-          initialWidthStyle: header.style.width,
-          key,
-          maxWidth: configRef.current.maxWidth ?? Number.POSITIVE_INFINITY,
-          minWidth:
-            snapshotColumn == null
-              ? minWidth
-              : resolveColumnMinWidth(
-                  snapshotColumn.width,
-                  configRef.current.minWidth,
-                ),
-          th: header,
-        });
-      }
+    const neighborIndex =
+      neighborKey == null
+        ? null
+        : snapshots.findIndex(snapshot => snapshot.key === neighborKey);
 
-      const resizeIndex = snapshots.findIndex(
-        snapshot => snapshot.key === columnKey,
-      );
-      if (resizeIndex < 0) {
-        return null;
-      }
+    return {
+      columnKey,
+      neighborIndex:
+        neighborIndex == null || neighborIndex < 0 ? null : neighborIndex,
+      resizeIndex,
+      snapshots,
+      tableWidth,
+    };
+  };
 
-      const neighborIndex =
-        neighborKey == null
-          ? null
-          : snapshots.findIndex(snapshot => snapshot.key === neighborKey);
-
-      return {
-        columnKey,
-        neighborIndex:
-          neighborIndex == null || neighborIndex < 0 ? null : neighborIndex,
-        resizeIndex,
-        snapshots,
-        startX,
-        tableWidth,
-      };
-    },
-    [columnKey, configRef, minWidth, neighborKey],
-  );
-
-  const commitResize = useCallback(
-    (drag: DragState, delta: number) => {
-      const widths = computeColumnWidths(drag, delta);
-      applyWidths(drag.snapshots, widths);
-      const updates = buildUpdates(drag, widths);
-      if (Object.keys(updates).length > 0) {
-        configRef.current.onColumnResizeEnd?.(updates);
-      }
-    },
-    [configRef],
-  );
-
-  const handlePointerMove = useCallback(
-    (event: PointerEvent) => {
-      const drag = dragStateRef.current;
-      if (drag == null) {
-        return;
-      }
-      const delta =
-        (event.clientX - drag.startX) *
-        getRTLMultiplier(drag.snapshots[drag.resizeIndex].th);
+  const startResize = (handle: HTMLElement): ResizeSession | null => {
+    const th = handle.closest('th');
+    const drag = th == null ? null : buildDragState(th);
+    if (drag == null) {
+      return null;
+    }
+    const resize = (delta: number) => {
       applyWidths(drag.snapshots, computeColumnWidths(drag, delta));
-    },
-    [dragStateRef],
-  );
-
-  const handlePointerUp = useCallback(
-    (event: PointerEvent) => {
-      const drag = dragStateRef.current;
-      removePointerListeners();
-      if (drag != null) {
-        const delta =
-          (event.clientX - drag.startX) *
-          getRTLMultiplier(drag.snapshots[drag.resizeIndex].th);
-        commitResize(drag, delta);
-      }
-      dragStateRef.current = null;
-    },
-    [commitResize, dragStateRef, removePointerListeners],
-  );
-
-  const handlePointerCancel = useCallback(() => {
-    const drag = dragStateRef.current;
-    if (drag != null) {
-      restoreSnapshotStyles(drag.snapshots);
-    }
-    removePointerListeners();
-    dragStateRef.current = null;
-  }, [dragStateRef, removePointerListeners]);
-
-  const handlePointerDown = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      event.stopPropagation();
-      const th = event.currentTarget.closest('th');
-      if (th == null) {
-        return;
-      }
-      const drag = buildDragState(th, event.clientX);
-      if (drag == null) {
-        return;
-      }
-      dragStateRef.current = drag;
-      applyWidths(drag.snapshots, computeColumnWidths(drag, 0));
-      pointerListenersRef.current = {
-        cancel: handlePointerCancel,
-        move: handlePointerMove,
-        up: handlePointerUp,
-      };
-      window.addEventListener('pointermove', handlePointerMove);
-      window.addEventListener('pointerup', handlePointerUp);
-      window.addEventListener('pointercancel', handlePointerCancel);
-    },
-    [
-      buildDragState,
-      dragStateRef,
-      handlePointerCancel,
-      handlePointerMove,
-      handlePointerUp,
-    ],
-  );
-
-  const handleKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>) => {
-      if (
-        event.key !== 'ArrowLeft' &&
-        event.key !== 'ArrowRight' &&
-        event.key !== 'Home' &&
-        event.key !== 'End'
-      ) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      const th = event.currentTarget.closest('th');
-      if (th == null) {
-        return;
-      }
-      const drag = buildDragState(th, 0);
-      if (drag == null) {
-        return;
-      }
-      const activeSnapshot = drag.snapshots[drag.resizeIndex];
-      const step = event.shiftKey ? KEYBOARD_LARGE_STEP : KEYBOARD_STEP;
-      const delta =
-        event.key === 'Home'
-          ? activeSnapshot.minWidth - activeSnapshot.initialWidth
-          : event.key === 'End'
-            ? Number.isFinite(activeSnapshot.maxWidth)
-              ? activeSnapshot.maxWidth - activeSnapshot.initialWidth
-              : 0
-            : event.key === 'ArrowLeft'
-              ? -step * getRTLMultiplier(th)
-              : step * getRTLMultiplier(th);
-      commitResize(drag, delta);
-    },
-    [buildDragState, commitResize],
-  );
+    };
+    resize(0);
+    const {
+      initialWidth,
+      maxWidth: max,
+      minWidth: min,
+    } = drag.snapshots[drag.resizeIndex];
+    return {
+      cancel: () => {
+        restoreSnapshotStyles(drag.snapshots);
+      },
+      commit: delta => {
+        resize(delta);
+        const updates = buildUpdates(drag, computeColumnWidths(drag, delta));
+        if (Object.keys(updates).length > 0) {
+          configRef.current.onColumnResizeEnd?.(updates);
+        }
+      },
+      maxDelta: Number.isFinite(max) ? max - initialWidth : 0,
+      minDelta: min - initialWidth,
+      resize,
+    };
+  };
+  const handleProps = useResizeHandle({axis: 'x', onResizeStart: startResize});
   const headerLabel =
     typeof columnHeader === 'string' ? columnHeader : columnKey;
 
-  /* eslint-disable jsx-a11y-x/no-noninteractive-element-interactions, jsx-a11y-x/no-noninteractive-tabindex -- ARIA separator uses the window splitter keyboard pattern. */
+  /* eslint-disable jsx-a11y-x/no-noninteractive-tabindex -- ARIA separator uses the window splitter keyboard pattern. */
   return (
     <div
+      {...handleProps}
       aria-label={`Resize column ${headerLabel}`}
       aria-orientation="vertical"
       aria-valuemax={Number.isFinite(maxWidth) ? maxWidth : undefined}
@@ -467,13 +340,11 @@ function ResizeHandle({
       aria-valuenow={currentWidth}
       className={styles.handle}
       data-column-key={columnKey}
-      onKeyDown={handleKeyDown}
-      onPointerDown={handlePointerDown}
       role="separator"
       tabIndex={0}
     />
   );
-  /* eslint-enable jsx-a11y-x/no-noninteractive-element-interactions, jsx-a11y-x/no-noninteractive-tabindex */
+  /* eslint-enable jsx-a11y-x/no-noninteractive-tabindex */
 }
 
 export function useTableColumnResize<T extends Record<string, unknown>>(

@@ -543,6 +543,14 @@ export {
 export {Thumbnail, type ThumbnailProps} from 'components/Thumbnail';
 export {Carousel, type CarouselProps} from 'components/Carousel';
 export {
+  Splitter,
+  SplitterPane,
+  type SplitterOrientation,
+  type SplitterPaneProps,
+  type SplitterProps,
+  type SplitterSize,
+} from 'components/Splitter';
+export {
   Lightbox,
   useLightbox,
   type LightboxMedia,
