@@ -12,6 +12,20 @@ const specialKeyValues = new Map<string, string>([
   ['up', 'ArrowUp'],
 ]);
 
+const punctuationCodes = new Map<string, string>([
+  ['Backquote', '`'],
+  ['Backslash', '\\'],
+  ['BracketLeft', '['],
+  ['BracketRight', ']'],
+  ['Comma', ','],
+  ['Equal', '='],
+  ['Minus', '-'],
+  ['Period', '.'],
+  ['Quote', "'"],
+  ['Semicolon', ';'],
+  ['Slash', '/'],
+]);
+
 export const keyboardModifierTokens = new Set(['alt', 'ctrl', 'mod', 'shift']);
 
 /**
@@ -54,4 +68,17 @@ export function isApplePlatform(): boolean {
  */
 export function getKeyboardEventKey(token: string): string {
   return specialKeyValues.get(token) ?? token;
+}
+
+/**
+ * Resolves KeyboardEvent.code to the unshifted character that physical key
+ * produces on a US layout, or null for keys other than letters, digits, and
+ * punctuation.
+ */
+export function getKeyboardCodeCharacter(code: string): string | null {
+  return (
+    /^(?:Key|Digit)([A-Z\d])$/.exec(code)?.[1].toLowerCase() ??
+    punctuationCodes.get(code) ??
+    null
+  );
 }

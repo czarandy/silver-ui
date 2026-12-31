@@ -1,5 +1,9 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {getKeyboardEventKey, isApplePlatform} from 'internal/keyboard';
+import {
+  getKeyboardCodeCharacter,
+  getKeyboardEventKey,
+  isApplePlatform,
+} from 'internal/keyboard';
 
 describe('getKeyboardEventKey', () => {
   it.each(['__proto__', 'constructor', 'toString', 'custom-key', 'k'])(
@@ -22,6 +26,33 @@ describe('getKeyboardEventKey', () => {
   ])('maps %s to %s', (token, expected) => {
     expect(getKeyboardEventKey(token)).toBe(expected);
   });
+});
+
+describe('getKeyboardCodeCharacter', () => {
+  it.each([
+    ['KeyA', 'a'],
+    ['Digit1', '1'],
+    ['Backquote', '`'],
+    ['Backslash', '\\'],
+    ['BracketLeft', '['],
+    ['BracketRight', ']'],
+    ['Comma', ','],
+    ['Equal', '='],
+    ['Minus', '-'],
+    ['Period', '.'],
+    ['Quote', "'"],
+    ['Semicolon', ';'],
+    ['Slash', '/'],
+  ])('maps %s to %s', (code, expected) => {
+    expect(getKeyboardCodeCharacter(code)).toBe(expected);
+  });
+
+  it.each(['', 'Enter', 'F6', 'Numpad1', 'NumpadDivide'])(
+    'returns null for %j',
+    code => {
+      expect(getKeyboardCodeCharacter(code)).toBeNull();
+    },
+  );
 });
 
 describe('isApplePlatform', () => {

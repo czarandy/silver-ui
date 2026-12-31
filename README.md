@@ -349,6 +349,12 @@ matches `Kbd`: `enter`, `backspace`, `escape`, `tab`, `up`, `down`, `left`,
 `right`, and `plus`. `mod` resolves to Command on Apple platforms and Control
 elsewhere.
 
+For a shifted character, prefer the character itself: `?` rather than
+`shift+/`. It matches however the keyboard layout produces it, while `shift+/`
+assumes the US position of the key. When combining it with `alt`, name the
+unshifted key instead, as in `alt+shift+/`, because Option changes the character
+on Apple platforms.
+
 The listener targets `document` by default; pass `target: 'window'` or a React
 ref to listen elsewhere. It is enabled by default and does not call
 `preventDefault()` unless `hasPreventDefault: true` is set. Composition events

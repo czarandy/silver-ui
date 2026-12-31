@@ -112,6 +112,88 @@ describe('useHotkey', () => {
     expect(handler).toHaveBeenCalledOnce();
   });
 
+  describe('keys whose character changes with a modifier', () => {
+    const alt = {altKey: true};
+    const shift = {shiftKey: true};
+
+    it.each<[string, string, KeyboardEventInit]>([
+      ['alt+a', 'å', {...alt, code: 'KeyA'}],
+      ['alt+e', 'Dead', {...alt, code: 'KeyE'}],
+      ['alt+1', '¡', {...alt, code: 'Digit1'}],
+      ['alt+/', '÷', {...alt, code: 'Slash'}],
+      ['alt+l', '@', {...alt, code: 'KeyL'}],
+      ['alt+shift+a', 'Å', {...alt, ...shift, code: 'KeyA'}],
+      ['mod+alt+k', '˚', {...alt, code: 'KeyK', metaKey: true}],
+    ])(
+      'matches %s on Apple platforms when the key is %s',
+      (keys, key, init) => {
+        vi.stubGlobal('navigator', {platform: 'MacIntel'});
+        const handler = vi.fn();
+        renderHook(() => useHotkey(keys, handler));
+
+        dispatchKey(document, key, init);
+
+        expect(handler).toHaveBeenCalledOnce();
+      },
+    );
+
+    it.each<[string, string, KeyboardEventInit]>([
+      ['?', '?', {...shift, code: 'Slash'}],
+      ['?', '?', {code: 'Slash'}],
+      ['shift+/', '?', {...shift, code: 'Slash'}],
+      ['shift+/', '/', {...shift, code: 'Digit7'}],
+      ['shift+1', '!', {...shift, code: 'Digit1'}],
+      ['1', '1', {...shift, code: 'Digit1'}],
+      ['ctrl+plus', '+', {...shift, code: 'Equal', ctrlKey: true}],
+      ['ctrl+shift+/', '?', {...shift, code: 'Slash', ctrlKey: true}],
+    ])('matches %s when the key is %s with %j', (keys, key, init) => {
+      const handler = vi.fn();
+      renderHook(() => useHotkey(keys, handler));
+
+      dispatchKey(document, key, init);
+
+      expect(handler).toHaveBeenCalledOnce();
+    });
+
+    it.each<[string, string, string, KeyboardEventInit]>([
+      ['/', 'Shift+/ types ?', '?', {...shift, code: 'Slash'}],
+      ['1', 'Shift+1 types !', '!', {...shift, code: 'Digit1'}],
+      ['shift+?', 'Shift is not held', '?', {code: 'Slash'}],
+      ['k', 'Shift is held', 'K', {...shift, code: 'KeyK'}],
+      ['enter', 'Shift is held', 'Enter', {...shift, code: 'Enter'}],
+      ['?', 'Control is held', '?', {...shift, code: 'Slash', ctrlKey: true}],
+      ['alt+a', 'Shift is also held', 'Å', {...alt, ...shift, code: 'KeyA'}],
+      ['a', 'Option is held', 'å', {...alt, code: 'KeyA'}],
+      ['k', 'Dvorak types t', 't', {code: 'KeyK'}],
+      ['alt+k', 'Dvorak types t', 't', {...alt, code: 'KeyK'}],
+      ['shift+/', 'Dvorak types Z', 'Z', {...shift, code: 'Slash'}],
+      ['shift+m', 'AZERTY types ?', '?', {...shift, code: 'KeyM'}],
+    ])('does not match %s when %s', (keys, _, key, init) => {
+      vi.stubGlobal('navigator', {platform: 'MacIntel'});
+      const handler = vi.fn();
+      renderHook(() => useHotkey(keys, handler));
+
+      dispatchKey(document, key, init);
+
+      expect(handler).not.toHaveBeenCalled();
+    });
+
+    it('does not match alt by physical key on non-Apple platforms', () => {
+      vi.stubGlobal('navigator', {platform: 'Win32'});
+      const handler = vi.fn();
+      renderHook(() => useHotkey('ctrl+alt+q', handler));
+
+      // AltGr+Q types @ on a German layout.
+      dispatchKey(document, '@', {...alt, code: 'KeyQ', ctrlKey: true});
+
+      expect(handler).not.toHaveBeenCalled();
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+  });
+
   describe('client-hints platform detection', () => {
     afterEach(() => {
       vi.unstubAllGlobals();

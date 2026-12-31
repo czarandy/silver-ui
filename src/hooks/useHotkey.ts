@@ -3,6 +3,7 @@
 import {useCallback, useEffect, useMemo, useRef} from 'react';
 import {isComposingEvent} from 'internal/isComposingEvent';
 import {
+  getKeyboardCodeCharacter,
   getKeyboardEventKey,
   isApplePlatform,
   keyboardModifierTokens,
@@ -98,13 +99,37 @@ function matchesHotkey(
   descriptor: HotkeyDescriptor,
 ): boolean {
   const isApple = isApplePlatform();
+  if (
+    typeof event.key !== 'string' ||
+    event.altKey !== descriptor.alt ||
+    event.ctrlKey !== (descriptor.ctrl || (!isApple && descriptor.mod)) ||
+    event.metaKey !== (isApple && descriptor.mod)
+  ) {
+    return false;
+  }
+
+  const isShiftMatch = event.shiftKey === descriptor.shift;
+  const isCharacterWithoutCase =
+    descriptor.key.length === 1 &&
+    descriptor.key.toLowerCase() === descriptor.key.toUpperCase();
+
+  if (event.key.toLowerCase() === descriptor.key.toLowerCase()) {
+    // Whether a character such as `?` needs Shift depends on the keyboard
+    // layout, so only an explicit `shift` is enforced for it.
+    return isShiftMatch || (isCharacterWithoutCase && !descriptor.shift);
+  }
+
+  // Option on Apple platforms, and Shift on digits and punctuation, replace
+  // `event.key` with another character, so compare the physical key instead.
+  // Letters and digits in `event.key` were not replaced: matching those by
+  // position would fire the wrong shortcut on layouts such as Dvorak.
+  const isKeyReplaced =
+    !/^[a-z\d]$/i.test(event.key) &&
+    ((isApple && event.altKey) || (event.shiftKey && isCharacterWithoutCase));
   return (
-    typeof event.key === 'string' &&
-    event.key.toLowerCase() === descriptor.key.toLowerCase() &&
-    event.altKey === descriptor.alt &&
-    event.ctrlKey === (descriptor.ctrl || (!isApple && descriptor.mod)) &&
-    event.metaKey === (isApple && descriptor.mod) &&
-    event.shiftKey === descriptor.shift
+    isShiftMatch &&
+    isKeyReplaced &&
+    getKeyboardCodeCharacter(event.code) === descriptor.key
   );
 }
 
@@ -122,6 +147,12 @@ function resolveTarget(target: HotkeyTarget): EventTarget | null {
  * Registers one keyboard shortcut such as `f6`, `shift+k`, or `mod+k`.
  * Modifiers match exactly, `mod` means Command on Apple platforms and Control
  * elsewhere, and composition events are always ignored.
+ *
+ * For a shifted character, prefer the character itself: `?` rather than
+ * `shift+/`. It matches however the keyboard layout produces it, while
+ * `shift+/` assumes the US position of the key. When combining it with `alt`,
+ * name the unshifted key instead, as in `alt+shift+/`, because Option changes
+ * the character on Apple platforms.
  */
 const useHotkey = (
   keys: string,
