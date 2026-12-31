@@ -356,3 +356,21 @@ describe.each(['uncontrolled', 'controlled'])('onOpenChange while %s', mode => {
     expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
   });
 });
+
+it('leaves the item above clickable while an item tooltip is open', async () => {
+  const onClick = vi.fn();
+  await openWithKeyboard([
+    {label: 'Copy', onClick},
+    {label: 'Archive', tooltip: 'Owners only'},
+  ]);
+
+  await act(async () => {
+    await browserUser.hover(screen.getByRole('menuitem', {name: 'Archive'}));
+  });
+  await screen.findByRole('tooltip');
+
+  // Fails if the open tooltip covers the item.
+  await click(screen.getByRole('menuitem', {name: 'Copy'}), {timeout: 2000});
+
+  expect(onClick).toHaveBeenCalledTimes(1);
+});

@@ -63,7 +63,7 @@ export function SelectOption({
   style,
 }: SelectOptionProps): React.JSX.Element {
   const tooltip = isNonEmptyReactNode(labelTooltip) ? (
-    <Tooltip content={labelTooltip}>
+    <Tooltip content={labelTooltip} placement="end">
       <span className={classes.tooltipIcon}>
         <Icon icon={Info} size="sm" />
       </span>

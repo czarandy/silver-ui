@@ -408,6 +408,47 @@ describe('Tooltip', () => {
     vi.useRealTimers();
   });
 
+  it('stays open until the pointer leaves both the trigger and the tooltip', () => {
+    vi.useFakeTimers();
+
+    render(
+      <Tooltip content="Tooltip text">
+        <button type="button">Trigger</button>
+      </Tooltip>,
+    );
+
+    const trigger = screen.getByRole('button', {name: 'Trigger'});
+    const tooltip = screen.getByRole('tooltip', {hidden: true});
+    const content = screen.getByText('Tooltip text');
+    const advance = (ms: number) => {
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+    };
+
+    fireEvent.mouseEnter(trigger);
+    advance(200);
+    expect(shim.isPopoverOpen(tooltip)).toBe(true);
+
+    fireEvent.mouseLeave(trigger);
+    advance(50);
+    fireEvent.mouseEnter(content);
+    advance(1000);
+    expect(shim.isPopoverOpen(tooltip)).toBe(true);
+
+    fireEvent.mouseLeave(content);
+    advance(50);
+    fireEvent.mouseEnter(trigger);
+    advance(1000);
+    expect(shim.isPopoverOpen(tooltip)).toBe(true);
+
+    fireEvent.mouseLeave(trigger);
+    advance(100);
+    expect(shim.isPopoverOpen(tooltip)).toBe(false);
+
+    vi.useRealTimers();
+  });
+
   it('applies alignment to the tooltip layer', () => {
     render(
       <Tooltip alignment="start" content="Tooltip text" placement="above">
@@ -478,7 +519,7 @@ describe('Tooltip focus trigger', () => {
   }: {
     tabIndex?: number;
   }): React.JSX.Element {
-    const tooltip = useTooltip({delay: 0});
+    const tooltip = useTooltip({delay: 0, hideDelay: 0});
 
     return (
       <>

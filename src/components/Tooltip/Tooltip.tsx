@@ -55,8 +55,10 @@ export interface TooltipProps {
    */
   focusTrigger?: TooltipFocusTrigger;
   /**
-   * Delay in milliseconds before the tooltip hides after leaving.
-   * @default 0
+   * Delay in milliseconds before the tooltip hides after the pointer leaves
+   * both the trigger and the tooltip, or focus leaves the trigger. It gives the
+   * pointer time to cross the gap onto the tooltip, so avoid `0`.
+   * @default 100
    */
   hideDelay?: number;
   /**
@@ -104,7 +106,7 @@ export function Tooltip({
   placement = 'above',
   alignment = 'center',
   delay = 200,
-  hideDelay = 0,
+  hideDelay = 100,
   focusTrigger = 'auto',
   isEnabled = true,
   isHiddenOnPress = true,
