@@ -35,7 +35,6 @@ import {
   plainDateFormatWith,
   plainDateIsAfter,
   plainDateIsBefore,
-  plainDateIsEqual,
   type DateFormat,
   type PlainDate,
 } from 'internal/plainDate';
@@ -43,6 +42,7 @@ import {
   blurReadOnlyInteraction,
   preventReadOnlyInteraction,
 } from 'internal/readOnlyInteraction';
+import {useAfterPress} from 'internal/useAfterPress';
 import useLatest from 'internal/useLatest';
 
 export type {DateFormat, PlainDate} from 'internal/plainDate';
@@ -250,6 +250,7 @@ export function DateInput({
   // Typed text that isn't settled into a date yet. When it is finished (blur or
   // Enter) but isn't an allowed date, it stays, with an error, until corrected.
   const [entry, setEntry] = useState<{
+    date: PlainDate | null; // What was last reported for this text.
     isFinished: boolean;
     text: string;
   } | null>(null);
@@ -296,15 +297,14 @@ export function DateInput({
   const describedBy = getDescribedBy(descriptionID, statusMessageID);
 
   // New bounds can allow a rejected date. Its error goes away, so report it.
-  const newlyAllowedDate = entryError == null ? finishedDate : null;
-  const newlyAllowedDateRef = useLatest(newlyAllowedDate);
-  const onChangeRef = useLatest(onChange);
-  const newlyAllowedKey = newlyAllowedDate?.toString();
+  const newlyAllowedKey =
+    entryError == null ? finishedDate?.toString() : undefined;
+  const reportFinishedDateRef = useLatest(() => onChange(finishedDate));
   useEffect(() => {
-    if (newlyAllowedKey != null && newlyAllowedDateRef.current != null) {
-      onChangeRef.current(newlyAllowedDateRef.current);
+    if (newlyAllowedKey != null) {
+      reportFinishedDateRef.current();
     }
-  }, [newlyAllowedDateRef, newlyAllowedKey, onChangeRef]);
+  }, [newlyAllowedKey, reportFinishedDateRef]);
 
   const displayValue = entry?.text ?? formatDate(value, format);
 
@@ -323,82 +323,72 @@ export function DateInput({
     [isReadOnly, onChange],
   );
 
-  const handleInputChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      if (isReadOnly) {
-        return;
-      }
-      const text = event.target.value;
-      const parsed = parseDateInput(text);
-      if (
-        parsed != null &&
-        getEntryError(parsed, {format, getIsDateDisabled, max, min}) == null
-      ) {
-        setEntry({isFinished: false, text});
-        onChange(parsed);
-        calendarRef.current?.navigateTo(parsed);
-        return;
-      }
-      // An error already shown stays until the text is emptied or allowed.
-      setEntry(previous => ({
-        isFinished: previous?.isFinished === true && text.trim() !== '',
-        text,
-      }));
-      // Typing passes through dates nobody meant (10/28/20 is 2020), so take
-      // back the last one once the text says something else.
-      if (value != null) {
-        onChange(null);
-      }
-    },
-    [isReadOnly, format, getIsDateDisabled, max, min, onChange, value],
-  );
+  const parseAllowedDate = (text: string): PlainDate | null => {
+    const parsed = parseDateInput(text);
+    return getEntryError(parsed, {format, getIsDateDisabled, max, min}) == null
+      ? parsed
+      : null;
+  };
 
-  const finishEntry = useCallback(() => {
+  const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     if (isReadOnly) {
       return;
     }
-    if (entry == null) {
+    const text = event.target.value;
+    const date = parseAllowedDate(text);
+    setEntry({
+      date,
+      // An error already shown stays until the text is emptied or allowed.
+      isFinished:
+        entry?.isFinished === true && date == null && text.trim() !== '',
+      text,
+    });
+    // Typing passes through dates nobody meant (10/28/20 is 2020), so null takes
+    // back the last one. Once is enough until there is another date.
+    if (date != null || entry?.date !== null) {
+      onChange(date);
+    }
+    if (date != null) {
+      calendarRef.current?.navigateTo(date);
+    }
+  };
+
+  const afterPress = useAfterPress();
+  const finishEntry = () => {
+    if (isReadOnly || entry == null) {
       return;
     }
-    if (entry.text.trim() === '') {
+    const {text} = entry;
+    // Typing already reported the date, unless the bounds have changed since.
+    const date = parseAllowedDate(text);
+    if (date?.toString() !== entry.date?.toString()) {
+      onChange(date);
+    }
+    if (date != null || text.trim() === '') {
       setEntry(null);
       return;
     }
+    setEntry({...entry, date});
+    // The error message moves what is below the field.
+    afterPress(() =>
+      setEntry(current =>
+        current?.text === text ? {...current, isFinished: true} : current,
+      ),
+    );
+  };
 
-    const parsed = parseDateInput(entry.text);
-    if (
-      parsed == null ||
-      getEntryError(parsed, {format, getIsDateDisabled, max, min}) != null
-    ) {
-      setEntry({isFinished: true, text: entry.text});
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (isReadOnly) {
       return;
     }
-    // Typing already reported the date, unless the bounds have changed since.
-    if (value == null || !plainDateIsEqual(parsed, value)) {
-      onChange(parsed);
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      finishEntry();
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setIsOpen(true);
     }
-    setEntry(null);
-  }, [isReadOnly, entry, format, getIsDateDisabled, max, min, onChange, value]);
-
-  const handleBlur = useCallback(() => {
-    finishEntry();
-  }, [finishEntry]);
-
-  const handleKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLInputElement>) => {
-      if (isReadOnly) {
-        return;
-      }
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        finishEntry();
-      } else if (event.key === 'ArrowDown') {
-        event.preventDefault();
-        setIsOpen(true);
-      }
-    },
-    [finishEntry, isReadOnly],
-  );
+  };
 
   const handleClear = useCallback(() => {
     if (isReadOnly) {
@@ -487,7 +477,7 @@ export function DateInput({
           data-testid={dataTestId}
           disabled={isDisabled}
           id={inputId}
-          onBlur={handleBlur}
+          onBlur={finishEntry}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}

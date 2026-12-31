@@ -1098,6 +1098,54 @@ describe('edit popover focus', () => {
       );
     });
 
+    it('treats an untouched end as now, but not one with rejected text', async () => {
+      const user = userEvent.setup();
+      render(
+        <SearchFilterInput
+          config={clearableConfig}
+          filters={[dateFilter]}
+          onChange={() => {}}
+        />,
+      );
+
+      await user.click(screen.getByText(/^Day/));
+      await user.click(await screen.findByRole('combobox', {name: 'Field'}));
+      await user.click(screen.getByRole('option', {name: 'Range'}));
+      await user.type(screen.getByLabelText('Start date'), '2027-01-15');
+      expect(screen.getByRole('button', {name: 'Apply'})).toBeEnabled();
+
+      await user.type(screen.getByLabelText('End date'), 'nope');
+      expect(screen.getByRole('button', {name: 'Apply'})).toBeDisabled();
+    });
+
+    it('keeps a group row as it is when an earlier row is removed', async () => {
+      const user = userEvent.setup();
+      render(
+        <SearchFilterInput
+          config={clearableConfig}
+          filters={[
+            {
+              field: 'group',
+              operator: 'and',
+              value: {type: 'nested', value: [dateFilter, dateFilter]},
+            },
+          ]}
+          onChange={() => {}}
+        />,
+      );
+
+      await user.click(screen.getByText(/^Group/));
+      const inputs = await screen.findAllByLabelText('Date');
+      await flushFrames(2);
+      await user.clear(inputs[1]);
+      await user.type(inputs[1], 'nope{Enter}');
+      await user.click(
+        screen.getAllByRole('button', {name: 'Remove filter'})[0],
+      );
+
+      expect(screen.getByLabelText('Date')).toHaveValue('nope');
+    });
+
     it('drops rejected text when the field changes', async () => {
       const user = userEvent.setup();
       render(

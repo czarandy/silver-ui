@@ -600,7 +600,8 @@ describe('DateInput', () => {
         expect(input).toHaveAttribute('aria-invalid', 'true');
         expect(input).toHaveAccessibleDescription(message);
         expect(screen.getByRole('alert')).toHaveTextContent(message);
-        expect(onChange).not.toHaveBeenCalled();
+        // Once per entry, not once per keystroke.
+        expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
       },
     );
 
@@ -700,13 +701,43 @@ describe('DateInput', () => {
       expect(input).not.toHaveAttribute('aria-invalid');
     });
 
+    it('takes back a date that new bounds rule out before it is finished', async () => {
+      const onChange = vi.fn();
+      const {rerender} = render(<ControlledDateInput onChange={onChange} />);
+      const input = await type('May 21, 2026');
+      expect(onChange).toHaveBeenLastCalledWith(may21);
+
+      rerender(<ControlledDateInput max={may10} onChange={onChange} />);
+      await userEvent.tab();
+      expect(onChange).toHaveBeenLastCalledWith(null);
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('is dropped when the field becomes read-only', async () => {
+      const {rerender} = render(
+        <DateInput label="Due date" onChange={() => {}} value={null} />,
+      );
+      const input = await type('nope{Enter}');
+
+      rerender(
+        <DateInput
+          isReadOnly
+          label="Due date"
+          onChange={() => {}}
+          value={null}
+        />,
+      );
+      expect(input).toHaveValue('');
+      expect(input).not.toHaveAttribute('aria-invalid');
+    });
+
     it('reports the date when new bounds allow it', async () => {
       const onChange = vi.fn();
       const {rerender} = render(
         <ControlledDateInput max={may10} onChange={onChange} />,
       );
       const input = await type('May 21, 2026{Enter}');
-      expect(onChange).not.toHaveBeenCalled();
+      onChange.mockClear();
 
       rerender(<ControlledDateInput max={may21} onChange={onChange} />);
       expect(onChange).toHaveBeenCalledExactlyOnceWith(may21);

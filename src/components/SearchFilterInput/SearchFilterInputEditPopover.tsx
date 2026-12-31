@@ -1,4 +1,4 @@
-/* eslint-disable silver-ui/require-component-props, jsx-a11y-x/no-static-element-interactions, @eslint-react/no-array-index-key */
+/* eslint-disable silver-ui/require-component-props, jsx-a11y-x/no-static-element-interactions */
 'use client';
 
 import {X} from 'lucide-react';
@@ -66,11 +66,15 @@ export interface SearchFilterInputEditPopoverProps {
 interface EditablePartialFilter {
   _subFilters?: EditablePartialFilter[];
   field: string;
+  id: number;
   operator?: string;
   value?: FilterValue;
 }
 
 const styles = searchFilterInputEditPopoverRecipe();
+
+// React keys for sub-filter rows, which can be removed from the middle.
+let nextEditableFilterID = 0;
 
 function initEditableFilter(
   config: InternalSearchFilterInputConfig,
@@ -83,12 +87,14 @@ function initEditableFilter(
         initEditableFilter(config, subFilter),
       ),
       field: filter.field,
+      id: nextEditableFilterID++,
       operator: filter.operator,
       value: filter.value,
     };
   }
   return {
     field: filter.field,
+    id: nextEditableFilterID++,
     operator: filter.operator,
     value: filter.value,
   };
@@ -196,6 +202,7 @@ function NestedSubFilterRow({
               _subFilters:
                 nextOperator?.value.type === 'nested' ? [] : undefined,
               field: fieldKey,
+              id: subFilter.id,
               operator: defaultOperator?.key,
               value: undefined,
             });
@@ -324,6 +331,7 @@ function NestedEditor({
     const operator = config.getDefaultOperator(field.key);
     const next: EditablePartialFilter = {
       field: field.key,
+      id: nextEditableFilterID++,
       operator: operator?.key,
       value: undefined,
       _subFilters: operator?.value.type === 'nested' ? [] : undefined,
@@ -364,7 +372,7 @@ function NestedEditor({
       ) : null}
       <ul className={styles.nestedList} role="group">
         {subFilters.map((subFilter, index) => (
-          <li className={styles.nestedNode} key={`${subFilter.field}-${index}`}>
+          <li className={styles.nestedNode} key={subFilter.id}>
             <NestedSubFilterRow
               config={config}
               isReadOnly={isReadOnly}

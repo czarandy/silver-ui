@@ -224,8 +224,13 @@ export function DateTimeInput({
   const mergedRef = useMergeRefs(ref, dateInputRef);
   // The time to show and combine with the next date while there is no value.
   const [draftTime, setDraftTime] = useState<PlainTime>();
-  if (value != null && draftTime != null) {
-    setDraftTime(undefined);
+  const valueKey = value?.toString();
+  const [previousValueKey, setPreviousValueKey] = useState(valueKey);
+  if (valueKey !== previousValueKey) {
+    setPreviousValueKey(valueKey);
+    if (value != null) {
+      setDraftTime(undefined);
+    }
   }
   const {date, time = draftTime} = useMemo(() => splitDateTime(value), [value]);
   const minParts = useMemo(() => splitDateTime(min), [min]);
@@ -290,7 +295,12 @@ export function DateTimeInput({
       labelEnd={labelEnd}
       labelIcon={labelIcon}
       labelTooltip={labelTooltip}
-      status={status}>
+      status={
+        // The date input's own message already uses `${fieldId}-status`.
+        status == null
+          ? undefined
+          : {...status, messageID: `${fieldId}-group-status`}
+      }>
       <div
         className={cx(styles.row, className)}
         data-testid={dataTestId}
