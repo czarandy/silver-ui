@@ -4,6 +4,7 @@ import {useState} from 'react';
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import {
   DateInput,
+  type DateEntryError,
   type DateFormat,
   type DateInputProps,
   type PlainDate,
@@ -908,5 +909,87 @@ describe('DateInput', () => {
         ).toHaveFocus();
       });
     });
+  });
+});
+
+describe('DateInput onEntryErrorChange', () => {
+  const props = {label: 'Due', onChange: () => {}, value: null};
+  const may21 = plainDateCreate(2026, 5, 21);
+
+  it.each([
+    {error: {kind: 'unreadable', text: 'nope'}, rules: {}},
+    {error: {kind: 'incomplete', text: 'May 21'}, rules: {}},
+    {error: {kind: 'nonexistent', text: 'Feb 30, 2026'}, rules: {}},
+    {
+      error: {kind: 'outOfRange', text: '2026-05-21', value: may21},
+      rules: {max: plainDateCreate(2026, 5, 20)},
+    },
+    {
+      error: {kind: 'unavailable', text: '2026-05-21', value: may21},
+      rules: {getIsDateDisabled: () => true},
+    },
+  ])('reports $error.kind once it is finished', ({error, rules}) => {
+    const onEntryErrorChange = vi.fn();
+    render(
+      <DateInput
+        {...props}
+        {...rules}
+        onEntryErrorChange={onEntryErrorChange}
+      />,
+    );
+    const input = screen.getByLabelText('Due');
+    fireEvent.change(input, {target: {value: error.text}});
+    expect(onEntryErrorChange).not.toHaveBeenCalled();
+
+    fireEvent.blur(input);
+    fireEvent.blur(input);
+    expect(onEntryErrorChange).toHaveBeenCalledExactlyOnceWith(error);
+
+    fireEvent.change(input, {target: {value: ''}});
+    expect(onEntryErrorChange.mock.calls).toEqual([[error], [null]]);
+  });
+
+  it('reports what new bounds change', () => {
+    const onEntryErrorChange = vi.fn();
+    const rejected = {...props, onEntryErrorChange};
+    const {rerender} = render(
+      <DateInput {...rejected} max={plainDateCreate(2026, 5, 20)} />,
+    );
+    const input = screen.getByLabelText('Due');
+    fireEvent.change(input, {target: {value: '2026-05-21'}});
+    fireEvent.blur(input);
+
+    rerender(<DateInput {...rejected} getIsDateDisabled={() => true} />);
+    expect(onEntryErrorChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({kind: 'unavailable'}),
+    );
+    rerender(<DateInput {...rejected} />);
+    expect(onEntryErrorChange).toHaveBeenLastCalledWith(null);
+    expect(onEntryErrorChange).toHaveBeenCalledTimes(3);
+  });
+
+  it('lets the app show its own message', () => {
+    function Fixture(): React.JSX.Element {
+      const [error, setError] = useState<DateEntryError | null>(null);
+      return (
+        <DateInput
+          {...props}
+          onEntryErrorChange={setError}
+          status={
+            error == null
+              ? undefined
+              : {message: `Not a date: ${error.text}`, type: 'error'}
+          }
+        />
+      );
+    }
+    render(<Fixture />);
+    const input = screen.getByLabelText('Due');
+    fireEvent.change(input, {target: {value: 'nope'}});
+    fireEvent.blur(input);
+    expect(input).toHaveAccessibleDescription('Not a date: nope');
+
+    fireEvent.change(input, {target: {value: '2026-05-21'}});
+    expect(input).not.toHaveAttribute('aria-invalid');
   });
 });

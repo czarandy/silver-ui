@@ -30,7 +30,7 @@ import type {IconComponent} from 'components/Icon';
 import {Popover} from 'components/Popover';
 import useMergeRefs from 'hooks/useMergeRefs';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
-import {parseDateInput} from 'internal/parseDateInput';
+import {getDateTextErrorKind, parseDateInput} from 'internal/parseDateInput';
 import {
   plainDateFormatWith,
   plainDateIsAfter,
@@ -43,9 +43,32 @@ import {
   preventReadOnlyInteraction,
 } from 'internal/readOnlyInteraction';
 import {useAfterPress} from 'internal/useAfterPress';
-import useLatest from 'internal/useLatest';
+import {useEntryError} from 'internal/useEntryError';
 
 export type {DateFormat, PlainDate} from 'internal/plainDate';
+
+/**
+ * Why text typed into a `DateInput` was rejected.
+ */
+export type DateEntryError =
+  | {
+      /**
+       * `incomplete`: the start of a date, such as "May 21". `nonexistent`: a
+       * date that isn't on the calendar, such as February 30. `unreadable`:
+       * anything else that isn't a date.
+       */
+      kind: 'incomplete' | 'nonexistent' | 'unreadable';
+      text: string;
+    }
+  | {
+      /**
+       * `outOfRange`: outside `min` and `max`. `unavailable`: ruled out by
+       * `getIsDateDisabled`.
+       */
+      kind: 'outOfRange' | 'unavailable';
+      text: string;
+      value: PlainDate;
+    };
 
 export type DateInputProps = {
   /**
@@ -133,6 +156,12 @@ export type DateInputProps = {
    */
   onChange: (value: PlainDate | null) => void;
   /**
+   * Called when typed text is rejected (on blur or Enter), when the reason or
+   * the text changes, and with `null` once there is no error. To show your own
+   * message, pass it as an `error` `status`.
+   */
+  onEntryErrorChange?: (error: DateEntryError | null) => void;
+  /**
    * Placeholder text shown when no date is selected. Typed dates accept a
    * range of formats, including "May 21, 2026", "5/21/2026", and "2026-05-21".
    * @default 'e.g. May 21, 2026'
@@ -169,40 +198,53 @@ function formatDate(
   return value == null ? '' : plainDateFormatWith(value, format);
 }
 
+type EntryRules = {
+  getIsDateDisabled?: (date: PlainDate) => boolean;
+  max?: PlainDate;
+  min?: PlainDate;
+};
+
 /**
  * Returns why typed text can't be used as the date, or null if it can.
  */
 function getEntryError(
-  date: PlainDate | null,
-  {
-    format,
-    getIsDateDisabled,
-    max,
-    min,
-  }: {
-    format: DateFormat;
-    getIsDateDisabled?: (date: PlainDate) => boolean;
-    max?: PlainDate;
-    min?: PlainDate;
-  },
-): string | null {
-  if (date == null) {
-    return 'Enter a valid date';
+  text: string,
+  {getIsDateDisabled, max, min}: EntryRules,
+): DateEntryError | null {
+  const value = parseDateInput(text);
+  if (value == null) {
+    return {kind: getDateTextErrorKind(text), text};
   }
   if (
-    (min != null && plainDateIsBefore(date, min)) ||
-    (max != null && plainDateIsAfter(date, max))
+    (min != null && plainDateIsBefore(value, min)) ||
+    (max != null && plainDateIsAfter(value, max))
   ) {
-    if (min != null && max != null) {
-      return `Choose a date between ${formatDate(min, format)} and ${formatDate(max, format)}`;
-    }
-    return min != null
-      ? `Choose a date on or after ${formatDate(min, format)}`
-      : `Choose a date on or before ${formatDate(max, format)}`;
+    return {kind: 'outOfRange', text, value};
   }
-  return getIsDateDisabled?.(date) === true
-    ? 'That date isn\u2019t available'
+  return getIsDateDisabled?.(value) === true
+    ? {kind: 'unavailable', text, value}
     : null;
+}
+
+function getEntryErrorMessage(
+  {kind}: DateEntryError,
+  {format, max, min}: EntryRules & {format: DateFormat},
+): string {
+  switch (kind) {
+    case 'outOfRange':
+      if (min != null && max != null) {
+        return `Choose a date between ${formatDate(min, format)} and ${formatDate(max, format)}`;
+      }
+      return min != null
+        ? `Choose a date on or after ${formatDate(min, format)}`
+        : `Choose a date on or before ${formatDate(max, format)}`;
+    case 'unavailable':
+      return 'That date isn\u2019t available';
+    case 'incomplete':
+    case 'nonexistent':
+    case 'unreadable':
+      return 'Enter a valid date';
+  }
 }
 
 /**
@@ -213,6 +255,7 @@ export function DateInput({
   label,
   value,
   onChange,
+  onEntryErrorChange,
   min,
   max,
   getIsDateDisabled,
@@ -283,28 +326,22 @@ export function DateInput({
   }, [isReadOnly]);
 
   const finishedText = entry?.isFinished === true ? entry.text : null;
-  const finishedDate =
-    finishedText == null ? null : parseDateInput(finishedText);
+  const rules = {format, getIsDateDisabled, max, min};
   const entryError =
-    finishedText == null
-      ? null
-      : getEntryError(finishedDate, {format, getIsDateDisabled, max, min});
+    finishedText == null ? null : getEntryError(finishedText, rules);
   const status: InputStatus | undefined =
     entryError != null && statusFromProps?.type !== 'error'
-      ? {message: entryError, type: 'error'}
+      ? {message: getEntryErrorMessage(entryError, rules), type: 'error'}
       : statusFromProps;
   const statusMessageID = getStatusMessageID(inputId, status);
   const describedBy = getDescribedBy(descriptionID, statusMessageID);
 
-  // New bounds can allow a rejected date. Its error goes away, so report it.
-  const newlyAllowedKey =
-    entryError == null ? finishedDate?.toString() : undefined;
-  const reportFinishedDateRef = useLatest(() => onChange(finishedDate));
-  useEffect(() => {
-    if (newlyAllowedKey != null) {
-      reportFinishedDateRef.current();
-    }
-  }, [newlyAllowedKey, reportFinishedDateRef]);
+  useEntryError({
+    error: entryError,
+    isFinished: finishedText != null,
+    onAllowed: () => onChange(parseDateInput(finishedText ?? '')),
+    onEntryErrorChange,
+  });
 
   const displayValue = entry?.text ?? formatDate(value, format);
 
@@ -324,10 +361,7 @@ export function DateInput({
   );
 
   const parseAllowedDate = (text: string): PlainDate | null => {
-    const parsed = parseDateInput(text);
-    return getEntryError(parsed, {format, getIsDateDisabled, max, min}) == null
-      ? parsed
-      : null;
+    return getEntryError(text, rules) == null ? parseDateInput(text) : null;
   };
 
   const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {

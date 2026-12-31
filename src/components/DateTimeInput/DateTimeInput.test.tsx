@@ -560,3 +560,40 @@ describe('DateTimeInput', () => {
     );
   });
 });
+
+describe('DateTimeInput onEntryErrorChange', () => {
+  it('reports the date error first, then the time error, then null', () => {
+    const onEntryErrorChange = vi.fn();
+    const value = Temporal.PlainDateTime.from('2026-05-21T09:00');
+    render(
+      <DateTimeInput
+        label="Meeting"
+        min={value}
+        onChange={() => {}}
+        onEntryErrorChange={onEntryErrorChange}
+        value={value}
+      />,
+    );
+    const dateInput = screen.getByLabelText('Meeting date');
+    const timeInput = screen.getByLabelText('Meeting time');
+    fireEvent.change(timeInput, {target: {value: '07:00'}});
+    fireEvent.blur(timeInput);
+    fireEvent.change(dateInput, {target: {value: 'nope'}});
+    fireEvent.blur(dateInput);
+    fireEvent.change(dateInput, {target: {value: ''}});
+    fireEvent.change(timeInput, {target: {value: '10:00'}});
+
+    const timeError = {
+      field: 'time',
+      kind: 'outOfRange',
+      text: '07:00',
+      value: Temporal.PlainTime.from('07:00'),
+    };
+    expect(onEntryErrorChange.mock.calls).toEqual([
+      [timeError],
+      [{field: 'date', kind: 'unreadable', text: 'nope'}],
+      [timeError],
+      [null],
+    ]);
+  });
+});

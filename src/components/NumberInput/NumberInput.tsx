@@ -39,8 +39,29 @@ import {
   preventReadOnlyInteraction,
 } from 'internal/readOnlyInteraction';
 import {useAfterPress} from 'internal/useAfterPress';
+import {useEntryError} from 'internal/useEntryError';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
+
+/**
+ * Why text typed into a `NumberInput` was rejected.
+ */
+export type NumberEntryError =
+  | {
+      /**
+       * The text isn't a number.
+       */
+      kind: 'unreadable';
+      text: string;
+    }
+  | {
+      /**
+       * The number isn't whole, and `isIntegerOnly` is set.
+       */
+      kind: 'fractional';
+      text: string;
+      value: number;
+    };
 
 type NumberInputBaseProps = {
   /**
@@ -135,6 +156,12 @@ type NumberInputBaseProps = {
    * Called when the input loses focus.
    */
   onBlur?: (event: FocusEvent<HTMLInputElement>) => void;
+  /**
+   * Called when typed text is rejected (on blur or Enter), when the reason or
+   * the text changes, and with `null` once there is no error. To show your own
+   * message, pass it as an `error` `status`.
+   */
+  onEntryErrorChange?: (error: NumberEntryError | null) => void;
   /**
    * Called when Enter is pressed, unless the text isn't a number.
    */
@@ -241,6 +268,22 @@ function parseNumberInput(
   return number;
 }
 
+/**
+ * Returns why typed text can't be used as the number, or null if it can.
+ */
+function getEntryError(
+  text: string,
+  options: {isIntegerOnly: boolean},
+): NumberEntryError | null {
+  if (parseNumberInput(text, options) != null) {
+    return null;
+  }
+  const value = parseNumberInput(text, {isIntegerOnly: false});
+  return value == null
+    ? {kind: 'unreadable', text}
+    : {kind: 'fractional', text, value};
+}
+
 function clampValue(
   value: number,
   min?: number | null,
@@ -331,6 +374,7 @@ export function NumberInput({
   label,
   value,
   onChange,
+  onEntryErrorChange,
   size: sizeProp,
   description,
   endContent,
@@ -400,8 +444,11 @@ export function NumberInput({
   }
   const displayValue = entry?.text ?? (value == null ? '' : String(value));
 
+  const finishedText = entry?.isFinished === true ? entry.text : null;
   const entryError =
-    entry?.isFinished === true &&
+    finishedText == null ? null : getEntryError(finishedText, {isIntegerOnly});
+  const entryMessage =
+    entryError != null &&
     !(
       statusFromProps?.type === 'error' &&
       isNonEmptyReactNode(statusFromProps.message)
@@ -411,18 +458,20 @@ export function NumberInput({
         : 'Enter a number'
       : null;
   const status: InputStatus | undefined =
-    entryError != null ? {message: entryError, type: 'error'} : statusFromProps;
+    entryMessage != null
+      ? {message: entryMessage, type: 'error'}
+      : statusFromProps;
   const effectiveStatusType = status?.type ?? inputGroup?.statusType;
   // A group has no room for a message by the input, so the group shows it. The
   // input keeps a hidden copy, since another input's message may be showing.
   const setGroupEntryError = inputGroup?.setEntryError;
   useEffect(() => {
-    if (entryError == null) {
+    if (entryMessage == null) {
       return;
     }
-    setGroupEntryError?.(inputId, entryError);
+    setGroupEntryError?.(inputId, entryMessage);
     return () => setGroupEntryError?.(inputId, null);
-  }, [entryError, inputId, setGroupEntryError]);
+  }, [entryMessage, inputId, setGroupEntryError]);
   const statusMessageID = getStatusMessageID(inputId, status);
   const describedBy = getDescribedBy(descriptionID, statusMessageID);
 
@@ -446,6 +495,13 @@ export function NumberInput({
     },
     [onChange, value],
   );
+
+  useEntryError({
+    error: entryError,
+    isFinished: finishedText != null,
+    onAllowed: () => finishEntry(),
+    onEntryErrorChange,
+  });
 
   const afterPress = useAfterPress();
   /**
@@ -674,8 +730,8 @@ export function NumberInput({
         type="text"
         value={displayValue}
       />
-      {inputGroup != null && entryError != null ? (
-        <VisuallyHidden id={statusMessageID}>{entryError}</VisuallyHidden>
+      {inputGroup != null && entryMessage != null ? (
+        <VisuallyHidden id={statusMessageID}>{entryMessage}</VisuallyHidden>
       ) : null}
 
       <InputEndContent

@@ -797,3 +797,30 @@ describe('TimeInput paste', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 });
+
+describe('TimeInput onEntryErrorChange', () => {
+  it.each([
+    {hasSeconds: false, text: '07:00'},
+    {hasSeconds: true, text: '07:00:30'},
+  ])('reports $text as out of range, then null', ({hasSeconds, text}) => {
+    const onEntryErrorChange = vi.fn();
+    render(
+      <TimeInput
+        hasSeconds={hasSeconds}
+        label="Start"
+        min={T('08:00')}
+        onChange={() => {}}
+        onEntryErrorChange={onEntryErrorChange}
+        value={null}
+      />,
+    );
+    const input = screen.getByLabelText('Start');
+    fireEvent.change(input, {target: {value: text}});
+    fireEvent.blur(input);
+    fireEvent.change(input, {target: {value: '09:00'}});
+    expect(onEntryErrorChange.mock.calls).toEqual([
+      [{kind: 'outOfRange', text, value: T(text)}],
+      [null],
+    ]);
+  });
+});

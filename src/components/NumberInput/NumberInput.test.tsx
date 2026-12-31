@@ -989,3 +989,41 @@ it('tabs through focusable end content before Clear', async () => {
   await user.tab();
   expect(screen.getByRole('button', {name: 'Clear Amount'})).toHaveFocus();
 });
+
+describe('NumberInput onEntryErrorChange', () => {
+  it.each([
+    {error: {kind: 'unreadable', text: '-'}, isIntegerOnly: false},
+    {error: {kind: 'unreadable', text: 'abc'}, isIntegerOnly: true},
+    {error: {kind: 'fractional', text: '1.5', value: 1.5}, isIntegerOnly: true},
+  ])('reports $error, then null', ({error, isIntegerOnly}) => {
+    const onEntryErrorChange = vi.fn();
+    render(
+      <NumberInput
+        isIntegerOnly={isIntegerOnly}
+        label="Quantity"
+        onChange={() => {}}
+        onEntryErrorChange={onEntryErrorChange}
+        value={3}
+      />,
+    );
+    const input = screen.getByLabelText('Quantity');
+    fireEvent.change(input, {target: {value: error.text}});
+    fireEvent.blur(input);
+    fireEvent.change(input, {target: {value: '4'}});
+    expect(onEntryErrorChange.mock.calls).toEqual([[error], [null]]);
+  });
+
+  it('accepts a rejected fraction once fractions are allowed', () => {
+    const onChange = vi.fn();
+    const onEntryErrorChange = vi.fn();
+    const props = {label: 'Quantity', onChange, onEntryErrorChange, value: 3};
+    const {rerender} = render(<NumberInput {...props} isIntegerOnly />);
+    const input = screen.getByLabelText('Quantity');
+    fireEvent.change(input, {target: {value: '1.5'}});
+    fireEvent.blur(input);
+    rerender(<NumberInput {...props} />);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(1.5);
+    expect(onEntryErrorChange).toHaveBeenLastCalledWith(null);
+    expect(input).not.toHaveAttribute('aria-invalid');
+  });
+});
