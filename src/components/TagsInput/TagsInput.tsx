@@ -398,9 +398,9 @@ export function TagsInput<T extends SearchableItem>({
   const [queryValue, setQueryValue] = useState('');
   const isLayerMode = tagOverflowBehavior === 'unfocusedLayer';
   // Never lazy: in `unfocusedLayer` mode the layer contains the real input —
-  // the element outside the layer is only a collapsed placeholder — and focus
-  // moving into that input is what opens the layer, so it must be mounted and
-  // focusable while the layer is still closed.
+  // the element outside the layer is only a collapsed placeholder — and
+  // `focusInput` focuses it as soon as the layer is shown, so it must already
+  // be mounted.
   const layer = useLayer({isLazy: false});
   const layerContentRef = useRef<HTMLDivElement>(null);
   const valueRef = useLatest(value);
@@ -518,6 +518,17 @@ export function TagsInput<T extends SearchableItem>({
     [getCreateSuggestions],
   );
 
+  const focusInput = useCallback(() => {
+    if (isDisabled || isReadOnly) {
+      return;
+    }
+    // The input is in the layer, so it can't take focus until shown.
+    if (isLayerMode) {
+      layer.show();
+    }
+    inputRef.current?.focus();
+  }, [isDisabled, isLayerMode, isReadOnly, layer]);
+
   useImperativeHandle(
     handleRef,
     () => ({
@@ -525,13 +536,9 @@ export function TagsInput<T extends SearchableItem>({
         isPressFocusPendingRef.current = false;
         inputRef.current?.blur();
       },
-      focus: () => {
-        if (!isReadOnly) {
-          inputRef.current?.focus();
-        }
-      },
+      focus: focusInput,
     }),
-    [isReadOnly],
+    [focusInput],
   );
 
   const onChangeRef = useLatest(onChange);
@@ -554,14 +561,11 @@ export function TagsInput<T extends SearchableItem>({
     (event: FocusEvent<HTMLDivElement>) => {
       const comingFromOutside = !isFocusInTagsInput(event.relatedTarget);
       setIsFocusedWithin(true);
-      if (isLayerMode) {
-        layer.show();
-      }
       if (comingFromOutside) {
         onFocus?.(event);
       }
     },
-    [isFocusInTagsInput, isLayerMode, layer, onFocus],
+    [isFocusInTagsInput, onFocus],
   );
 
   const addItem = useCallback(
@@ -633,18 +637,13 @@ export function TagsInput<T extends SearchableItem>({
             event.target instanceof Node &&
             pressedElement.contains(event.target)
           ) {
-            // The input is in the layer, so it can't take focus until shown.
-            if (isLayerMode) {
-              layer.show();
-              setIsFocusedWithin(true);
-            }
-            requestAnimationFrame(() => inputRef.current?.focus());
+            requestAnimationFrame(focusInput);
           }
         },
         {once: true},
       );
     },
-    [isDisabled, isLayerMode, isReadOnly, layer],
+    [focusInput, isDisabled, isReadOnly],
   );
 
   useEffect(() => {
@@ -839,7 +838,9 @@ export function TagsInput<T extends SearchableItem>({
   const mergedPlaceholderRef = useMergeRefs(ref, placeholderRef);
   const inputContent = isLayerMode ? (
     <>
+      {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- focus and presses are passed on to the input in the layer */}
       <div
+        aria-label={label}
         className={cx(
           inputRecipe({
             size,
@@ -850,15 +851,23 @@ export function TagsInput<T extends SearchableItem>({
           placeholderClasses.wrapper,
           inputGroup != null ? className : undefined,
         )}
+        // The expanded field covers the placeholder.
+        inert={isFocusedWithin}
         onClickCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
+        // Tabbing to the placeholder, or to a tag in it, expands the field.
+        onFocus={focusInput}
         onFocusCapture={isReadOnly ? blurReadOnlyInteraction : undefined}
         onKeyDownCapture={isReadOnly ? preventReadOnlyInteraction : undefined}
+        // A press expands the field on click, not already on focus.
+        onMouseDown={event => event.preventDefault()}
         onPointerDown={handleWrapperPointerDown}
         onPointerDownCapture={
           isReadOnly ? preventReadOnlyInteraction : undefined
         }
         ref={inputGroup != null ? mergedPlaceholderRef : placeholderRef}
-        style={inputGroup != null ? style : undefined}>
+        role="group"
+        style={inputGroup != null ? style : undefined}
+        tabIndex={isDisabled || isReadOnly ? undefined : 0}>
         {isTruncated ? (
           <>
             {startIcon != null ? (

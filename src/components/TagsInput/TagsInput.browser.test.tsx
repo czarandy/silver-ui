@@ -1,6 +1,6 @@
-import {render, screen, waitFor} from '@testing-library/react';
-import {useState} from 'react';
-import {describe, expect, it} from 'vitest';
+import {act, render, screen, waitFor} from '@testing-library/react';
+import {createRef, useState} from 'react';
+import {describe, expect, it, vi} from 'vitest';
 import {userEvent} from 'vitest/browser';
 import {
   createStaticSearchSource,
@@ -8,7 +8,9 @@ import {
 } from 'components/AutocompleteInput';
 import {
   TagsInput,
+  type TagsInputHandle,
   type TagsInputOverflowBehavior,
+  type TagsInputProps,
 } from 'components/TagsInput/TagsInput';
 
 const people: SearchableItem[] = [
@@ -129,5 +131,109 @@ describe('TagsInput at maxEntries', () => {
     await waitFor(() => expect(value).toHaveTextContent(/^ada$/));
     expect(input).toHaveFocus();
     expect(input).toHaveValue('he');
+  });
+});
+
+describe('TagsInput with a closed unfocusedLayer', () => {
+  function renderField(
+    props: Partial<TagsInputProps> = {},
+    value: SearchableItem[] = [],
+  ) {
+    render(
+      <>
+        <button type="button">Before</button>
+        <TagsInput
+          data-testid="field"
+          label="Team"
+          onChange={() => {}}
+          searchSource={source}
+          tagOverflowBehavior="unfocusedLayer"
+          value={value}
+          {...props}
+        />
+        <button type="button">After</button>
+      </>,
+    );
+    return {
+      after: screen.getByRole('button', {name: 'After'}),
+      before: screen.getByRole('button', {name: 'Before'}),
+      field: screen.getByTestId('field'),
+      input: screen.getByRole('combobox', {hidden: true, name: 'Team'}),
+    };
+  }
+
+  it.each([
+    ['an empty field', []],
+    ['a field with tags', people],
+  ])('moves focus through %s with Tab', async (_, value) => {
+    const onFocus = vi.fn();
+    const onBlur = vi.fn();
+    const {after, before, field, input} = renderField({onBlur, onFocus}, value);
+    expect(field).not.toBeVisible();
+
+    await userEvent.click(before);
+    await userEvent.tab();
+    expect(input).toHaveFocus();
+    expect(field).toBeVisible();
+    expect(onFocus).toHaveBeenCalledOnce();
+
+    await userEvent.tab();
+    expect(after).toHaveFocus();
+    await waitFor(() => expect(field).not.toBeVisible());
+    expect(onBlur).toHaveBeenCalledOnce();
+
+    await userEvent.tab({shift: true});
+    expect(input).toHaveFocus();
+    expect(field).toBeVisible();
+
+    // The expanded tags come before the input.
+    for (const {label} of [...value].reverse()) {
+      await userEvent.tab({shift: true});
+      expect(
+        screen.getByRole('button', {name: `Remove ${label}`}),
+      ).toHaveFocus();
+    }
+    await userEvent.tab({shift: true});
+    expect(before).toHaveFocus();
+    await waitFor(() => expect(field).not.toBeVisible());
+  });
+
+  it.each([{isDisabled: true}, {isReadOnly: true}])(
+    'skips the field with %o',
+    async props => {
+      const handleRef = createRef<TagsInputHandle>();
+      const {after, before, field} = renderField({...props, handleRef}, people);
+
+      await userEvent.click(before);
+      await userEvent.tab();
+      expect(after).toHaveFocus();
+
+      act(() => handleRef.current?.focus());
+      expect(after).toHaveFocus();
+      expect(field).not.toBeVisible();
+    },
+  );
+
+  it('opens the layer when focused through handleRef', () => {
+    const handleRef = createRef<TagsInputHandle>();
+    const {field, input} = renderField({handleRef});
+
+    act(() => handleRef.current?.focus());
+
+    expect(input).toHaveFocus();
+    expect(field).toBeVisible();
+  });
+
+  it('opens on a click but not on a right-click', async () => {
+    const {field, input} = renderField();
+    const placeholder = screen.getByRole('group', {name: 'Team'});
+
+    await userEvent.click(placeholder, {button: 'right'});
+    await nextFrames();
+    expect(field).not.toBeVisible();
+
+    await userEvent.click(placeholder);
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(field).toBeVisible();
   });
 });

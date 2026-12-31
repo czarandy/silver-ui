@@ -74,3 +74,26 @@ describe('SearchFilterInput tag clicks', () => {
     },
   );
 });
+
+it.each([
+  ['no filters', []],
+  ['filters', filters],
+])(
+  'opens the suggestions with Tab in unfocusedLayer mode with %s',
+  async (_, value) => {
+    render(
+      <SearchFilterInput
+        config={config}
+        filters={value}
+        onChange={() => {}}
+        tagOverflowBehavior="unfocusedLayer"
+      />,
+    );
+
+    await userEvent.tab();
+
+    expect(
+      await screen.findByRole('combobox', {name: 'Search', expanded: true}),
+    ).toHaveFocus();
+  },
+);

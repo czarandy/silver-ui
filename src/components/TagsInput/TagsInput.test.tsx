@@ -1351,12 +1351,14 @@ describe('TagsInput', () => {
       />,
     );
 
-    const wrapper = screen.getByTestId('tags');
+    const placeholder = screen.getAllByRole('group', {name: 'Team'})[0];
 
-    fireEvent.focusIn(wrapper);
+    act(() => placeholder.focus());
     expect(showPopover).toHaveBeenCalled();
 
-    fireEvent.focusOut(wrapper, {relatedTarget: document.body});
+    const input = screen.getByRole('combobox', {name: 'Team', hidden: true});
+    expect(input).toHaveFocus();
+    act(() => input.blur());
     expect(hidePopover).toHaveBeenCalled();
   });
 
