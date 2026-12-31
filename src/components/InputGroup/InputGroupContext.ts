@@ -8,6 +8,10 @@ export interface InputGroupContextValue {
   isInGroup: true;
   isReadOnly: boolean;
   label: string;
+  /**
+   * Shows an input's own error for rejected text as the group's status message.
+   */
+  setEntryError: (inputID: string, message: string | null) => void;
   size: InputSize;
   statusType?: InputStatusType;
 }

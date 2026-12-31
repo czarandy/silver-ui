@@ -485,24 +485,188 @@ describe('NumberInput', () => {
     expect(onChange).toHaveBeenCalledWith(0);
   });
 
-  it('rejects decimal input when isIntegerOnly is true', async () => {
+  it('keeps the typed text while it is clamped', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-
     render(
-      <NumberInput
-        isIntegerOnly
-        label="Count"
+      <ControlledSteppableNumberInput
+        initialValue={null}
+        min={10}
         onChange={onChange}
-        value={null}
       />,
     );
-
     const input = screen.getByRole('spinbutton', {name: 'Count'});
-    await user.type(input, '3.5');
-    await user.tab();
 
-    expect(onChange).not.toHaveBeenCalledWith(3.5);
+    // "5" alone is reported as 10.
+    await user.type(input, '50');
+    expect(input).toHaveValue('50');
+    expect(onChange).toHaveBeenLastCalledWith(50);
+  });
+
+  it('renders a NaN value', () => {
+    render(<NumberInput label="Count" onChange={() => {}} value={NaN} />);
+    expect(screen.getByRole('spinbutton', {name: 'Count'})).toHaveValue('NaN');
+  });
+
+  describe('rejected entries', () => {
+    it.each([
+      {isIntegerOnly: false, message: 'Enter a number', text: '-'},
+      {isIntegerOnly: false, message: 'Enter a number', text: 'abc'},
+      {isIntegerOnly: true, message: 'Enter a whole number', text: '1.5'},
+    ])(
+      'keeps "$text" and shows "$message" once it is finished',
+      async ({isIntegerOnly, message, text}) => {
+        const user = userEvent.setup();
+        render(
+          <ControlledSteppableNumberInput
+            initialValue={null}
+            isIntegerOnly={isIntegerOnly}
+          />,
+        );
+        const input = screen.getByRole('spinbutton', {name: 'Count'});
+
+        await user.type(input, text);
+        expect(input).not.toHaveAttribute('aria-invalid');
+
+        await user.tab();
+        expect(input).toHaveValue(text);
+        expect(input).toHaveAttribute('aria-invalid', 'true');
+        expect(input).toHaveAccessibleDescription(message);
+        expect(screen.getByRole('alert')).toHaveTextContent(message);
+      },
+    );
+
+    it('keeps the error while correcting, until the text is a number', async () => {
+      const user = userEvent.setup();
+      render(<ControlledSteppableNumberInput initialValue={null} />);
+      const input = screen.getByRole('spinbutton', {name: 'Count'});
+
+      await user.type(input, '4xx{Enter}{Backspace}');
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      await user.keyboard('{Backspace}');
+      expect(input).not.toHaveAttribute('aria-invalid');
+      await user.keyboard('x');
+      expect(input).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('reports null right away when it can be cleared', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <ControlledClearableNumberInput initialValue={4} onChange={onChange} />,
+      );
+      const input = screen.getByRole('spinbutton', {name: 'Count'});
+
+      await user.type(input, 'x');
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
+
+      await user.keyboard('{Enter}');
+      await user.click(screen.getByRole('button', {name: 'Clear Count'}));
+      expect(input).toHaveValue('');
+      expect(input).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('is replaced by stepping', async () => {
+      const user = userEvent.setup();
+      render(<ControlledSteppableNumberInput initialValue={4} />);
+      const input = screen.getByRole('spinbutton', {name: 'Count'});
+
+      await user.type(input, 'x{Enter}{ArrowUp}');
+      expect(input).toHaveValue('5');
+      expect(input).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('is replaced by a new value from the parent', async () => {
+      const user = userEvent.setup();
+      const {rerender} = render(
+        <NumberInput label="Count" onChange={() => {}} value={4} />,
+      );
+      const input = screen.getByRole('spinbutton', {name: 'Count'});
+
+      await user.type(input, 'x{Enter}');
+      rerender(<NumberInput label="Count" onChange={() => {}} value={8} />);
+      expect(input).toHaveValue('8');
+      expect(input).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('steps from the start of the range once a clearable value is gone', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <ControlledClearableNumberInput
+          initialValue={40}
+          onChange={onChange}
+        />,
+      );
+      const input = screen.getByRole('spinbutton', {name: 'Count'});
+
+      await user.type(input, 'x{Enter}{ArrowUp}');
+      expect(onChange).toHaveBeenLastCalledWith(0);
+    });
+
+    it('is emptied by null from the parent when it reports no null itself', async () => {
+      const user = userEvent.setup();
+      const {rerender} = render(
+        <NumberInput label="Count" onChange={() => {}} value={4} />,
+      );
+      const input = screen.getByRole('spinbutton', {name: 'Count'});
+
+      await user.type(input, 'x{Enter}');
+      rerender(<NumberInput label="Count" onChange={() => {}} value={null} />);
+      expect(input).toHaveValue('');
+      expect(input).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('calls onEnter only once the text is a number', async () => {
+      const user = userEvent.setup();
+      const onEnter = vi.fn();
+      render(
+        <NumberInput
+          label="Count"
+          onChange={() => {}}
+          onEnter={onEnter}
+          value={4}
+        />,
+      );
+
+      await user.type(
+        screen.getByRole('spinbutton', {name: 'Count'}),
+        'x{Enter}',
+      );
+      expect(onEnter).not.toHaveBeenCalled();
+      await user.keyboard('{Backspace}{Enter}');
+      expect(onEnter).toHaveBeenCalledOnce();
+    });
+
+    it('explains itself when the app error has no message', async () => {
+      const user = userEvent.setup();
+      render(
+        <NumberInput
+          label="Count"
+          onChange={() => {}}
+          status={{type: 'error'}}
+          value={null}
+        />,
+      );
+      const input = screen.getByRole('spinbutton', {name: 'Count'});
+      await user.type(input, 'x{Enter}');
+      expect(input).toHaveAccessibleDescription('Enter a number');
+    });
+
+    it('shows an app error in place of its own', async () => {
+      const user = userEvent.setup();
+      render(
+        <NumberInput
+          label="Count"
+          onChange={() => {}}
+          status={{message: 'From the app', type: 'error'}}
+          value={null}
+        />,
+      );
+      const input = screen.getByRole('spinbutton', {name: 'Count'});
+      await user.type(input, 'x{Enter}');
+      expect(input).toHaveAccessibleDescription('From the app');
+    });
   });
 
   it('renders a disabled input', () => {

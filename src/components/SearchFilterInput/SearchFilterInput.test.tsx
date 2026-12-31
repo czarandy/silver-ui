@@ -939,6 +939,16 @@ describe('edit popover focus', () => {
           label: 'Hour',
           operators: [{key: 'is', label: 'is', value: {type: 'time'}}],
         },
+        {
+          key: 'integer',
+          label: 'Count',
+          operators: [{key: 'is', label: 'is', value: {type: 'integer'}}],
+        },
+        {
+          key: 'float',
+          label: 'Weight',
+          operators: [{key: 'is', label: 'is', value: {type: 'float'}}],
+        },
       ],
       name: 'ClearableTestConfig',
     };
@@ -975,6 +985,26 @@ describe('edit popover focus', () => {
         inputLabel: 'Date',
         name: 'date',
         tagLabel: /^Day/,
+      },
+      {
+        filter: {
+          field: 'integer',
+          operator: 'is',
+          value: {type: 'integer', value: 42},
+        } as const,
+        inputLabel: 'Value',
+        name: 'integer',
+        tagLabel: /^Count/,
+      },
+      {
+        filter: {
+          field: 'float',
+          operator: 'is',
+          value: {type: 'float', value: 4.5},
+        } as const,
+        inputLabel: 'Value',
+        name: 'float',
+        tagLabel: /^Weight/,
       },
       {
         filter: timeFilter,

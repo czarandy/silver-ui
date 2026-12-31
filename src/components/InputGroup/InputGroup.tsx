@@ -1,8 +1,10 @@
 'use client';
 
 import {
+  useCallback,
   useMemo,
   useId,
+  useState,
   type CSSProperties,
   type ReactNode,
   type Ref,
@@ -104,7 +106,7 @@ export function InputGroup({
   isOptional,
   isRequired,
   size: sizeProp,
-  status,
+  status: statusFromProps,
   statusVariant = 'attached',
   labelEnd,
   labelTooltip,
@@ -119,6 +121,27 @@ export function InputGroup({
   const descriptionID = isNonEmptyReactNode(description)
     ? `${inputId}-description`
     : undefined;
+  // Errors for text that inputs in the group have rejected, by input ID.
+  const [entryErrors, setEntryErrors] = useState<Record<string, string | null>>(
+    {},
+  );
+  const setEntryError = useCallback(
+    (inputID: string, message: string | null) =>
+      setEntryErrors(previous => ({...previous, [inputID]: message})),
+    [],
+  );
+  const entryError = Object.values(entryErrors).find(
+    message => message != null,
+  );
+  const hasErrorMessage =
+    statusFromProps?.type === 'error' &&
+    isNonEmptyReactNode(statusFromProps.message);
+  const status: InputStatus | undefined =
+    entryError != null && !hasErrorMessage
+      ? {message: entryError, type: 'error'}
+      : statusFromProps;
+  // Without a status of its own, the group leaves the color to the input.
+  const statusType = statusFromProps == null ? undefined : status?.type;
   const statusID = isNonEmptyReactNode(status?.message)
     ? `${inputId}-status`
     : undefined;
@@ -130,10 +153,11 @@ export function InputGroup({
       isDisabled,
       isReadOnly: !isDisabled && isReadOnly,
       label,
+      setEntryError,
       size,
-      statusType: status?.type,
+      statusType,
     }),
-    [isDisabled, isReadOnly, label, size, status?.type],
+    [isDisabled, isReadOnly, label, setEntryError, size, statusType],
   );
 
   const necessity = getNecessity(isOptional, isRequired);
@@ -163,7 +187,7 @@ export function InputGroup({
             inputGroupRecipe({
               isDisabled,
               size,
-              status: status?.type,
+              status: statusType,
             }),
             className,
           )}
