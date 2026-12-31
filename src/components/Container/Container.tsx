@@ -23,9 +23,8 @@ export interface ContainerProps
    * Widest the container grows, including its padding. Numbers are pixels,
    * strings are used as-is. Common widths are 640 for forms and text, 960 for
    * content pages, and 1200 or more for dashboards.
-   * @default 960
    */
-  maxWidth?: SizeValue;
+  maxWidth: SizeValue;
   /**
    * Ref forwarded to the root element.
    */
@@ -41,7 +40,7 @@ export function Container({
   children,
   className,
   'data-testid': dataTestId,
-  maxWidth = 960,
+  maxWidth,
   padding,
   paddingBlock,
   paddingBlockEnd,

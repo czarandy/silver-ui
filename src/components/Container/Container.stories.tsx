@@ -40,8 +40,8 @@ export const Widths: Story = {
       <Container className={surfaceStyle} maxWidth="60ch" padding={4}>
         <Text type="body">60 characters</Text>
       </Container>
-      <Container className={surfaceStyle} padding={4}>
-        <Text type="body">960 pixels, the default</Text>
+      <Container className={surfaceStyle} maxWidth={960} padding={4}>
+        <Text type="body">960 pixels</Text>
       </Container>
     </VStack>
   ),
