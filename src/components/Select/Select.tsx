@@ -479,7 +479,7 @@ export function BaseSelect<TAuxiliaryData = unknown>({
         </div>
       );
       return isNonEmptyReactNode(option.tooltip) ? (
-        <Tooltip content={option.tooltip} key={option.value}>
+        <Tooltip content={option.tooltip} key={option.value} placement="end">
           {optionNode}
         </Tooltip>
       ) : (

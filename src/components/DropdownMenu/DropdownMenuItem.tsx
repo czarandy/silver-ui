@@ -226,7 +226,11 @@ export function DropdownMenuItem({
   );
 
   if (hasTooltip) {
-    return <Tooltip content={tooltip}>{item}</Tooltip>;
+    return (
+      <Tooltip content={tooltip} placement="end">
+        {item}
+      </Tooltip>
+    );
   }
 
   return item;
