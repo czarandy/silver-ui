@@ -36,7 +36,6 @@ import {
 } from 'internal/readOnlyInteraction';
 import {Temporal} from 'internal/temporal';
 import {roundTimeBound} from 'internal/time';
-import useLatest from 'internal/useLatest';
 import {cx} from 'utils/cx';
 
 const styles = timeInputRecipe();
@@ -254,26 +253,23 @@ export function TimeInput({
     }
   }, [isDisabled, isReadOnly]);
 
-  const handlePaste = useLatest((event: ClipboardEvent) => {
-    if (isReadOnly || inputRef.current?.matches(':focus') !== true) {
-      return;
-    }
-    const time = parseTimeInput(event.clipboardData?.getData('text') ?? '');
-    if (time != null) {
-      event.preventDefault();
-      // Don't report seconds that the field can't show.
-      onChange(hasSeconds ? time : time.with({second: 0}));
-    }
-  });
-
   // Browsers don't paste into time inputs themselves. Listen on the document
   // because Firefox fires the event on the body, not on the focused input.
   useEffect(() => {
-    const listener = (event: ClipboardEvent): void =>
-      handlePaste.current(event);
-    document.addEventListener('paste', listener);
-    return () => document.removeEventListener('paste', listener);
-  }, [handlePaste]);
+    const handlePaste = (event: ClipboardEvent): void => {
+      if (inputRef.current?.matches(':focus') !== true) {
+        return;
+      }
+      const time = parseTimeInput(event.clipboardData?.getData('text') ?? '');
+      if (time != null) {
+        event.preventDefault();
+        // Don't report seconds that the field can't show.
+        onChange(hasSeconds ? time : time.with({second: 0}));
+      }
+    };
+    document.addEventListener('paste', handlePaste);
+    return () => document.removeEventListener('paste', handlePaste);
+  }, [hasSeconds, onChange]);
 
   const necessity = getNecessity(isOptional, isRequired);
 

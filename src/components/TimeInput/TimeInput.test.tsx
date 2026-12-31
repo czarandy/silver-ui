@@ -556,6 +556,16 @@ describe('TimeInput paste', () => {
     },
   );
 
+  // Firefox fires paste on the body while a time input is focused.
+  it('handles a paste event fired on the body', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Controlled onChange={onChange} />);
+    await user.click(screen.getByLabelText('Start'));
+    fireEvent.paste(document.body, {clipboardData: {getData: () => '14:30'}});
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(T('14:30'));
+  });
+
   it('only pastes into the focused field', async () => {
     const user = userEvent.setup();
     const onStartChange = vi.fn();

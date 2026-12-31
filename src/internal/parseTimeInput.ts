@@ -29,13 +29,10 @@ export function parseTimeInput(input: string): Temporal.PlainTime | null {
     return null;
   }
   try {
-    return Temporal.PlainTime.from(
-      {
-        hour,
-        minute: Number(minuteText ?? 0),
-        second: Number(secondText ?? 0),
-      },
-      {overflow: 'reject'},
+    return new Temporal.PlainTime(
+      hour,
+      Number(minuteText ?? 0),
+      Number(secondText ?? 0),
     );
   } catch {
     return null;
