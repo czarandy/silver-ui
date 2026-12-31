@@ -178,6 +178,24 @@ describe('TableBulkActions', () => {
     expect(getPoliteRegion()).toBeEmptyDOMElement();
   });
 
+  it('does not announce when only the formatted text changes', () => {
+    const {rerender} = render(
+      <TableBulkActions
+        formatSelectedCount={count => `${count} of 10 selected`}
+        selectedCount={0}
+      />,
+    );
+    rerender(
+      <TableBulkActions
+        formatSelectedCount={count => `${count} of 20 selected`}
+        selectedCount={0}
+      />,
+    );
+    flushFrames();
+
+    expect(getPoliteRegion()).toBeEmptyDOMElement();
+  });
+
   it('uses custom labels and count formatting', () => {
     const {rerender} = render(
       <TableBulkActions

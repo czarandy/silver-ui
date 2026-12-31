@@ -3,7 +3,6 @@
 import {Search} from 'lucide-react';
 import {
   useCallback,
-  useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -42,10 +41,10 @@ import {
   type TagsInputOverflowBehavior,
 } from 'components/TagsInput';
 import {Text} from 'components/Text';
-import useAnnounce from 'hooks/useAnnounce';
 import type {ComponentSize} from 'internal/SizeContext';
 import {useResolvedSize} from 'internal/SizeContext';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+import useAnnounceOnChange from 'internal/useAnnounceOnChange';
 import {css} from 'styled-system/css';
 
 export type SearchFilterInputSize = ComponentSize;
@@ -553,16 +552,7 @@ export function SearchFilterInput({
           resultCount === 1 ? 'result' : 'results'
         }`
       : resultCount;
-  const {announce, announcer} = useAnnounce();
-  const previousResultCountTextRef = useRef(resultCountText);
-  useEffect(() => {
-    if (previousResultCountTextRef.current === resultCountText) {
-      return;
-    }
-    previousResultCountTextRef.current = resultCountText;
-    // A removed count empties the live region.
-    announce(resultCountText ?? '');
-  }, [announce, resultCountText]);
+  const announcer = useAnnounceOnChange(resultCountText);
 
   const resultCountNode = isNonEmptyReactNode(resultCountText) ? (
     <Text
