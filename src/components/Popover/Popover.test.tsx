@@ -1455,38 +1455,26 @@ describe('Popover accessible name', () => {
     );
   });
 
-  it('warns when an open dialog has no accessible name', () => {
+  it('warns when an open dialog has neither a close button nor a label', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const {rerender} = render(
-        <Popover content="Details" hasCloseButton={false} isOpen={false} />,
-      );
-      expect(warn).not.toHaveBeenCalled();
+    const {rerender} = render(
+      <Popover content="Details" hasCloseButton={false} isOpen={false} />,
+    );
+    rerender(
+      <Popover
+        content="Details"
+        hasCloseButton={false}
+        isOpen
+        label="Details"
+      />,
+    );
+    expect(warn).not.toHaveBeenCalled();
 
-      rerender(<Popover content="Details" hasCloseButton={false} isOpen />);
-      expect(warn).toHaveBeenCalledExactlyOnceWith(
-        expect.stringContaining('no accessible name'),
-      );
-    } finally {
-      warn.mockRestore();
-    }
-  });
-
-  it('does not warn when an open dialog is labelled', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      render(
-        <Popover
-          content="Details"
-          hasCloseButton={false}
-          isOpen
-          label="Details"
-        />,
-      );
-      expect(warn).not.toHaveBeenCalled();
-    } finally {
-      warn.mockRestore();
-    }
+    rerender(<Popover content="Details" hasCloseButton={false} isOpen />);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('no accessible name'),
+    );
+    warn.mockRestore();
   });
 
   it('preserves the surrounding public dialog context without a close action', () => {
@@ -1496,7 +1484,12 @@ describe('Popover accessible name', () => {
     }
     render(
       <DialogContext value={outer}>
-        <Popover content={<Probe />} hasCloseButton={false} isOpen />
+        <Popover
+          content={<Probe />}
+          hasCloseButton={false}
+          isOpen
+          label="Details"
+        />
       </DialogContext>,
     );
     expect(screen.getByText('outer')).toBeInTheDocument();

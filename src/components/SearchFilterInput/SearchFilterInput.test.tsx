@@ -1259,13 +1259,12 @@ describe('SearchFilterInput interactions', () => {
     value: {type: 'string', value: 'John'},
   } as const;
 
-  it('names the edit popover after the input', async () => {
+  it('names the edit popover', async () => {
     const user = userEvent.setup();
     render(
       <SearchFilterInput
         config={config}
         filters={[nameFilter]}
-        label="Filter people"
         onChange={() => {}}
       />,
     );
@@ -1273,7 +1272,7 @@ describe('SearchFilterInput interactions', () => {
     await user.click(screen.getByText(/Name/));
 
     expect(
-      screen.getByRole('dialog', {name: 'Filter people'}),
+      screen.getByRole('dialog', {name: 'Edit filter'}),
     ).toBeInTheDocument();
   });
 
