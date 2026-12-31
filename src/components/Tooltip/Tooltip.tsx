@@ -30,7 +30,9 @@ export interface TooltipProps {
    */
   content: ReactNode;
   /**
-   * Inline styles applied to the tooltip content area.
+   * Inline styles applied to the tooltip content area. Set `maxWidth` to change
+   * how wide the content can grow before it wraps, for example
+   * `contentStyle={{maxWidth: 480}}`.
    */
   contentStyle?: CSSProperties;
   /**

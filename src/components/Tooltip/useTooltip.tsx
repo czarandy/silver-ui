@@ -36,6 +36,10 @@ export interface UseTooltipOptions {
 }
 
 export interface TooltipRenderProps extends ContextRenderProps {
+  /**
+   * Inline styles applied to the tooltip content area. Set `maxWidth` to change
+   * how wide the content can grow before it wraps.
+   */
   contentStyle?: CSSProperties;
 }
 
@@ -65,7 +69,9 @@ export interface UseTooltipReturn {
    */
   ref: RefCallback<HTMLElement>;
   /**
-   * Renders the tooltip content into the layer.
+   * Renders the tooltip content into the layer. Pass `contentStyle` in the
+   * second argument to style the content area, for example
+   * `renderTooltip(content, {contentStyle: {maxWidth: 480}})`.
    */
   renderTooltip: (children: ReactNode, props?: TooltipRenderProps) => ReactNode;
 }
