@@ -1,6 +1,7 @@
 import {render, screen} from '@testing-library/react';
 import {Star} from 'lucide-react';
 import {describe, expect, it} from 'vitest';
+import {userEvent} from 'vitest/browser';
 import {ToggleButton} from 'components/ToggleButton/ToggleButton';
 
 describe('ToggleButton accessible name', () => {
@@ -27,5 +28,27 @@ describe('ToggleButton accessible name', () => {
 
     expect(button).toContainElement(label);
     expect(ancestors).not.toContain('contents');
+  });
+});
+
+describe('ToggleButton icon press target', () => {
+  // A click can swap or remove the icon, which would leave document listeners
+  // with a target that is no longer in the page (#1148).
+  it('targets the button when its icon is pressed', async () => {
+    let target: EventTarget | null = null;
+    document.addEventListener(
+      'click',
+      event => {
+        target = event.target;
+      },
+      {once: true},
+    );
+    render(<ToggleButton icon={Star} isIconOnly label="Star" />);
+
+    // Clicks the center of the button, which is where the icon is.
+    const button = screen.getByRole('button', {name: 'Star'});
+    await userEvent.click(button);
+
+    expect(target).toBe(button);
   });
 });

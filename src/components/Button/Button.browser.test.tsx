@@ -127,3 +127,25 @@ describe('Button accessible name', () => {
     expect(ancestors).not.toContain('contents');
   });
 });
+
+describe('Button icon press target', () => {
+  // A click can swap or remove the icon, which would leave document listeners
+  // with a target that is no longer in the page (#1148).
+  it('targets the button when its icon is pressed', async () => {
+    let target: EventTarget | null = null;
+    document.addEventListener(
+      'click',
+      event => {
+        target = event.target;
+      },
+      {once: true},
+    );
+    render(<Button icon={Home} isIconOnly label="Home" />);
+
+    // Clicks the center of the button, which is where the icon is.
+    const button = screen.getByRole('button', {name: 'Home'});
+    await userEvent.click(button);
+
+    expect(target).toBe(button);
+  });
+});

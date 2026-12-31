@@ -1,6 +1,8 @@
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {Home} from 'lucide-react';
 import {describe, expect, it} from 'vitest';
+import {userEvent as browserUserEvent} from 'vitest/browser';
 import {Card} from 'components/Card';
 import {Tab} from 'components/Tabs/Tab';
 import {TabMenu} from 'components/Tabs/TabMenu';
@@ -205,5 +207,33 @@ describe('Tabs edgeCompensation', () => {
     const heading = boxOf(screen.getByTestId('heading'));
     expect(boxOf(screen.getByRole('tablist')).left).toBeCloseTo(heading.left);
     expect(labelOf('Overview').left).toBeCloseTo(heading.left + TAB_INSET);
+  });
+});
+
+describe('Tab icon press target', () => {
+  // A click can swap or remove the icon, which would leave document listeners
+  // with a target that is no longer in the page (#1148).
+  it('targets the tab when its icon is pressed', async () => {
+    let target: EventTarget | null = null;
+    document.addEventListener(
+      'click',
+      event => {
+        target = event.target;
+      },
+      {once: true},
+    );
+    render(
+      <Tabs onChange={() => {}} value="home">
+        <Tab icon={Home} label="Home" value="home" />
+      </Tabs>,
+    );
+
+    // The icon starts after the tab's 12px of inline padding.
+    const tab = screen.getByRole('tab', {name: 'Home'});
+    await browserUserEvent.click(tab, {
+      position: {x: 20, y: tab.clientHeight / 2},
+    });
+
+    expect(target).toBe(tab);
   });
 });
