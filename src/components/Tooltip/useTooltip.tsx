@@ -99,7 +99,8 @@ export function useTooltip(options: UseTooltipOptions = {}): UseTooltipReturn {
     placement = 'above',
     alignment = 'center',
     delay = 200,
-    hideDelay = 0,
+    // Long enough to cross the gap between the trigger and the tooltip.
+    hideDelay = 100,
     focusTrigger = 'auto',
     isEnabled = true,
     isHiddenOnPress = true,
@@ -125,7 +126,7 @@ export function useTooltip(options: UseTooltipOptions = {}): UseTooltipReturn {
     onShow,
   });
 
-  const {interactionRef, layer, ref} = hoverLayer;
+  const {clearTimeouts, interactionRef, layer, ref, scheduleHide} = hoverLayer;
 
   useEffect(() => {
     if (!layer.isOpen) {
@@ -146,7 +147,16 @@ export function useTooltip(options: UseTooltipOptions = {}): UseTooltipReturn {
     (children: ReactNode, props?: TooltipRenderProps): ReactNode => {
       const renderPlacement = props?.placement ?? placement;
       return layer.render(
-        <div className={styles.tooltipContent} style={props?.contentStyle}>
+        // Hovering the tooltip itself keeps it open (WCAG 1.4.13). React fires
+        // `onMouseEnter` before the trigger's native `mouseleave`, which would
+        // then schedule the hide anyway; `mouseover` comes after it.
+        // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions
+        <div
+          className={styles.tooltipContent}
+          onMouseLeave={scheduleHide}
+          // eslint-disable-next-line jsx-a11y-x/mouse-events-have-key-events -- the tooltip is not focusable; focus on the trigger keeps it open
+          onMouseOver={clearTimeouts}
+          style={props?.contentStyle}>
           {children}
         </div>,
         {
@@ -162,7 +172,7 @@ export function useTooltip(options: UseTooltipOptions = {}): UseTooltipReturn {
         },
       );
     },
-    [alignment, layer, placement],
+    [alignment, clearTimeouts, layer, placement, scheduleHide],
   );
 
   return useMemo(
