@@ -507,3 +507,83 @@ describe('TimeInput picker', () => {
     },
   );
 });
+
+describe('TimeInput paste', () => {
+  it('sets the value from a pasted time', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Controlled onChange={onChange} />);
+    await user.click(screen.getByLabelText('Start'));
+    await user.paste('2:30 PM');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(T('14:30'));
+    expect(screen.getByLabelText('Start')).toHaveValue('14:30');
+  });
+
+  it.each(['2:30 PM EST', '9:00 AM - 5:00 PM', '2:30 PM,'])(
+    'ignores %j instead of saving a different time',
+    async text => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(<Controlled onChange={onChange} />);
+      const input = screen.getByLabelText('Start');
+      await user.click(input);
+      // Unlike browsers, user.paste() types the digits into a time input.
+      fireEvent.paste(input, {clipboardData: {getData: () => text}});
+      expect(onChange).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('Start')).toHaveValue('09:00');
+    },
+  );
+
+  it.each([
+    {expected: '14:30:15', hasSeconds: true},
+    {expected: '14:30:00', hasSeconds: false},
+  ])(
+    'reports $expected for 14:30:15 when hasSeconds is $hasSeconds',
+    async ({expected, hasSeconds}) => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <TimeInput
+          hasSeconds={hasSeconds}
+          label="Start"
+          onChange={onChange}
+          value={null}
+        />,
+      );
+      await user.click(screen.getByLabelText('Start'));
+      await user.paste('14:30:15');
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(T(expected));
+    },
+  );
+
+  it('only pastes into the focused field', async () => {
+    const user = userEvent.setup();
+    const onStartChange = vi.fn();
+    const onEndChange = vi.fn();
+    render(
+      <>
+        <TimeInput label="Start" onChange={onStartChange} value={null} />
+        <TimeInput label="End" onChange={onEndChange} value={null} />
+        <input aria-label="Notes" />
+      </>,
+    );
+    await user.click(screen.getByLabelText('End'));
+    await user.paste('14:30');
+    await user.click(screen.getByLabelText('Notes'));
+    await user.paste('15:30');
+    expect(onStartChange).not.toHaveBeenCalled();
+    expect(onEndChange).toHaveBeenCalledExactlyOnceWith(T('14:30'));
+    expect(screen.getByLabelText('Notes')).toHaveValue('15:30');
+  });
+
+  it('ignores a paste when read-only', () => {
+    const onChange = vi.fn();
+    render(
+      <TimeInput isReadOnly label="Start" onChange={onChange} value={null} />,
+    );
+    const input = screen.getByLabelText('Start');
+    input.focus();
+    fireEvent.paste(input, {clipboardData: {getData: () => '14:30'}});
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
