@@ -511,10 +511,38 @@ describe('NumberInput', () => {
     expect(screen.getByRole('spinbutton', {name: 'Count'})).toHaveValue('NaN');
   });
 
+  it.each([
+    {text: '1,500', value: 1500},
+    {text: '-12,500.25', value: -12500.25},
+    {text: '1,234,567', value: 1234567},
+  ])('reads the commas in "$text"', async ({text, value}) => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <ControlledSteppableNumberInput
+        initialValue={null}
+        onChange={onChange}
+      />,
+    );
+    const input = screen.getByRole('spinbutton', {name: 'Count'});
+
+    await user.type(input, text);
+    expect(input).toHaveValue(text);
+    expect(onChange).toHaveBeenLastCalledWith(value);
+
+    await user.tab();
+    expect(input).toHaveValue(String(value));
+    expect(input).not.toHaveAttribute('aria-invalid');
+  });
+
   describe('rejected entries', () => {
     it.each([
       {isIntegerOnly: false, message: 'Enter a number', text: '-'},
       {isIntegerOnly: false, message: 'Enter a number', text: 'abc'},
+      {isIntegerOnly: false, message: 'Enter a number', text: '1,5'},
+      {isIntegerOnly: false, message: 'Enter a number', text: '0,500'},
+      {isIntegerOnly: false, message: 'Enter a number', text: '1,5000'},
+      {isIntegerOnly: false, message: 'Enter a number', text: '1500,000'},
       {isIntegerOnly: true, message: 'Enter a whole number', text: '1.5'},
     ])(
       'keeps "$text" and shows "$message" once it is finished',

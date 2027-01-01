@@ -119,7 +119,7 @@ it.each([
     const save = screen.getByRole('button', {name: 'Save'});
     const {top} = save.getBoundingClientRect();
 
-    await userEvent.fill(screen.getByRole('spinbutton'), '1,500');
+    await userEvent.fill(screen.getByRole('spinbutton'), '15x');
     await userEvent.click(save);
 
     expect(onClick).toHaveBeenCalledExactlyOnceWith('unreadable', top);

@@ -173,6 +173,14 @@ export const RejectedEntry: Story = {
   render: args => <ControlledNumberInput {...args} />,
 };
 
+export const ThousandsCommas: Story = {
+  args: {
+    description: 'Type 1,500 and press Enter.',
+    label: 'Amount',
+  },
+  render: args => <ControlledNumberInput {...args} />,
+};
+
 export const MinMax: Story = {
   args: {label: 'Percentage', max: 100, min: 0, placeholder: '0–100'},
   render: args => <ControlledNumberInput {...args} />,
