@@ -32,24 +32,48 @@ it('flags an invalid entry when disabled partway through it', async () => {
 });
 
 // Real browser: the click is lost when the button moves between press and release.
-it('lets a press on a button below finish before showing an error', async () => {
-  const onClick = vi.fn();
-  render(
-    <>
-      <DateInput label="Due date" onChange={() => {}} value={null} />
-      <button onClick={onClick} type="button">
-        Save
-      </button>
-    </>,
-  );
-  const input = screen.getByRole('combobox', {name: 'Due date'});
+it.each([
+  {message: 'Enter a valid date', name: 'its own message'},
+  {appMessage: 'Pick a day', message: 'Pick a day', name: 'the app’s message'},
+])(
+  'reports an error before a press on a button below clicks, and shows $name after',
+  async ({appMessage, message}) => {
+    const onClick = vi.fn<(...args: unknown[]) => void>();
+    function Fixture(): React.JSX.Element {
+      const [error, setError] = useState<DateEntryError | null>(null);
+      return (
+        <>
+          <DateInput
+            label="Due date"
+            onChange={() => {}}
+            onEntryErrorChange={setError}
+            status={
+              error == null || appMessage == null
+                ? undefined
+                : {message: appMessage, type: 'error'}
+            }
+            value={null}
+          />
+          <button
+            onClick={() => onClick(error?.kind, screen.queryByText(message))}
+            type="button">
+            Save
+          </button>
+        </>
+      );
+    }
+    render(<Fixture />);
 
-  await userEvent.type(input, 'nope');
-  await userEvent.click(screen.getByRole('button', {name: 'Save'}));
+    await userEvent.type(
+      screen.getByRole('combobox', {name: 'Due date'}),
+      'nope',
+    );
+    await userEvent.click(screen.getByRole('button', {name: 'Save'}));
 
-  expect(onClick).toHaveBeenCalledOnce();
-  await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'));
-});
+    expect(onClick).toHaveBeenCalledExactlyOnceWith('unreadable', null);
+    expect(await screen.findByText(message)).toBeVisible();
+  },
+);
 
 // Real browser: Testing Library flushes effects before anything can observe
 // the message between them.

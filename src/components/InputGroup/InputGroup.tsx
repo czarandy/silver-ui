@@ -21,6 +21,7 @@ import {inputGroupRecipe} from 'components/InputGroup/InputGroup.recipe';
 import {InputGroupContext} from 'components/InputGroup/InputGroupContext';
 import {useResolvedSize} from 'internal/SizeContext';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+import {useHoldDuringPress} from 'internal/useHoldDuringPress';
 import {cx} from 'utils/cx';
 
 export type InputGroupProps = {
@@ -125,21 +126,25 @@ export function InputGroup({
   const [entryErrors, setEntryErrors] = useState<Record<string, string | null>>(
     {},
   );
-  const setEntryError = useCallback(
-    (inputID: string, message: string | null) =>
-      setEntryErrors(previous => ({...previous, [inputID]: message})),
-    [],
-  );
   const entryError = Object.values(entryErrors).find(
     message => message != null,
   );
   const hasErrorMessage =
     statusFromProps?.type === 'error' &&
     isNonEmptyReactNode(statusFromProps.message);
-  const status: InputStatus | undefined =
+  const [status, holdStatus] = useHoldDuringPress<InputStatus | undefined>(
     entryError != null && !hasErrorMessage
       ? {message: entryError, type: 'error'}
-      : statusFromProps;
+      : statusFromProps,
+  );
+  const setEntryError = useCallback(
+    (inputID: string, message: string | null) => {
+      // The error message moves what is below the group.
+      holdStatus();
+      setEntryErrors(previous => ({...previous, [inputID]: message}));
+    },
+    [holdStatus],
+  );
   // Without a status of its own, the group leaves the color to the input.
   const statusType = statusFromProps == null ? undefined : status?.type;
   const statusID = isNonEmptyReactNode(status?.message)

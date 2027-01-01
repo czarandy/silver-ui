@@ -37,8 +37,8 @@ import {
 } from 'internal/readOnlyInteraction';
 import {Temporal} from 'internal/temporal';
 import {roundTimeBound} from 'internal/time';
-import {useAfterPress} from 'internal/useAfterPress';
 import {useEntryError} from 'internal/useEntryError';
+import {useHoldDuringPress} from 'internal/useHoldDuringPress';
 import useLatest from 'internal/useLatest';
 import {cx} from 'utils/cx';
 
@@ -162,7 +162,8 @@ export type TimeInputProps = {
   /**
    * Called when a typed time is rejected (on blur or Enter), when the reason or
    * the time changes, and with `null` once there is no error. To show your own
-   * message, pass it as an `error` `status`.
+   * message, pass it as an `error` `status`. When a click causes the blur, this
+   * is called before the click, so a submit handler can check for an error.
    */
   onEntryErrorChange?: (error: TimeEntryError | null) => void;
   /**
@@ -368,10 +369,11 @@ export function TimeInput({
 
   const entryError =
     rejected?.isFinished === true ? getEntryError(rejected.time, bounds) : null;
-  const status: InputStatus | undefined =
+  const [status, holdStatus] = useHoldDuringPress<InputStatus | undefined>(
     entryError != null && statusFromProps?.type !== 'error'
       ? {message: getEntryErrorMessage(entryError, bounds), type: 'error'}
-      : statusFromProps;
+      : statusFromProps,
+  );
   const statusMessageID = getStatusMessageID(inputId, status);
   const describedBy = getDescribedBy(descriptionID, statusMessageID);
 
@@ -420,18 +422,15 @@ export function TimeInput({
     return () => document.removeEventListener('paste', handlePaste);
   }, [handleChangeRef, hasSeconds]);
 
-  const afterPress = useAfterPress();
   const finishEntry = (): void => {
+    const time = rejected?.time ?? null;
+    if (time == null && !isIncomplete()) {
+      setRejected(null);
+      return;
+    }
     // The error message moves what is below the field.
-    afterPress(() => {
-      if (isIncomplete()) {
-        setRejected({isFinished: true, time: null});
-      } else {
-        setRejected(current =>
-          current?.time == null ? null : {...current, isFinished: true},
-        );
-      }
-    });
+    holdStatus();
+    setRejected({isFinished: true, time});
   };
 
   const necessity = getNecessity(isOptional, isRequired);
