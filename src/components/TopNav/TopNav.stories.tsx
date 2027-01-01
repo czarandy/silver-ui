@@ -1,8 +1,10 @@
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {Bell, Home, Search, Settings} from 'lucide-react';
+import {Bell, ChevronDown, Home, Search, Settings} from 'lucide-react';
 import {Avatar} from 'components/Avatar';
 import {Badge} from 'components/Badge';
 import {Button} from 'components/Button';
+import {DropdownMenu} from 'components/DropdownMenu';
+import {Icon} from 'components/Icon';
 import {TopNav} from 'components/TopNav/TopNav';
 import {TopNavHeading} from 'components/TopNav/TopNavHeading';
 import {TopNavItem} from 'components/TopNav/TopNavItem';
@@ -128,6 +130,24 @@ export const ButtonItems: Story = {
         onClick={() => {
           // Action-only item (no href) renders as a button.
         }}
+      />
+    </TopNav>
+  ),
+};
+
+export const MenuItem: Story = {
+  render: args => (
+    <TopNav {...args} heading={<TopNavHeading heading="Silver UI" />}>
+      <TopNavItem href="/docs" isSelected label="Docs" />
+      <TopNavItem href="/components" label="Components" />
+      <DropdownMenu
+        items={[{label: 'Guides'}, {label: 'Changelog'}]}
+        trigger={props => (
+          <TopNavItem {...props} label="More">
+            More
+            <Icon color="inherit" icon={ChevronDown} size="sm" />
+          </TopNavItem>
+        )}
       />
     </TopNav>
   ),
