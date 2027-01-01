@@ -252,6 +252,9 @@ const styles = {
   }),
 } as const;
 
+// Only between groups of three digits, so "1,5" isn't read as 15.
+const THOUSANDS_PATTERN = /^[+-]?[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/;
+
 function parseNumberInput(
   input: string,
   options: {isIntegerOnly: boolean},
@@ -260,7 +263,9 @@ function parseNumberInput(
   if (trimmed === '' || trimmed === '-') {
     return null;
   }
-  const number = Number(trimmed);
+  const number = Number(
+    THOUSANDS_PATTERN.test(trimmed) ? trimmed.replaceAll(',', '') : trimmed,
+  );
   if (!Number.isFinite(number)) {
     return null;
   }
@@ -370,7 +375,8 @@ function getSteppedValue({
 }
 
 /**
- * Numeric input field with optional min/max bounds and step control.
+ * Numeric input field with optional min/max bounds and step control. Typed
+ * numbers can have commas between thousands, such as "1,500".
  */
 export function NumberInput({
   label,
