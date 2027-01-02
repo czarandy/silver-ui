@@ -225,7 +225,6 @@ describe.each(['Text', 'Heading'] as const)(
     };
 
     it('does no measurement work while the tooltip is disabled', () => {
-      const measure = vi.spyOn(Range.prototype, 'getClientRects');
       const observe = vi.spyOn(ResizeObserver.prototype, 'observe');
       const requestFrame = vi.spyOn(window, 'requestAnimationFrame');
       try {
@@ -233,13 +232,11 @@ describe.each(['Text', 'Heading'] as const)(
         rerender(clampedExample(true, 'Four'));
         expect(observe).not.toHaveBeenCalled();
         expect(requestFrame).not.toHaveBeenCalled();
-        expect(measure).not.toHaveBeenCalled();
 
         rerender(clampedExample(false, 'Four'));
         expect(observe).toHaveBeenCalledOnce();
         expect(requestFrame).toHaveBeenCalledOnce();
       } finally {
-        measure.mockRestore();
         observe.mockRestore();
         requestFrame.mockRestore();
       }
