@@ -188,4 +188,23 @@ describe('Heading', () => {
     );
     expect(screen.getByTestId('heading')).toHaveAttribute('id', 'my-heading');
   });
+
+  it('applies wordBreak without truncation', () => {
+    render(
+      <>
+        <Heading data-testid="break-word" level={2} wordBreak="break-word">
+          https://example.com/an/extremely/long/unbroken/path
+        </Heading>
+        <Heading data-testid="break-all" level={2} wordBreak="break-all">
+          unbroken-token
+        </Heading>
+      </>,
+    );
+
+    expect(screen.getByTestId('break-word')).toHaveClass(
+      'silver-wb_normal',
+      'silver-ov-wrap_break-word',
+    );
+    expect(screen.getByTestId('break-all')).toHaveClass('silver-wb_break-all');
+  });
 });
