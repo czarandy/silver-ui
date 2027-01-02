@@ -16,6 +16,7 @@ import {Button, type ButtonProps, type ButtonSize} from 'components/Button';
 import {DropdownMenuContext} from 'components/DropdownMenu/DropdownMenuContext';
 import {menuListRecipe} from 'components/DropdownMenu/menuList.recipe';
 import {
+  formatMenuMaxHeight,
   formatMenuWidth,
   getInitialMenuItem,
   guardMenuClick,
@@ -29,6 +30,7 @@ import {useControlledPopover} from 'components/Popover/useControlledPopover';
 import useMergeRefs from 'hooks/useMergeRefs';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 import {layerPlacementGapRecipe} from 'internal/layerPlacementGap.recipe';
+import type {SizeValue} from 'internal/toPixelSize';
 import type {LayerAlignment, LayerPlacement} from 'internal/useLayer';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
@@ -130,6 +132,12 @@ export interface DropdownMenuProps {
    */
   items?: ReadonlyArray<DropdownMenuOption>;
   /**
+   * Maximum height of the menu before its items scroll. The menu never grows
+   * taller than the viewport.
+   * @default 320
+   */
+  maxHeight?: SizeValue;
+  /**
    * Width of the menu surface.
    */
   menuWidth?: number | string;
@@ -191,6 +199,7 @@ export function DropdownMenu({
   hasChevron = true,
   isMenuOpen,
   items,
+  maxHeight,
   menuWidth,
   offsetX,
   offsetY,
@@ -318,6 +327,7 @@ export function DropdownMenu({
               onClickCapture={guardMenuClick}
               onKeyDown={handleMenuKeyDown}
               ref={menuRef}
+              style={{maxHeight: formatMenuMaxHeight(maxHeight)}}
               tabIndex={-1}>
               {menuNode}
             </div>

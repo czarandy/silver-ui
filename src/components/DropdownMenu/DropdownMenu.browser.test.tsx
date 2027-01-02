@@ -28,8 +28,15 @@ async function click(
 
 async function openWithKeyboard(
   items: ReadonlyArray<DropdownMenuOption>,
+  maxHeight?: number | string,
 ): Promise<void> {
-  render(<DropdownMenu button={{label: 'Actions'}} items={items} />);
+  render(
+    <DropdownMenu
+      button={{label: 'Actions'}}
+      items={items}
+      maxHeight={maxHeight}
+    />,
+  );
   screen.getByRole('button', {name: 'Actions'}).focus();
   await press('{Enter}');
   await screen.findByRole('menu');
@@ -373,4 +380,36 @@ it('leaves the item above clickable while an item tooltip is open', async () => 
   await click(screen.getByRole('menuitem', {name: 'Copy'}), {timeout: 2000});
 
   expect(onClick).toHaveBeenCalledTimes(1);
+});
+
+describe('maxHeight', () => {
+  const manyItems = Array.from({length: 60}, (_, index) => ({
+    label: `Item ${index + 1}`,
+  }));
+
+  it.each<[number | string | undefined, number]>([
+    [undefined, 320],
+    [200, 200],
+    ['25rem', 400],
+  ])('caps the list for %s at %ipx', async (maxHeight, expected) => {
+    await openWithKeyboard(manyItems, maxHeight);
+
+    // `clientHeight` leaves out the surface border.
+    expect(screen.getByRole('menu').clientHeight).toBe(expected);
+  });
+
+  it('keeps a menu taller than the viewport inside it', async () => {
+    await openWithKeyboard(manyItems, 5000);
+
+    const box = screen.getByRole('menu').getBoundingClientRect();
+    expect(box.height).toBeGreaterThan(320);
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+    await press('{End}');
+    const lastItem = screen.getByRole('menuitem', {name: 'Item 60'});
+    expect(lastItem).toHaveFocus();
+    expect(lastItem.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      box.bottom,
+    );
+  });
 });

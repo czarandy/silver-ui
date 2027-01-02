@@ -239,6 +239,30 @@ export const WithDisabledItems: Story = {
   ),
 };
 
+export const MaxHeight: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          '`maxHeight` raises or lowers the height at which a long menu starts to scroll. The menu never grows taller than the viewport.',
+      },
+    },
+  },
+  render: (): React.JSX.Element => (
+    <ContextMenu
+      items={Array.from({length: 20}, (_, index) => ({
+        label: `Version ${20 - index}`,
+      }))}
+      maxHeight={480}>
+      <div className={styles.target}>
+        <Text as="span" type="body">
+          Right-click for a tall menu
+        </Text>
+      </div>
+    </ContextMenu>
+  ),
+};
+
 export const Disabled: Story = {
   render: (): React.JSX.Element => (
     <ContextMenu
