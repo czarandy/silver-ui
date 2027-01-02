@@ -263,7 +263,6 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   const [highlightedID, setHighlightedID] = useState<string | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const selectingRef = useRef(false);
-  const wasFocusedOnPressRef = useRef(false);
 
   const {
     cancel,
@@ -541,15 +540,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
           });
         }}
         onChange={event => updateQuery(event.target.value)}
-        onClick={() => {
-          onClick?.();
-          // Focusing opens the menu, so only a press on an input that already
-          // had focus needs to. Leave an open or loading menu alone.
-          if (wasFocusedOnPressRef.current && !isOpen && !isLoading) {
-            openForQuery();
-          }
-          wasFocusedOnPressRef.current = false;
-        }}
+        onClick={onClick}
         onFocus={() => {
           if (!selectingRef.current) {
             openForQuery();
@@ -642,13 +633,19 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
             }
           }
         }}
-        onPointerDown={event => {
-          if (isReadOnly) {
-            preventReadOnlyInteraction(event);
+        onMouseDown={event => {
+          // Focusing opens the menu, so only a press on an input that already
+          // has focus needs to. Leave an open or loading menu alone.
+          if (
+            event.button === 0 &&
+            document.activeElement === event.currentTarget &&
+            !isOpen &&
+            !isLoading
+          ) {
+            openForQuery();
           }
-          wasFocusedOnPressRef.current =
-            document.activeElement === event.currentTarget;
         }}
+        onPointerDown={isReadOnly ? preventReadOnlyInteraction : undefined}
         placeholder={placeholder}
         readOnly={isEntryDisabled}
         ref={mergedRef}

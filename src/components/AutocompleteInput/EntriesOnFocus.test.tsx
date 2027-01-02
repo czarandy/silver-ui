@@ -148,6 +148,9 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       expect(input).toHaveFocus();
       expect(input).toHaveAttribute('aria-expanded', 'false');
 
+      await user.pointer({keys: '[MouseRight]', target: input});
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+
       await user.click(input);
 
       expect(input).toHaveAttribute('aria-expanded', 'true');
