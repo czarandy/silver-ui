@@ -222,6 +222,65 @@ describe('Slider', () => {
     );
   });
 
+  it('describes a required thumb as required, before the description', () => {
+    render(
+      <Slider
+        description="Adjust the volume level"
+        isRequired
+        label="Volume"
+        onChange={noop}
+        value={50}
+        valueDisplay="none"
+      />,
+    );
+
+    const slider = screen.getByRole('slider', {name: 'Volume'});
+    expect(slider).toHaveAccessibleDescription(
+      'Required Adjust the volume level',
+    );
+  });
+
+  it('describes both range thumbs as required when the label is hidden', () => {
+    render(
+      <Slider
+        isLabelHidden
+        isRequired
+        label="Price"
+        onChange={noop}
+        value={[20, 80]}
+        valueDisplay="none"
+      />,
+    );
+
+    const thumbs = screen.getAllByRole('slider');
+    expect(thumbs).toHaveLength(2);
+    for (const thumb of thumbs) {
+      expect(thumb).toHaveAccessibleDescription('Required');
+    }
+  });
+
+  it('describes an optional thumb as optional', () => {
+    render(
+      <Slider
+        isOptional
+        label="Volume"
+        onChange={noop}
+        value={50}
+        valueDisplay="none"
+      />,
+    );
+
+    expect(screen.getByRole('slider')).toHaveAccessibleDescription('Optional');
+  });
+
+  it('has no thumb description without necessity, description, or status', () => {
+    render(
+      <Slider label="Volume" onChange={noop} value={50} valueDisplay="none" />,
+    );
+
+    expect(screen.getByRole('slider')).not.toHaveAttribute('aria-describedby');
+  });
+
   it('does not reference a missing description element when the description is empty', () => {
     render(
       <Slider description="" label="Volume" onChange={noop} value={[20, 80]} />,

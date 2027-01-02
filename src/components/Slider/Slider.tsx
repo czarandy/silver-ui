@@ -18,6 +18,7 @@ import {
   type FieldNecessity,
   type InputStatus,
 } from 'components/Field';
+import {getDescribedBy} from 'components/Field/inputUtils';
 import {useFieldset} from 'components/Fieldset';
 import {sliderRecipe} from 'components/Slider/Slider.recipe';
 import {Tooltip} from 'components/Tooltip';
@@ -267,8 +268,17 @@ export function Slider({
   const statusMessageID = isNonEmptyReactNode(status?.message)
     ? `${inputId}-status`
     : undefined;
-  const ariaDescribedBy =
-    [descriptionID, statusMessageID].filter(Boolean).join(' ') || undefined;
+  // `aria-required` is not supported on `role="slider"`, so the thumb is
+  // described by the indicator that Field renders in the label.
+  const necessityID =
+    isOptional === true || isRequired === true
+      ? `${inputId}-necessity`
+      : undefined;
+  const ariaDescribedBy = getDescribedBy(
+    necessityID,
+    descriptionID,
+    statusMessageID,
+  );
 
   useEffect(() => {
     pendingValuesRef.current = values;

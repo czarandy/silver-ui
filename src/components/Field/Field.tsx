@@ -216,6 +216,7 @@ export function Field({
         {label}
       </Text>
       <NecessityIndicator
+        id={`${inputId}-necessity`}
         isOptional={isOptional}
         isRequired={isRequired}
         size="xs"
