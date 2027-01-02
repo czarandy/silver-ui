@@ -94,6 +94,7 @@ export function CheckboxGroupItem({
 
   return (
     <CheckboxInput
+      align={context.align}
       aria-label={ariaLabel}
       className={className}
       data-testid={dataTestId}

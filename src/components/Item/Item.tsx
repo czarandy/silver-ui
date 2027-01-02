@@ -32,12 +32,16 @@ const SELECTABLE_ROLES = new Set([
   'treeitem',
 ]);
 
-export type ItemAlign = 'center' | 'start';
+export type ItemAlign = 'center' | 'start' | 'first-line';
 export type ItemElement = 'div' | 'li' | 'span';
 
 export interface ItemProps {
   /**
-   * Vertical alignment of the start and end content slots.
+   * Vertical alignment of the content slots. `'first-line'` centers each slot
+   * on the first line of the label; use it for slots smaller than a line of
+   * text, such as status dots and icons. `'start'` pins each slot to the top of
+   * the row; use it for taller slots, such as avatars and images.
+   * `'first-line'` assumes the label starts with text in the default size.
    * @default 'center'
    */
   align?: ItemAlign;
@@ -378,7 +382,13 @@ export function Item({
       ref={ref as Ref<never>}
       role={role}
       style={rootStyle}>
-      {leadingContent}
+      {/* Wrapped only when needed: list markers align themselves to the label's
+      baseline, which works only as direct children of the root. */}
+      {align === 'first-line' && isNonEmptyReactNode(leadingContent) ? (
+        <span className={classes.leadingContent}>{leadingContent}</span>
+      ) : (
+        leadingContent
+      )}
       {content}
       {hasHoistedEndContent ? endContentSlot : null}
       {isNonEmptyReactNode(trailingContent) ? (

@@ -277,4 +277,21 @@ describe('CheckboxGroup', () => {
       'email',
     );
   });
+
+  it('passes align on to its items', () => {
+    render(
+      <CheckboxGroup
+        align="first-line"
+        label="Notification channels"
+        onChange={() => {}}
+        value={[]}>
+        <CheckboxGroupItem label="Email" value="email" />
+      </CheckboxGroup>,
+    );
+
+    expect(
+      // eslint-disable-next-line testing-library/no-node-access -- the row that lays out the checkbox has no role
+      screen.getByRole('checkbox').closest('[data-item-root]'),
+    ).toHaveClass('silver-ai_baseline');
+  });
 });

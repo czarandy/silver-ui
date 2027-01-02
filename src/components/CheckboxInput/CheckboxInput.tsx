@@ -17,7 +17,7 @@ import {getDescribedBy, getStatusMessageID} from 'components/Field/inputUtils';
 import {useFieldset} from 'components/Fieldset';
 import {Icon, type IconComponent} from 'components/Icon';
 import {InfoTip} from 'components/InfoTip';
-import {Item} from 'components/Item';
+import {Item, type ItemAlign} from 'components/Item';
 import {Spinner} from 'components/Spinner';
 import {VisuallyHidden} from 'components/VisuallyHidden';
 import useMergeRefs from 'hooks/useMergeRefs';
@@ -33,6 +33,12 @@ export type CheckboxInputSize = 'sm' | 'md' | 'lg';
 export type CheckboxInputValue = boolean | 'indeterminate';
 
 export type CheckboxInputProps = {
+  /**
+   * Vertical alignment of the checkbox and the start and end content.
+   * `'first-line'` centers them on the first line of the label.
+   * @default 'center'
+   */
+  align?: ItemAlign;
   /**
    * Accessible name applied to the checkbox input, overriding the label text.
    * Use when a rich label has no useful text. Include any visible label wording.
@@ -156,6 +162,7 @@ export type CheckboxInputProps = {
  * A checkbox input with label, description, and validation support.
  */
 export function CheckboxInput({
+  align = 'center',
   'aria-label': ariaLabel,
   label,
   value,
@@ -206,6 +213,7 @@ export function CheckboxInput({
     !isNonEmptyReactNode(startContent) &&
     !isNonEmptyReactNode(endContent);
   const classes = checkboxInputRecipe({
+    align,
     size,
     mark: isIndeterminate ? 'indeterminate' : isChecked ? 'check' : 'none',
     isDisabled,
@@ -318,7 +326,7 @@ export function CheckboxInput({
       <label className={classes.label} htmlFor={inputId}>
         {labelContent}
       </label>
-      <InfoTip content={labelTooltip} />
+      <InfoTip className={classes.labelTooltip} content={labelTooltip} />
     </span>
   ) : (
     <label className={classes.label} htmlFor={inputId}>
@@ -332,6 +340,7 @@ export function CheckboxInput({
 
   const item = (
     <Item
+      align={align}
       className={classes.item}
       description={
         isNonEmptyReactNode(description) ? (

@@ -86,6 +86,7 @@ export function RadioGroupItem({
   const isChecked = context.value === value;
   const size = context.size;
   const classes = radioGroupItemRecipe({
+    align: context.align,
     size,
     isChecked,
     isDisabled,
@@ -142,6 +143,7 @@ export function RadioGroupItem({
 
   return (
     <Item
+      align={context.align}
       className={className}
       data-testid={dataTestId}
       description={

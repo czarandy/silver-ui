@@ -17,6 +17,7 @@ import {
 } from 'components/Field';
 import {getDescribedBy, getStatusMessageID} from 'components/Field/inputUtils';
 import {useFieldset} from 'components/Fieldset';
+import type {ItemAlign} from 'components/Item';
 import {radioGroupRecipe} from 'components/RadioGroup/RadioGroup.recipe';
 import {
   RadioGroupContext,
@@ -28,6 +29,12 @@ import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 export type {RadioGroupOrientation} from 'components/RadioGroup/RadioGroupContext';
 
 export type RadioGroupProps = {
+  /**
+   * Vertical alignment of each item's radio and start and end content.
+   * `'first-line'` centers them on the first line of the item's label.
+   * @default 'center'
+   */
+  align?: ItemAlign;
   /**
    * Radio list items to render.
    */
@@ -116,6 +123,7 @@ export type RadioGroupProps = {
  * A controlled radio group for single-value selection.
  */
 export function RadioGroup({
+  align = 'center',
   children,
   className,
   'data-testid': dataTestId,
@@ -152,6 +160,7 @@ export function RadioGroup({
     !isDisabled && (isReadOnlyFromProps || fieldset?.isReadOnly === true);
   const contextValue = useMemo(
     () => ({
+      align,
       isDisabled,
       isReadOnly,
       isRequired,
@@ -166,6 +175,7 @@ export function RadioGroup({
       value,
     }),
     [
+      align,
       htmlName,
       isDisabled,
       isReadOnly,

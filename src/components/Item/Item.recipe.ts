@@ -15,9 +15,26 @@ const paddingVariants = {
   10: {root: {p: '10'}},
 } as const satisfies Record<SpacingToken, {root: {p: string}}>;
 
+// Gives a slot the label's baseline: an invisible space in the label's
+// typography, centered in the slot like the slot's content. Baseline-aligning
+// the slot with the label then puts the slot's center level with the center of
+// the label's first line, and a slot taller than that line moves the text down.
+// It is a space because an accessible name trims it, unlike a zero-width space.
+const firstLineStrut = {
+  _before: {
+    content: '" "',
+    whiteSpace: 'pre',
+    w: '0',
+    fontFamily: 'body',
+    fontSize: 'md',
+    lineHeight: 'normal',
+  },
+} as const;
+
 export const itemRecipe = sva({
   slots: [
     'root',
+    'leadingContent',
     'interactiveContent',
     'content',
     'textContent',
@@ -36,6 +53,11 @@ export const itemRecipe = sva({
       gap: '2',
       textAlign: 'start',
       borderRadius: 'md',
+    },
+    leadingContent: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      flexShrink: 0,
     },
     interactiveContent: {
       cursor: 'inherit',
@@ -92,7 +114,23 @@ export const itemRecipe = sva({
     padding: paddingVariants,
     align: {
       center: {},
-      start: {root: {alignItems: 'flex-start'}},
+      start: {
+        root: {alignItems: 'flex-start'},
+        interactiveContent: {alignItems: 'flex-start'},
+        content: {alignItems: 'flex-start'},
+        labelRow: {alignItems: 'flex-start'},
+      },
+      'first-line': {
+        root: {alignItems: 'baseline'},
+        interactiveContent: {alignItems: 'baseline'},
+        content: {alignItems: 'baseline'},
+        labelRow: {alignItems: 'baseline'},
+        leadingContent: firstLineStrut,
+        startContent: {alignItems: 'center', ...firstLineStrut},
+        endContent: firstLineStrut,
+        endContentInline: firstLineStrut,
+        trailingContent: firstLineStrut,
+      },
     },
     isInteractive: {
       true: {

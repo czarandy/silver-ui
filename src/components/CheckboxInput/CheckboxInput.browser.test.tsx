@@ -1,4 +1,5 @@
 import {act, render, screen} from '@testing-library/react';
+import {Bell, type LucideProps} from 'lucide-react';
 import {useState} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {userEvent} from 'vitest/browser';
@@ -7,6 +8,7 @@ import {
   type CheckboxInputProps,
   type CheckboxInputValue,
 } from 'components/CheckboxInput/CheckboxInput';
+import {firstLineCenter, verticalCenter} from 'internal/testHelpers';
 
 function Example(props: CheckboxInputProps): React.JSX.Element {
   const [value, setValue] = useState(props.value);
@@ -130,4 +132,41 @@ describe('CheckboxInput hit area', () => {
     await expect.element(input).toBeChecked();
     expect(onChange).toHaveBeenCalledWith(true, expect.anything());
   });
+});
+
+function TestIcon(props: LucideProps): React.JSX.Element {
+  return <Bell {...props} data-testid="icon" />;
+}
+
+describe('CheckboxInput align="first-line"', () => {
+  it.each([false, true])(
+    'levels the control, icon, and info button with a wrapping label (icon: %s)',
+    hasIcon => {
+      const text = 'A label long enough to wrap over several lines';
+      render(
+        <div style={{width: 200}}>
+          <CheckboxInput
+            align="first-line"
+            description="Description"
+            label={<span>{text}</span>}
+            labelIcon={hasIcon ? TestIcon : undefined}
+            labelTooltip="Help"
+            onChange={() => {}}
+            value={false}
+          />
+        </div>,
+      );
+      const label = screen.getByText(text);
+      expect(label.getBoundingClientRect().height).toBeGreaterThan(40);
+      const control = verticalCenter(screen.getByRole('checkbox'));
+      const line = firstLineCenter(label);
+      expect(Math.abs(control - line)).toBeLessThanOrEqual(1);
+      for (const element of [
+        screen.getByRole('button', {name: 'More information'}),
+        ...screen.queryAllByTestId('icon'),
+      ]) {
+        expect(Math.abs(verticalCenter(element) - line)).toBeLessThanOrEqual(1);
+      }
+    },
+  );
 });

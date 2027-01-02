@@ -12,6 +12,7 @@ export const checkboxInputRecipe = sva({
     'box',
     'icon',
     'labelGroup',
+    'labelTooltip',
     'label',
   ],
   base: {
@@ -75,6 +76,33 @@ export const checkboxInputRecipe = sva({
     },
   },
   variants: {
+    // The strut gives the label its first line's baseline even when it starts
+    // with an icon. Icons fill the line instead of sitting on the baseline.
+    align: {
+      center: {},
+      start: {},
+      'first-line': {
+        label: {
+          alignItems: 'baseline',
+          _before: {content: '" "', whiteSpace: 'pre', w: '0'},
+          '& > svg': {alignSelf: 'flex-start', minH: '1lh'},
+        },
+        labelGroup: {alignItems: 'baseline'},
+        // Centers the button on the line the same way. The negative margin
+        // keeps the strut from making the button taller than its icon.
+        labelTooltip: {
+          _before: {
+            content: '" "',
+            whiteSpace: 'pre',
+            w: '0',
+            my: '-2',
+            fontFamily: 'body',
+            fontSize: 'md',
+            lineHeight: 'normal',
+          },
+        },
+      },
+    },
     size: {
       sm: {box: {w: '4.5', h: '4.5'}},
       md: {box: {w: '5.5', h: '5.5'}},
@@ -118,6 +146,7 @@ export const checkboxInputRecipe = sva({
     },
   },
   defaultVariants: {
+    align: 'center',
     size: 'md',
     mark: 'none',
     isDisabled: false,

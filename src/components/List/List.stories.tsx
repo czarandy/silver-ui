@@ -8,7 +8,9 @@ import {Icon} from 'components/Icon';
 import {List} from 'components/List/List';
 import {ListItem} from 'components/List/ListItem';
 import {VStack} from 'components/Stack';
+import {StatusDot} from 'components/StatusDot';
 import {Text} from 'components/Text';
+import {Timestamp} from 'components/Timestamp';
 
 const meta: Meta<typeof List> = {
   title: 'Components/List',
@@ -219,6 +221,32 @@ export const LongContent: Story = {
         <ListItem
           description="Another long description to show consistent behavior"
           label="Medium length label for comparison"
+        />
+      </List>
+    </div>
+  ),
+};
+
+/**
+ * `align="first-line"` keeps the status dot and time level with the first line
+ * of a wrapping label.
+ */
+export const AlignFirstLine: Story = {
+  render: () => (
+    <div style={{maxWidth: 400}}>
+      <List hasDividers>
+        <ListItem
+          align="first-line"
+          endContent={<Timestamp format="time" value="2026-08-05T14:30:00Z" />}
+          label="Quarterly report export finished with warnings that need a review"
+          labelLines={0}
+          startContent={<StatusDot color="warning" label="Warning" size="sm" />}
+        />
+        <ListItem
+          align="first-line"
+          endContent={<Timestamp format="time" value="2026-08-05T09:15:00Z" />}
+          label="Backup complete"
+          startContent={<StatusDot label="Success" size="sm" />}
         />
       </List>
     </div>

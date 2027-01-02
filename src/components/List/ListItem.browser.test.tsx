@@ -4,6 +4,7 @@ import {userEvent} from 'vitest/browser';
 import {Button} from 'components/Button';
 import {List} from 'components/List/List';
 import {ListItem} from 'components/List/ListItem';
+import {firstLineCenter, verticalCenter} from 'internal/testHelpers';
 
 // Real-layout tests for the end content. jsdom has no layout, so it cannot
 // show whether the end content fits beside the label or moves under it.
@@ -98,6 +99,39 @@ describe('ListItem keyboard focus', () => {
       expect(endAction).toHaveFocus();
       expect(getComputedStyle(endAction).outlineStyle).toBe('solid');
       expect(getComputedStyle(row).outlineStyle).toBe('none');
+    },
+  );
+});
+
+describe('ListItem align="first-line"', () => {
+  it.each(['none', 'disc', 'decimal'] as const)(
+    'levels slots with the first line of a wrapping label in a %s list',
+    listStyle => {
+      render(
+        <div style={{width: 300}}>
+          <List listStyle={listStyle}>
+            <ListItem
+              align="first-line"
+              endContent={
+                <span data-testid="end" style={{width: 8, height: 8}} />
+              }
+              label={LABEL}
+              labelLines={0}
+              startContent={
+                <span data-testid="start" style={{width: 8, height: 8}} />
+              }
+            />
+          </List>
+        </div>,
+      );
+
+      const label = screen.getByText(LABEL);
+      expect(boxOf(label).height).toBeGreaterThan(40);
+      const line = firstLineCenter(label);
+      for (const name of ['start', 'end']) {
+        const center = verticalCenter(screen.getByTestId(name));
+        expect(Math.abs(center - line)).toBeLessThanOrEqual(1);
+      }
     },
   );
 });

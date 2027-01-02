@@ -9,8 +9,14 @@ import {
 } from 'lucide-react';
 import {Badge} from 'components/Badge';
 import {Button} from 'components/Button';
+import {Card} from 'components/Card';
+import {Grid} from 'components/Grid';
 import {Icon} from 'components/Icon';
-import {Item} from 'components/Item/Item';
+import {Item, type ItemAlign, type ItemProps} from 'components/Item/Item';
+import {HStack, VStack} from 'components/Stack';
+import {StatusDot} from 'components/StatusDot';
+import {Text} from 'components/Text';
+import {Timestamp} from 'components/Timestamp';
 
 const meta: Meta<typeof Item> = {
   title: 'Components/Item',
@@ -20,7 +26,10 @@ const meta: Meta<typeof Item> = {
     label: 'Item label',
   },
   argTypes: {
-    align: {control: {type: 'select'}, options: ['center', 'start']},
+    align: {
+      control: {type: 'select'},
+      options: ['center', 'start', 'first-line'],
+    },
     isDisabled: {control: 'boolean'},
     isHighlighted: {control: 'boolean'},
     isSelected: {control: 'boolean'},
@@ -102,14 +111,96 @@ export const LinkItem: Story = {
   },
 };
 
-export const AlignStart: Story = {
-  args: {
-    align: 'start',
-    description:
-      'A longer description wraps across multiple lines so the icon remains aligned to the start of the text block.',
-    label: 'Multi-line item with start alignment',
-    startContent: <Badge label="NEW" />,
+const alignmentExamples: {
+  heading: string;
+  items: (ItemProps & {label: string})[];
+  recommended: ItemAlign;
+}[] = [
+  {
+    heading: 'Small slots: use first-line',
+    recommended: 'first-line',
+    items: [
+      {
+        endContent: <Timestamp format="time" value="2026-08-05T14:30:00Z" />,
+        label: 'Report export finished with warnings that need a review',
+        startContent: <StatusDot color="warning" label="Warning" size="sm" />,
+      },
+    ],
   },
+  {
+    heading: 'Tall slots: use start',
+    recommended: 'start',
+    items: [
+      {
+        description: 'Three nights in a cabin beside the lake',
+        label: 'Lakeside cabin',
+        startContent: (
+          <div
+            style={{
+              background: 'linear-gradient(#7dd3fc 55%, #15803d 55%)',
+              borderRadius: 8,
+              height: 96,
+              width: 96,
+            }}
+          />
+        ),
+      },
+      {
+        description: 'Breakfast and late checkout included',
+        endContent: (
+          <VStack align="end">
+            <Text weight="semibold">$420</Text>
+            <Text type="supporting">per night</Text>
+            <Text type="supporting">3 nights</Text>
+          </VStack>
+        ),
+        label: 'Garden suite',
+      },
+    ],
+  },
+];
+
+/**
+ * Use `align="first-line"` for slots smaller than a line of text, such as
+ * status dots, icons, and timestamps. It keeps them level with the label's
+ * first line.
+ *
+ * Use `align="start"` for slots taller than a line, such as avatars, images,
+ * and stacked text. It lines up the top of the slot with the top of the label,
+ * where `first-line` would push the label down to the middle of the slot.
+ */
+export const Alignment: Story = {
+  render: () => (
+    <VStack gap={8}>
+      {alignmentExamples.map(({heading, items, recommended}) => (
+        <VStack gap={3} key={heading}>
+          <Text weight="semibold">{heading}</Text>
+          <Grid columns={2} gap={4}>
+            {(['first-line', 'start'] as const).map(align => (
+              <VStack gap={2} key={align}>
+                <HStack align="center" gap={2} style={{minHeight: 24}}>
+                  <Text type="code">{align}</Text>
+                  {align === recommended ? (
+                    <Badge color="success" label="Recommended" />
+                  ) : null}
+                </HStack>
+                {items.map(item => (
+                  <Card key={item.label} padding={0}>
+                    <Item
+                      {...item}
+                      align={align}
+                      descriptionLines={2}
+                      labelLines={0}
+                    />
+                  </Card>
+                ))}
+              </VStack>
+            ))}
+          </Grid>
+        </VStack>
+      ))}
+    </VStack>
+  ),
 };
 
 export const Truncation: Story = {

@@ -7,12 +7,18 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import {Item} from 'components/Item';
+import {Item, type ItemAlign} from 'components/Item';
 import {listItemRecipe} from 'components/List/List.recipe';
 import {ListContext, type ListStyle} from 'components/List/ListContext';
 import {cx} from 'utils/cx';
 
 export interface ListItemProps {
+  /**
+   * Vertical alignment of the start and end content. `'first-line'` centers
+   * them on the first line of the label.
+   * @default 'center'
+   */
+  align?: ItemAlign;
   /**
    * Additional CSS class names applied to the list item.
    */
@@ -121,6 +127,7 @@ function Marker({
  * Structured list item built on the shared `Item` primitive.
  */
 export function ListItem({
+  align = 'center',
   className,
   'data-testid': dataTestId,
   description,
@@ -147,6 +154,7 @@ export function ListItem({
 
   return (
     <Item
+      align={align}
       as="li"
       className={cx(classes.item, className)}
       data-testid={dataTestId}
