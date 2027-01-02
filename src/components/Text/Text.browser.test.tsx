@@ -202,34 +202,65 @@ describe('Text multiline truncation', () => {
 describe.each(['Text', 'Heading'] as const)(
   '%s truncation with stable refs',
   kind => {
-    it('skips range measurement when the tooltip is disabled', async () => {
+    const clampedExample = (off: boolean, lastLine: string) => {
+      const truncateTooltip = off ? false : undefined;
+      const lines = (
+        <>
+          One
+          <br />
+          Two
+          <br />
+          {lastLine}
+        </>
+      );
+      return kind === 'Text' ? (
+        <Text maxLines={2} truncateTooltip={truncateTooltip}>
+          {lines}
+        </Text>
+      ) : (
+        <Heading level={2} maxLines={2} truncateTooltip={truncateTooltip}>
+          {lines}
+        </Heading>
+      );
+    };
+
+    it('does no measurement work while the tooltip is disabled', () => {
       const measure = vi.spyOn(Range.prototype, 'getClientRects');
+      const observe = vi.spyOn(ResizeObserver.prototype, 'observe');
+      const requestFrame = vi.spyOn(window, 'requestAnimationFrame');
       try {
-        const lines = (
-          <>
-            One
-            <br />
-            Two
-            <br />
-            Three
-          </>
-        );
-        render(
-          kind === 'Text' ? (
-            <Text maxLines={2} truncateTooltip={false}>
-              {lines}
-            </Text>
-          ) : (
-            <Heading level={2} maxLines={2} truncateTooltip={false}>
-              {lines}
-            </Heading>
-          ),
-        );
-        await flushMeasurements();
+        const {rerender} = render(clampedExample(true, 'Three'));
+        rerender(clampedExample(true, 'Four'));
+        expect(observe).not.toHaveBeenCalled();
+        expect(requestFrame).not.toHaveBeenCalled();
         expect(measure).not.toHaveBeenCalled();
+
+        rerender(clampedExample(false, 'Four'));
+        expect(observe).toHaveBeenCalledOnce();
+        expect(requestFrame).toHaveBeenCalledOnce();
       } finally {
         measure.mockRestore();
+        observe.mockRestore();
+        requestFrame.mockRestore();
       }
+    });
+
+    it('drops the old measurement when the tooltip is disabled', async () => {
+      const {rerender} = render(clampedExample(false, 'Three'));
+      await flushMeasurements();
+      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+        'OneTwoThree',
+      );
+
+      rerender(clampedExample(true, 'Four'));
+      rerender(clampedExample(false, 'Four'));
+      expect(
+        screen.queryByRole('tooltip', {hidden: true}),
+      ).not.toBeInTheDocument();
+      await flushMeasurements();
+      expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
+        'OneTwoFour',
+      );
     });
 
     it('does not reattach refs when toggling the tooltip', async () => {
