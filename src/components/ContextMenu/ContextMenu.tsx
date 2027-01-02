@@ -106,7 +106,8 @@ interface ContextMenuBaseProps {
   style?: CSSProperties;
   /**
    * Element used for the trigger wrapper. Use `'span'` when the trigger sits in
-   * a paragraph, where a `<div>` is invalid HTML.
+   * a paragraph, where a `<div>` is invalid HTML. Dividers, sections, and item
+   * tooltips still render a `<div>` while the menu is open.
    * @default 'div'
    */
   triggerAs?: 'div' | 'span';
@@ -263,7 +264,7 @@ export function ContextMenu({
     };
   }, [layer]);
 
-  useImperativeHandle(ref, () => triggerRef.current as HTMLDivElement);
+  useImperativeHandle(ref, () => triggerRef.current as HTMLElement);
 
   const contextValue = useMemo(
     () => ({
@@ -274,7 +275,7 @@ export function ContextMenu({
   );
 
   const handleContextMenu = useCallback(
-    (event: MouseEvent<HTMLDivElement>) => {
+    (event: MouseEvent<HTMLElement>) => {
       if (isDisabled) {
         return;
       }
@@ -288,7 +289,7 @@ export function ContextMenu({
   );
 
   const handlePointerDown = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
+    (event: PointerEvent<HTMLElement>) => {
       if (isDisabled || event.pointerType !== 'touch') {
         return;
       }
@@ -305,7 +306,7 @@ export function ContextMenu({
   );
 
   const handlePointerMove = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
+    (event: PointerEvent<HTMLElement>) => {
       const origin = longPressOriginRef.current;
       if (origin == null) {
         return;
@@ -320,7 +321,7 @@ export function ContextMenu({
   );
 
   const handleTriggerKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLDivElement>) => {
+    (event: KeyboardEvent<HTMLElement>) => {
       if (isDisabled) {
         return;
       }

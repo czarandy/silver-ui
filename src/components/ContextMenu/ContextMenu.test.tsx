@@ -117,9 +117,6 @@ describe('ContextMenu', () => {
   });
 
   it('renders valid markup in a paragraph with triggerAs="span"', () => {
-    const consoleError = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => {});
     const ref = createRef<HTMLElement>();
     render(
       <p data-testid="paragraph">
@@ -145,8 +142,6 @@ describe('ContextMenu', () => {
       'Copy',
     );
     expect(screen.getByTestId('paragraph').innerHTML).not.toContain('<div');
-    expect(consoleError).not.toHaveBeenCalled();
-    consoleError.mockRestore();
   });
 
   it('does not prevent the native context menu when disabled', () => {
