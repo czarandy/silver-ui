@@ -1,8 +1,8 @@
 import {act, render, screen, waitFor} from '@testing-library/react';
 import {Settings} from 'lucide-react';
 import {useState} from 'react';
-import {describe, expect, it, vi} from 'vitest';
-import {userEvent as browserUser} from 'vitest/browser';
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {page, userEvent as browserUser} from 'vitest/browser';
 import {Avatar} from 'components/Avatar';
 import type {ButtonSize} from 'components/Button';
 
@@ -387,6 +387,8 @@ describe('maxHeight', () => {
     label: `Item ${index + 1}`,
   }));
 
+  afterEach(async () => page.viewport(1280, 720));
+
   it.each<[number | string | undefined, number]>([
     [undefined, 320],
     [200, 200],
@@ -398,11 +400,14 @@ describe('maxHeight', () => {
     expect(screen.getByRole('menu').clientHeight).toBe(expected);
   });
 
-  it('keeps a menu taller than the viewport inside it', async () => {
-    await openWithKeyboard(manyItems, 5000);
+  it.each<[number | string | undefined, number]>([
+    [5000, 720],
+    [undefined, 256],
+  ])('keeps a cap of %s inside a %ipx viewport', async (maxHeight, height) => {
+    await page.viewport(1280, height);
+    await openWithKeyboard(manyItems, maxHeight);
 
     const box = screen.getByRole('menu').getBoundingClientRect();
-    expect(box.height).toBeGreaterThan(320);
     expect(box.top).toBeGreaterThanOrEqual(0);
     expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
     await press('{End}');

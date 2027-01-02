@@ -85,8 +85,9 @@ interface ContextMenuBaseProps {
    */
   isDisabled?: boolean;
   /**
-   * Maximum height of the menu before its items scroll. The menu never grows
-   * taller than the viewport.
+   * Maximum height of the menu before its items scroll. Strings must be CSS
+   * lengths, such as `'25rem'` or `'60vh'`; keywords and percentages are not
+   * supported. The menu never grows taller than the viewport.
    * @default 320
    */
   maxHeight?: SizeValue;
@@ -160,7 +161,7 @@ export function ContextMenu({
   'data-testid': dataTestId,
   hasAutoFocus = true,
   isDisabled = false,
-  maxHeight,
+  maxHeight = 320,
   menuWidth = 160,
   onOpenChange,
   ref,

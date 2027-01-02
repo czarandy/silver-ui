@@ -52,11 +52,8 @@ export function formatMenuWidth(
  * Resolves a menu's `maxHeight` prop, leaving room in the viewport for the
  * surface border and the gap to the trigger.
  */
-export function formatMenuMaxHeight(
-  value: SizeValue | undefined,
-): string | undefined {
-  const size = toPixelSize(value);
-  return size == null ? undefined : `min(${size}, 100dvh - 1rem)`;
+export function formatMenuMaxHeight(value: SizeValue): string {
+  return `min(${toPixelSize(value) ?? '100dvh'}, 100dvh - 1rem)`;
 }
 
 export function renderMenuItems(

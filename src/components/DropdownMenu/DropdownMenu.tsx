@@ -132,8 +132,9 @@ export interface DropdownMenuProps {
    */
   items?: ReadonlyArray<DropdownMenuOption>;
   /**
-   * Maximum height of the menu before its items scroll. The menu never grows
-   * taller than the viewport.
+   * Maximum height of the menu before its items scroll. Strings must be CSS
+   * lengths, such as `'25rem'` or `'60vh'`; keywords and percentages are not
+   * supported. The menu never grows taller than the viewport.
    * @default 320
    */
   maxHeight?: SizeValue;
@@ -199,7 +200,7 @@ export function DropdownMenu({
   hasChevron = true,
   isMenuOpen,
   items,
-  maxHeight,
+  maxHeight = 320,
   menuWidth,
   offsetX,
   offsetY,
