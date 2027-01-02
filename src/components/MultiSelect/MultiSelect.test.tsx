@@ -1268,7 +1268,11 @@ describe('MultiSelect', () => {
     });
     const visibleHeading = screen.getByText('Visible');
     expect(visibleGroup).toHaveAttribute('aria-labelledby', visibleHeading.id);
-    expect(screen.getByRole('separator', {hidden: true})).toBeInTheDocument();
+    // Decorative only: a listbox may not expose separators as children.
+    expect(screen.getByRole('separator', {hidden: true})).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
 
     await user.click(screen.getByText('Status'));
     expect(onChange).toHaveBeenCalledWith(['status']);
