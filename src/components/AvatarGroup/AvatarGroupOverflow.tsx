@@ -14,6 +14,7 @@ import {cx} from 'utils/cx';
 const DEFAULT_SIZE = 36;
 const BORDER_WIDTH = 2;
 const OVERFLOW_FONT_RATIO = 0.35;
+const OVERFLOW_PADDING_RATIO = 0.1;
 
 /**
  * Overflow indicator for AvatarGroup.
@@ -66,6 +67,7 @@ const styles = {
   root: css({
     position: 'relative',
     display: 'flex',
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 'full',
@@ -117,8 +119,12 @@ export function AvatarGroupOverflow({
   const numericSize = group?.numericSize ?? DEFAULT_SIZE;
   const label = ariaLabel ?? `${count} more`;
   const content = children ?? `+${count}`;
+  const paddingInline = numericSize * OVERFLOW_PADDING_RATIO;
   const rootStyle: CSSProperties = {
-    width: numericSize,
+    // The root is content-box, so the padding is subtracted to keep short
+    // content a circle the size of an avatar. Longer content grows into a pill.
+    minWidth: numericSize - 2 * paddingInline,
+    paddingInline,
     height: numericSize,
     fontSize: numericSize * OVERFLOW_FONT_RATIO,
     ...style,
