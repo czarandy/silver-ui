@@ -1,8 +1,8 @@
 import {act, render, screen, waitFor} from '@testing-library/react';
 import {Settings} from 'lucide-react';
 import {useState} from 'react';
-import {describe, expect, it, vi} from 'vitest';
-import {userEvent as browserUser} from 'vitest/browser';
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {page, userEvent as browserUser} from 'vitest/browser';
 import {Avatar} from 'components/Avatar';
 import type {ButtonSize} from 'components/Button';
 
@@ -28,8 +28,15 @@ async function click(
 
 async function openWithKeyboard(
   items: ReadonlyArray<DropdownMenuOption>,
+  menuMaxHeight?: number | string,
 ): Promise<void> {
-  render(<DropdownMenu button={{label: 'Actions'}} items={items} />);
+  render(
+    <DropdownMenu
+      button={{label: 'Actions'}}
+      items={items}
+      menuMaxHeight={menuMaxHeight}
+    />,
+  );
   screen.getByRole('button', {name: 'Actions'}).focus();
   await press('{Enter}');
   await screen.findByRole('menu');
@@ -373,4 +380,44 @@ it('leaves the item above clickable while an item tooltip is open', async () => 
   await click(screen.getByRole('menuitem', {name: 'Copy'}), {timeout: 2000});
 
   expect(onClick).toHaveBeenCalledTimes(1);
+});
+
+describe('menuMaxHeight', () => {
+  const manyItems = Array.from({length: 60}, (_, index) => ({
+    label: `Item ${index + 1}`,
+  }));
+
+  afterEach(async () => page.viewport(1280, 720));
+
+  it.each<[number | string | undefined, number]>([
+    [undefined, 320],
+    [200, 200],
+    ['25rem', 400],
+  ])('caps the list for %s at %ipx', async (menuMaxHeight, expected) => {
+    await openWithKeyboard(manyItems, menuMaxHeight);
+
+    // `clientHeight` leaves out the surface border.
+    expect(screen.getByRole('menu').clientHeight).toBe(expected);
+  });
+
+  it.each<[number | string | undefined, number]>([
+    [5000, 720],
+    [undefined, 256],
+  ])(
+    'keeps a cap of %s inside a %ipx viewport',
+    async (menuMaxHeight, height) => {
+      await page.viewport(1280, height);
+      await openWithKeyboard(manyItems, menuMaxHeight);
+
+      const box = screen.getByRole('menu').getBoundingClientRect();
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+      await press('{End}');
+      const lastItem = screen.getByRole('menuitem', {name: 'Item 60'});
+      expect(lastItem).toHaveFocus();
+      expect(lastItem.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        box.bottom,
+      );
+    },
+  );
 });

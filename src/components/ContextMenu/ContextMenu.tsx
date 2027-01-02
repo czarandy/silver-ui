@@ -26,6 +26,7 @@ import {
 } from 'components/DropdownMenu';
 import {menuListRecipe} from 'components/DropdownMenu/menuList.recipe';
 import {
+  formatMenuMaxHeight,
   formatMenuWidth,
   getInitialMenuItem,
   guardMenuClick,
@@ -34,6 +35,7 @@ import {
 } from 'components/DropdownMenu/menuUtils';
 import useMergeRefs from 'hooks/useMergeRefs';
 
+import type {SizeValue} from 'internal/toPixelSize';
 import {useLayer, type LayerReturn} from 'internal/useLayer';
 import {css} from 'styled-system/css';
 import {cx} from 'utils/cx';
@@ -82,6 +84,13 @@ interface ContextMenuBaseProps {
    * @default false
    */
   isDisabled?: boolean;
+  /**
+   * Maximum height of the menu before its items scroll. Strings must be CSS
+   * lengths, such as `'25rem'` or `'60vh'`; keywords and percentages are not
+   * supported. The menu never grows taller than the viewport.
+   * @default 320
+   */
+  menuMaxHeight?: SizeValue;
   /**
    * Width of the menu surface.
    * @default 160
@@ -159,6 +168,7 @@ export function ContextMenu({
   'data-testid': dataTestId,
   hasAutoFocus = true,
   isDisabled = false,
+  menuMaxHeight = 320,
   menuWidth = 160,
   onOpenChange,
   ref,
@@ -376,7 +386,11 @@ export function ContextMenu({
           onKeyDown={handleMenuKeyDown}
           ref={menuRef}
           role="menu"
-          style={{width: formatMenuWidth(menuWidth), ...style}}
+          style={{
+            maxHeight: formatMenuMaxHeight(menuMaxHeight),
+            width: formatMenuWidth(menuWidth),
+            ...style,
+          }}
           tabIndex={-1}>
           <DropdownMenuContext value={contextValue}>
             {menuNode}

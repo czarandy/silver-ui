@@ -10,7 +10,6 @@ export const menuListRecipe = cva({
     display: 'flex',
     flexDirection: 'column',
     gap: '0.5',
-    maxH: '80',
     overflowY: 'auto',
     p: '1',
     '& [role="separator"]': {my: '1'},

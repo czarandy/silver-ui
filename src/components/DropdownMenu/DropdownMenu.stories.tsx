@@ -345,6 +345,24 @@ export const Sections: Story = {
   },
 };
 
+export const MenuMaxHeight: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          '`menuMaxHeight` raises or lowers the height at which a long menu starts to scroll. The menu never grows taller than the viewport.',
+      },
+    },
+  },
+  args: {
+    button: {label: 'Versions'},
+    items: Array.from({length: 20}, (_, index) => ({
+      label: `Version ${20 - index}`,
+    })),
+    menuMaxHeight: 480,
+  },
+};
+
 export const IconOnlyTrigger: Story = {
   args: {
     button: {icon: MoreVertical, isIconOnly: true, label: 'More actions'},

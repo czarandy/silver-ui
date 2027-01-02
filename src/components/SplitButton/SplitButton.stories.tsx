@@ -46,6 +46,23 @@ export const Compound: Story = {
   ),
 };
 
+export const MenuMaxHeight: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          '`menuMaxHeight` raises or lowers the height at which a long menu starts to scroll. The menu never grows taller than the viewport.',
+      },
+    },
+  },
+  args: {
+    items: Array.from({length: 20}, (_, index) => ({
+      label: `Save to folder ${index + 1}`,
+    })),
+    menuMaxHeight: 480,
+  },
+};
+
 export const Variants: Story = {
   render: () => (
     <div style={{display: 'flex', alignItems: 'center', gap: 16}}>

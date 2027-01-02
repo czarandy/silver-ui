@@ -12,6 +12,7 @@ import {ButtonGroup} from 'components/ButtonGroup';
 import {DropdownMenu, type DropdownMenuOption} from 'components/DropdownMenu';
 import type {IconComponent} from 'components/Icon';
 import {useResolvedSize} from 'internal/SizeContext';
+import type {SizeValue} from 'internal/toPixelSize';
 
 /**
  * A directly-clickable primary action paired with an attached chevron toggle
@@ -66,6 +67,13 @@ export interface SplitButtonProps
    */
   menuLabel?: string;
   /**
+   * Maximum height of the menu before its items scroll. Strings must be CSS
+   * lengths, such as `'25rem'` or `'60vh'`; keywords and percentages are not
+   * supported. The menu never grows taller than the viewport.
+   * @default 320
+   */
+  menuMaxHeight?: SizeValue;
+  /**
    * Width of the menu surface.
    */
   menuWidth?: number | string;
@@ -110,6 +118,7 @@ export function SplitButton({
   items,
   label,
   menuLabel = 'More actions',
+  menuMaxHeight,
   menuWidth,
   onClick,
   onOpenChange,
@@ -152,6 +161,7 @@ export function SplitButton({
         hasChevron={false}
         isMenuOpen={isMenuOpen}
         items={items}
+        menuMaxHeight={menuMaxHeight}
         menuWidth={menuWidth}
         onOpenChange={onOpenChange}>
         {children}

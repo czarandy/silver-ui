@@ -23,6 +23,7 @@ import useTypeahead from 'hooks/useTypeahead';
 import {FOCUSABLE_SELECTOR} from 'internal/focusable';
 import {isComposingEvent} from 'internal/isComposingEvent';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
+import {toPixelSize, type SizeValue} from 'internal/toPixelSize';
 import {css} from 'styled-system/css';
 
 const menuStyles = {
@@ -45,6 +46,14 @@ export function formatMenuWidth(
     return undefined;
   }
   return typeof value === 'number' ? `${value}px` : value;
+}
+
+/**
+ * Resolves a menu's `menuMaxHeight` prop, leaving room in the viewport for the
+ * surface border and the gap to the trigger.
+ */
+export function formatMenuMaxHeight(value: SizeValue): string {
+  return `min(${toPixelSize(value) ?? '100dvh'}, 100dvh - 1rem)`;
 }
 
 export function renderMenuItems(

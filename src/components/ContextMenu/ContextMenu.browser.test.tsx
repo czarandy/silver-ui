@@ -11,9 +11,10 @@ async function press(keys: string): Promise<void> {
 
 async function openWithKeyboard(
   items: ReadonlyArray<DropdownMenuOption>,
+  menuMaxHeight?: number | string,
 ): Promise<void> {
   render(
-    <ContextMenu items={items}>
+    <ContextMenu items={items} menuMaxHeight={menuMaxHeight}>
       <button type="button">Actions</button>
     </ContextMenu>,
   );
@@ -67,4 +68,13 @@ it('ignores Enter, Space and pointer activation on a focused disabled item', asy
   await browserUser.click(remove, {force: true});
   expect(onClick).not.toHaveBeenCalled();
   expect(screen.getByRole('menu')).toBeVisible();
+});
+
+it('caps the menu at menuMaxHeight', async () => {
+  await openWithKeyboard(
+    Array.from({length: 20}, (_, index) => ({label: `Item ${index + 1}`})),
+    200,
+  );
+
+  expect(screen.getByRole('menu').clientHeight).toBe(200);
 });
