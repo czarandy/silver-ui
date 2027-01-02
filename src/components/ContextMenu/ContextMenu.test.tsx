@@ -1,5 +1,6 @@
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {createRef} from 'react';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {ContextMenu, ContextMenuItem} from 'components/ContextMenu/ContextMenu';
 import {Divider} from 'components/Divider';
@@ -103,6 +104,49 @@ describe('ContextMenu', () => {
       'aria-controls',
       layer.id,
     );
+  });
+
+  it('renders a div trigger by default', () => {
+    render(
+      <ContextMenu data-testid="context-trigger" items={[{label: 'Copy'}]}>
+        Right-click me
+      </ContextMenu>,
+    );
+
+    expect(screen.getByTestId('context-trigger').tagName).toBe('DIV');
+  });
+
+  it('renders valid markup in a paragraph with triggerAs="span"', () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    const ref = createRef<HTMLElement>();
+    render(
+      <p data-testid="paragraph">
+        Ask{' '}
+        <ContextMenu
+          data-testid="context-trigger"
+          items={[{label: 'Copy'}]}
+          ref={ref}
+          triggerAs="span">
+          @ada
+        </ContextMenu>{' '}
+        for a review.
+      </p>,
+    );
+
+    const trigger = screen.getByTestId('context-trigger');
+    expect(trigger.tagName).toBe('SPAN');
+    expect(ref.current).toBe(trigger);
+
+    fireEvent.contextMenu(trigger, {clientX: 24, clientY: 48});
+
+    expect(screen.getByRole('menuitem', {hidden: true})).toHaveTextContent(
+      'Copy',
+    );
+    expect(screen.getByTestId('paragraph').innerHTML).not.toContain('<div');
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 
   it('does not prevent the native context menu when disabled', () => {

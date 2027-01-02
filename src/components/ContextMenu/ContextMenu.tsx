@@ -94,7 +94,7 @@ interface ContextMenuBaseProps {
   /**
    * Ref forwarded to the trigger wrapper.
    */
-  ref?: Ref<HTMLDivElement>;
+  ref?: Ref<HTMLElement>;
   /**
    * Menu item size.
    * @default 'md'
@@ -104,6 +104,12 @@ interface ContextMenuBaseProps {
    * Inline styles applied to the menu surface.
    */
   style?: CSSProperties;
+  /**
+   * Element used for the trigger wrapper. Use `'span'` when the trigger sits in
+   * a paragraph, where a `<div>` is invalid HTML.
+   * @default 'div'
+   */
+  triggerAs?: 'div' | 'span';
 }
 
 interface ContextMenuDataProps extends ContextMenuBaseProps {
@@ -157,9 +163,10 @@ export function ContextMenu({
   ref,
   size = 'md',
   style,
+  triggerAs: Element = 'div',
   ...props
 }: ContextMenuProps): React.JSX.Element {
-  const anchorRef = useRef<HTMLDivElement | null>(null);
+  const anchorRef = useRef<HTMLElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLDivElement | null>(null);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -338,9 +345,11 @@ export function ContextMenu({
   );
 
   const mergedRef = useMergeRefs(anchorRef, layer.ref);
+  // The anchor and the layer render next to the trigger, so they share its
+  // element: a `<div>` from any of them would be invalid in a paragraph.
   return (
     <>
-      <div
+      <Element
         aria-controls={layer.isOpen ? layer.id : undefined}
         aria-expanded={layer.isOpen}
         aria-haspopup="menu"
@@ -356,10 +365,10 @@ export function ContextMenu({
         role="button"
         tabIndex={0}>
         {children}
-      </div>
-      <div aria-hidden="true" className={styles.anchor} ref={mergedRef} />
+      </Element>
+      <Element aria-hidden="true" className={styles.anchor} ref={mergedRef} />
       {layer.render(
-        <div
+        <Element
           aria-label="Context menu"
           className={cx(styles.menu, className)}
           onClickCapture={guardMenuClick}
@@ -371,8 +380,8 @@ export function ContextMenu({
           <DropdownMenuContext value={contextValue}>
             {menuNode}
           </DropdownMenuContext>
-        </div>,
-        {alignment: 'start', placement: 'below'},
+        </Element>,
+        {alignment: 'start', as: Element, placement: 'below'},
       )}
     </>
   );
