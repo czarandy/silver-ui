@@ -37,9 +37,10 @@ export type ItemElement = 'div' | 'li' | 'span';
 
 export interface ItemProps {
   /**
-   * Vertical alignment of the content slots. `'first-line'` centers each slot
-   * on the first line of the label, so a small slot stays level with it when
-   * the label wraps or has a description.
+   * Vertical alignment of the content slots. `'start'` pins each slot to the
+   * top of the row. `'first-line'` centers each slot on the first line of the
+   * label, so a small slot stays level with it when the label wraps or has a
+   * description. It assumes the label starts with text in the default size.
    * @default 'center'
    */
   align?: ItemAlign;
@@ -380,6 +381,8 @@ export function Item({
       ref={ref as Ref<never>}
       role={role}
       style={rootStyle}>
+      {/* Wrapped only when needed: list markers align themselves to the label's
+      baseline, which works only as direct children of the root. */}
       {align === 'first-line' && isNonEmptyReactNode(leadingContent) ? (
         <span className={classes.leadingContent}>{leadingContent}</span>
       ) : (

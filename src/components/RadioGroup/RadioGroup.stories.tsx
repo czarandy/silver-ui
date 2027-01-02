@@ -119,16 +119,11 @@ function AlignFirstLineStory(args: RadioGroupProps): React.JSX.Element {
     <div style={{maxWidth: 280}}>
       <RadioGroup {...args} onChange={setValue} value={value}>
         <RadioGroupItem
-          align="first-line"
           description="At most one message a week."
           label="Product updates, release notes, and invitations to research sessions"
           value="updates"
         />
-        <RadioGroupItem
-          align="first-line"
-          label="Security alerts only"
-          value="security"
-        />
+        <RadioGroupItem label="Security alerts only" value="security" />
       </RadioGroup>
     </div>
   );
@@ -222,7 +217,7 @@ export const Success: Story = {
  * wrapping label instead of the middle of the row.
  */
 export const AlignFirstLine: Story = {
-  args: {value: 'updates'},
+  args: {align: 'first-line', value: 'updates'},
   render: (args: RadioGroupProps): React.JSX.Element => (
     <AlignFirstLineStory {...args} />
   ),

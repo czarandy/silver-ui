@@ -6,12 +6,6 @@ import {CheckboxInput, type CheckboxInputProps} from 'components/CheckboxInput';
 
 export interface CheckboxGroupItemProps {
   /**
-   * Vertical alignment of the checkbox and the start and end content.
-   * `'first-line'` centers them on the first line of the label.
-   * @default 'center'
-   */
-  align?: CheckboxInputProps['align'];
-  /**
    * Accessible name applied to the checkbox input, overriding the label text.
    * Use when a rich label has no useful text. Include any visible label wording.
    */
@@ -75,7 +69,6 @@ export interface CheckboxGroupItemProps {
  * An individual checkbox option within a `CheckboxGroup`.
  */
 export function CheckboxGroupItem({
-  align = 'center',
   'aria-label': ariaLabel,
   className,
   'data-testid': dataTestId,
@@ -101,7 +94,7 @@ export function CheckboxGroupItem({
 
   return (
     <CheckboxInput
-      align={align}
+      align={context.align}
       aria-label={ariaLabel}
       className={className}
       data-testid={dataTestId}

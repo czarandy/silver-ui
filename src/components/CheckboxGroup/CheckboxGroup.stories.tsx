@@ -136,16 +136,11 @@ function AlignFirstLineStory(args: CheckboxGroupProps): React.JSX.Element {
     <div style={{maxWidth: 280}}>
       <CheckboxGroup {...args} onChange={setValue} value={value}>
         <CheckboxGroupItem
-          align="first-line"
           description="At most one message a week."
           label="Product updates, release notes, and invitations to research sessions"
           value="updates"
         />
-        <CheckboxGroupItem
-          align="first-line"
-          label="Security alerts only"
-          value="security"
-        />
+        <CheckboxGroupItem label="Security alerts only" value="security" />
       </CheckboxGroup>
     </div>
   );
@@ -253,7 +248,7 @@ export const ReadOnly: Story = {args: {isReadOnly: true}};
  * wrapping label instead of the middle of the row.
  */
 export const AlignFirstLine: Story = {
-  args: {value: ['updates']},
+  args: {align: 'first-line', value: ['updates']},
   render: (args: CheckboxGroupProps): React.JSX.Element => (
     <AlignFirstLineStory {...args} />
   ),

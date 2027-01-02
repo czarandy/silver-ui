@@ -22,11 +22,18 @@ import {
 } from 'components/Field';
 import {getDescribedBy, getStatusMessageID} from 'components/Field/inputUtils';
 import {useFieldset} from 'components/Fieldset';
+import type {ItemAlign} from 'components/Item';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 
 export type {CheckboxGroupOrientation} from 'components/CheckboxGroup/CheckboxGroupContext';
 
 export type CheckboxGroupProps = {
+  /**
+   * Vertical alignment of each item's checkbox and start and end content.
+   * `'first-line'` centers them on the first line of the item's label.
+   * @default 'center'
+   */
+  align?: ItemAlign;
   /**
    * Checkbox items to render.
    */
@@ -113,6 +120,7 @@ export type CheckboxGroupProps = {
  * A controlled checkbox group for multi-value selection.
  */
 export function CheckboxGroup({
+  align = 'center',
   children,
   className,
   'data-testid': dataTestId,
@@ -162,6 +170,7 @@ export function CheckboxGroup({
   const selectedValues = useMemo(() => new Set(value), [value]);
   const contextValue = useMemo(
     () => ({
+      align,
       htmlName,
       isDisabled,
       isReadOnly,
@@ -171,6 +180,7 @@ export function CheckboxGroup({
       size,
     }),
     [
+      align,
       isDisabled,
       isReadOnly,
       handleItemChange,

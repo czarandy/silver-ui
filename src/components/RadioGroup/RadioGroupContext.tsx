@@ -1,11 +1,13 @@
 'use client';
 
 import {createContext} from 'react';
+import type {ItemAlign} from 'components/Item';
 
 export type RadioGroupOrientation = 'horizontal' | 'vertical';
 export type RadioGroupSize = 'sm' | 'md' | 'lg';
 
 export interface RadioGroupContextValue {
+  align: ItemAlign;
   isDisabled: boolean;
   isReadOnly: boolean;
   isRequired?: boolean;

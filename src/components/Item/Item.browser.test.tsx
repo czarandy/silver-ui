@@ -240,3 +240,32 @@ describe('Item align="first-line"', () => {
     expect(screen.getByRole('button', {name: WRAPPING})).toBeVisible();
   });
 });
+
+describe('Item align="start"', () => {
+  it.each([undefined, () => {}])(
+    'pins every slot to the top of the row',
+    onClick => {
+      const dot = (name: string): React.JSX.Element => (
+        <span data-testid={name} style={{width: 8, height: 8}} />
+      );
+      render(
+        <Item
+          align="start"
+          data-testid="item"
+          description="Description"
+          endContent={dot('end')}
+          label="Label"
+          leadingContent={dot('leading')}
+          onClick={onClick}
+          padding={0}
+          startContent={dot('start')}
+          trailingContent={dot('trailing')}
+        />,
+      );
+      const top = screen.getByTestId('item').getBoundingClientRect().top;
+      for (const name of ['leading', 'start', 'end', 'trailing']) {
+        expect(screen.getByTestId(name).getBoundingClientRect().top).toBe(top);
+      }
+    },
+  );
+});

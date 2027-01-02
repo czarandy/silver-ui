@@ -326,7 +326,7 @@ export function CheckboxInput({
       <label className={classes.label} htmlFor={inputId}>
         {labelContent}
       </label>
-      <InfoTip content={labelTooltip} />
+      <InfoTip className={classes.labelTooltip} content={labelTooltip} />
     </span>
   ) : (
     <label className={classes.label} htmlFor={inputId}>

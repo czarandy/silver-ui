@@ -44,7 +44,7 @@ export function firstLineCenter(element: HTMLElement): number {
 /**
  * Measures the vertical center of `element`'s box.
  */
-export function verticalCenter(element: HTMLElement): number {
+export function verticalCenter(element: Element): number {
   const box = element.getBoundingClientRect();
   return box.top + box.height / 2;
 }

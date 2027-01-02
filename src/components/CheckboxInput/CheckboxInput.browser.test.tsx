@@ -1,5 +1,5 @@
 import {act, render, screen} from '@testing-library/react';
-import {Bell} from 'lucide-react';
+import {Bell, type LucideProps} from 'lucide-react';
 import {useState} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {userEvent} from 'vitest/browser';
@@ -134,9 +134,13 @@ describe('CheckboxInput hit area', () => {
   });
 });
 
+function TestIcon(props: LucideProps): React.JSX.Element {
+  return <Bell {...props} data-testid="icon" />;
+}
+
 describe('CheckboxInput align="first-line"', () => {
   it.each([false, true])(
-    'levels the control with a wrapping label (leading icon: %s)',
+    'levels the control, icon, and info button with a wrapping label (icon: %s)',
     hasIcon => {
       const text = 'A label long enough to wrap over several lines';
       render(
@@ -145,7 +149,8 @@ describe('CheckboxInput align="first-line"', () => {
             align="first-line"
             description="Description"
             label={<span>{text}</span>}
-            labelIcon={hasIcon ? Bell : undefined}
+            labelIcon={hasIcon ? TestIcon : undefined}
+            labelTooltip="Help"
             onChange={() => {}}
             value={false}
           />
@@ -154,7 +159,14 @@ describe('CheckboxInput align="first-line"', () => {
       const label = screen.getByText(text);
       expect(label.getBoundingClientRect().height).toBeGreaterThan(40);
       const control = verticalCenter(screen.getByRole('checkbox'));
-      expect(Math.abs(control - firstLineCenter(label))).toBeLessThanOrEqual(1);
+      const line = firstLineCenter(label);
+      expect(Math.abs(control - line)).toBeLessThanOrEqual(1);
+      for (const element of [
+        screen.getByRole('button', {name: 'More information'}),
+        ...screen.queryAllByTestId('icon'),
+      ]) {
+        expect(Math.abs(verticalCenter(element) - line)).toBeLessThanOrEqual(1);
+      }
     },
   );
 });
