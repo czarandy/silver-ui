@@ -67,6 +67,22 @@ describe('MobileNav', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it('stays open when a file picker inside it is cancelled', () => {
+    const onOpenChange = vi.fn();
+
+    render(
+      <MobileNav header="Menu" isOpen onOpenChange={onOpenChange}>
+        <input aria-label="File" type="file" />
+      </MobileNav>,
+    );
+
+    const cancelEvent = new Event('cancel', {bubbles: true, cancelable: true});
+    screen.getByLabelText('File').dispatchEvent(cancelEvent);
+
+    expect(cancelEvent.defaultPrevented).toBe(false);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
   it('calls onOpenChange(false) on backdrop click', async () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();

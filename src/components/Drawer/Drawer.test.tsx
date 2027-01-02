@@ -260,6 +260,22 @@ describe('Drawer', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it('stays open when a file picker inside it is cancelled', () => {
+    const onOpenChange = vi.fn();
+
+    render(
+      <Drawer isOpen label="Upload" onOpenChange={onOpenChange}>
+        <input aria-label="File" type="file" />
+      </Drawer>,
+    );
+
+    const cancelEvent = new Event('cancel', {bubbles: true, cancelable: true});
+    screen.getByLabelText('File').dispatchEvent(cancelEvent);
+
+    expect(cancelEvent.defaultPrevented).toBe(false);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
   it('does not close on backdrop click when backdrop dismiss is disabled', () => {
     const onOpenChange = vi.fn();
 

@@ -153,6 +153,24 @@ describe('Lightbox', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it('stays open when a file picker inside it is cancelled', () => {
+    const onOpenChange = vi.fn();
+
+    render(
+      <Lightbox
+        isOpen
+        media={{...media[0], caption: <input aria-label="File" type="file" />}}
+        onOpenChange={onOpenChange}
+      />,
+    );
+
+    const cancelEvent = new Event('cancel', {bubbles: true, cancelable: true});
+    screen.getByLabelText('File').dispatchEvent(cancelEvent);
+
+    expect(cancelEvent.defaultPrevented).toBe(false);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
   it('does not close when a pan drag ends on the backdrop', () => {
     const onOpenChange = vi.fn();
     render(
