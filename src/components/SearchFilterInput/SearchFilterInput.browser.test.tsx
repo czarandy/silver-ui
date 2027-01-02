@@ -1,13 +1,27 @@
-import {act, render, screen} from '@testing-library/react';
-import {describe, expect, it} from 'vitest';
+import {act, render, screen, waitFor} from '@testing-library/react';
+import {describe, expect, it, vi} from 'vitest';
 import {userEvent, type UserEventClickOptions} from 'vitest/browser';
 import {SearchFilterInput} from 'components/SearchFilterInput/SearchFilterInput';
+import type {SearchFilterInputConfig} from 'components/SearchFilterInput/types';
 import {createSearchFilterInputConfig} from 'components/SearchFilterInput/useSearchFilterInputConfig';
 
 const {config} = createSearchFilterInputConfig([
   {key: 'name', label: 'Name', type: 'string'},
   {key: 'age', label: 'Age', type: 'number'},
 ] as const);
+
+// Picking this field adds a filter without opening the editor.
+const emptyOperatorConfig = {
+  fields: [
+    {
+      defaultOperator: 'is_set',
+      key: 'name',
+      label: 'Name',
+      operators: [{key: 'is_set', label: 'is set', value: {type: 'empty'}}],
+    },
+  ],
+  name: 'EmptyOperatorConfig',
+} as const satisfies SearchFilterInputConfig;
 
 const filters = [
   {
@@ -96,5 +110,47 @@ it.each([
     expect(
       await screen.findByRole('combobox', {name: 'Search', expanded: true}),
     ).toHaveFocus();
+  },
+);
+
+it.each(modes)(
+  'reopens the suggestions when the focused input is clicked (mode %s)',
+  async mode => {
+    const onChange = vi.fn();
+    render(
+      <SearchFilterInput
+        config={emptyOperatorConfig}
+        filters={[]}
+        onChange={onChange}
+        tagOverflowBehavior={mode}
+      />,
+    );
+    await userEvent.tab();
+    const input = await screen.findByRole('combobox', {
+      name: 'Search',
+      expanded: true,
+    });
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(input).toHaveAttribute('aria-expanded', 'false'),
+    );
+    expect(input).toHaveFocus();
+    await click(input);
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+
+    // Clicking an open menu's input leaves it open.
+    await click(input);
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+
+    await click(screen.getByRole('option', {name: 'Name'}));
+    expect(onChange).toHaveBeenCalledOnce();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(input).toHaveAttribute('aria-expanded', 'false'),
+    );
+    expect(input).toHaveFocus();
+    await click(input);
+    expect(input).toHaveAttribute('aria-expanded', 'true');
   },
 );

@@ -332,6 +332,19 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
     [fetch, isEntryDisabled],
   );
 
+  const openForQuery = (): void => {
+    preload();
+    // Refetch when nothing is listed, or when the query was abandoned before it
+    // finished loading (e.g. by blurring mid-request).
+    if (query !== '' && (results.length === 0 || isQueryAbandoned(query))) {
+      startQuery(query);
+    } else if (hasEntriesOnFocus && query === '' && results.length === 0) {
+      startQuery('');
+    } else if (results.length > 0) {
+      showMenu();
+    }
+  };
+
   const updateQuery = useCallback(
     (nextQuery: string) => {
       if (isEntryDisabled) {
@@ -529,25 +542,8 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
         onChange={event => updateQuery(event.target.value)}
         onClick={onClick}
         onFocus={() => {
-          if (selectingRef.current) {
-            return;
-          }
-          preload();
-          // Refetch when nothing is listed, or when the query was abandoned
-          // before it finished loading (e.g. by blurring mid-request).
-          if (
-            query !== '' &&
-            (results.length === 0 || isQueryAbandoned(query))
-          ) {
-            startQuery(query);
-          } else if (
-            hasEntriesOnFocus &&
-            query === '' &&
-            results.length === 0
-          ) {
-            startQuery('');
-          } else if (results.length > 0) {
-            showMenu();
+          if (!selectingRef.current) {
+            openForQuery();
           }
         }}
         onFocusCapture={isReadOnly ? blurReadOnlyInteraction : undefined}
@@ -635,6 +631,18 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
               selectItem(results[highlightedIndex]);
               return;
             }
+          }
+        }}
+        onMouseDown={event => {
+          // Focusing opens the menu, so only a press on an input that already
+          // has focus needs to. Leave an open or loading menu alone.
+          if (
+            event.button === 0 &&
+            document.activeElement === event.currentTarget &&
+            !isOpen &&
+            !isLoading
+          ) {
+            openForQuery();
           }
         }}
         onPointerDown={isReadOnly ? preventReadOnlyInteraction : undefined}

@@ -139,6 +139,71 @@ describe.each(['AutocompleteInput', 'TagsInput'] as const)(
       ).toBeInTheDocument();
     });
 
+    it('reopens when clicked again after Escape', async () => {
+      const user = userEvent.setup();
+      render(<Example source={createStaticSearchSource(items)} />);
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      await user.keyboard('{Escape}');
+      expect(input).toHaveFocus();
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+
+      await user.pointer({keys: '[MouseRight]', target: input});
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+
+      await user.click(input);
+
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      expect(
+        screen.getByRole('option', {name: 'Grace Hopper', hidden: true}),
+      ).toBeInTheDocument();
+    });
+
+    it('opens when clicked after selecting an item', async () => {
+      const user = userEvent.setup();
+      render(<Example source={createStaticSearchSource(items)} />);
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      await user.click(
+        screen.getByRole('option', {name: 'Grace Hopper', hidden: true}),
+      );
+      // TagsInput lists the remaining entries right away.
+      if (component === 'TagsInput') {
+        await user.keyboard('{Escape}');
+      }
+      expect(input).toHaveFocus();
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+
+      await user.click(input);
+
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('queries once when clicks focus the input and repeat while loading', async () => {
+      const user = userEvent.setup();
+      const query = vi.fn<SearchSource['query']>((_query, {onResults}) => {
+        onResults({isLoading: true, items: []});
+      });
+      render(<Example source={{query}} />);
+
+      await user.click(screen.getByRole('combobox'));
+      await user.click(screen.getByRole('combobox'));
+
+      expect(query).toHaveBeenCalledOnce();
+    });
+
+    it('queries once when the click that focuses the input finds no entries', async () => {
+      const user = userEvent.setup();
+      const query = vi.fn<SearchSource['query']>((_query, {onResults}) => {
+        onResults({isLoading: false, items: []});
+      });
+      render(<Example source={{query}} />);
+
+      await user.click(screen.getByRole('combobox'));
+
+      expect(query).toHaveBeenCalledOnce();
+    });
+
     it('keeps empty synchronous suggestions closed without loading', () => {
       render(<Example source={createStaticSearchSource([])} />);
 
