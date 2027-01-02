@@ -271,6 +271,42 @@ describe('Dialog', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it('stays open when a file picker inside it is cancelled', () => {
+    const onOpenChange = vi.fn();
+
+    render(
+      <Dialog isOpen label="Upload" onOpenChange={onOpenChange}>
+        <input aria-label="File" type="file" />
+      </Dialog>,
+    );
+
+    const cancelEvent = new Event('cancel', {bubbles: true, cancelable: true});
+    screen.getByLabelText('File').dispatchEvent(cancelEvent);
+
+    expect(cancelEvent.defaultPrevented).toBe(false);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('stays open when a nested dialog is cancelled', () => {
+    const onOuterOpenChange = vi.fn();
+    const onInnerOpenChange = vi.fn();
+
+    render(
+      <Dialog isOpen label="Outer" onOpenChange={onOuterOpenChange}>
+        <Dialog isOpen label="Inner" onOpenChange={onInnerOpenChange}>
+          Content
+        </Dialog>
+      </Dialog>,
+    );
+
+    screen
+      .getByRole('dialog', {name: 'Inner'})
+      .dispatchEvent(new Event('cancel', {cancelable: true}));
+
+    expect(onInnerOpenChange).toHaveBeenCalledWith(false);
+    expect(onOuterOpenChange).not.toHaveBeenCalled();
+  });
+
   it('applies className, style, ref, and data-testid to the dialog', () => {
     const ref = vi.fn();
 

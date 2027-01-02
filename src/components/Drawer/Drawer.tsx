@@ -175,6 +175,10 @@ export function Drawer({
       className={cx(inheritanceReset(), classes.root, className)}
       data-testid={dataTestId}
       onCancel={event => {
+        // Ignore cancels from descendants, e.g. a file picker or a nested dialog.
+        if (event.target !== event.currentTarget) {
+          return;
+        }
         event.preventDefault();
         if (isEscapeDismissEnabled) {
           onOpenChange(false);

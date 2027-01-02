@@ -183,6 +183,10 @@ export function MobileNav({
       className={cx(inheritanceReset(), mobileNavRecipe({isOpen}), className)}
       data-testid={dataTestId}
       onCancel={event => {
+        // Ignore cancels from descendants, e.g. a file picker or a nested dialog.
+        if (event.target !== event.currentTarget) {
+          return;
+        }
         event.preventDefault();
         onOpenChange(false);
       }}
