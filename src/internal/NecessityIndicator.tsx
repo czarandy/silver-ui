@@ -5,6 +5,10 @@ const indicatorClass = necessityIndicatorRecipe();
 
 interface NecessityIndicatorProps {
   /**
+   * ID applied to the indicator, useful for `aria-describedby`.
+   */
+  id?: string;
+  /**
    * Whether the field or group is explicitly optional.
    */
   isOptional?: boolean;
@@ -24,6 +28,7 @@ interface NecessityIndicatorProps {
  * wording, separator, and muted styling cannot drift between them.
  */
 export function NecessityIndicator({
+  id,
   isOptional = false,
   isRequired = false,
   size,
@@ -37,6 +42,7 @@ export function NecessityIndicator({
       as="span"
       className={indicatorClass}
       color="secondary"
+      id={id}
       size={size}
       type="supporting">
       <span aria-hidden="true"> · </span>

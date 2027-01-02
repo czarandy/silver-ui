@@ -267,8 +267,15 @@ export function Slider({
   const statusMessageID = isNonEmptyReactNode(status?.message)
     ? `${inputId}-status`
     : undefined;
+  // `aria-required` is not supported on `role="slider"`, so the thumb is
+  // described by the indicator that Field renders in the label.
+  const necessityID =
+    isOptional === true || isRequired === true
+      ? `${inputId}-necessity`
+      : undefined;
   const ariaDescribedBy =
-    [descriptionID, statusMessageID].filter(Boolean).join(' ') || undefined;
+    [necessityID, descriptionID, statusMessageID].filter(Boolean).join(' ') ||
+    undefined;
 
   useEffect(() => {
     pendingValuesRef.current = values;
