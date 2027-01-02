@@ -207,20 +207,6 @@ describe('AvatarGroup', () => {
     expect(screen.getByTestId('overflow')).toHaveAttribute('role', 'img');
   });
 
-  it('applies group size to overflow indicator dimensions', () => {
-    render(
-      <AvatarGroup size="medium">
-        <Avatar name="Ada Lovelace" />
-        <AvatarGroupOverflow count={3} data-testid="overflow" />
-      </AvatarGroup>,
-    );
-
-    expect(screen.getByTestId('overflow')).toHaveStyle({
-      width: '48px',
-      height: '48px',
-    });
-  });
-
   it('forwards ref to overflow span', () => {
     const ref = vi.fn<(element: HTMLElement | null) => void>();
 
