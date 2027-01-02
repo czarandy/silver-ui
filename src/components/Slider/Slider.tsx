@@ -18,6 +18,7 @@ import {
   type FieldNecessity,
   type InputStatus,
 } from 'components/Field';
+import {getDescribedBy} from 'components/Field/inputUtils';
 import {useFieldset} from 'components/Fieldset';
 import {sliderRecipe} from 'components/Slider/Slider.recipe';
 import {Tooltip} from 'components/Tooltip';
@@ -273,9 +274,11 @@ export function Slider({
     isOptional === true || isRequired === true
       ? `${inputId}-necessity`
       : undefined;
-  const ariaDescribedBy =
-    [necessityID, descriptionID, statusMessageID].filter(Boolean).join(' ') ||
-    undefined;
+  const ariaDescribedBy = getDescribedBy(
+    necessityID,
+    descriptionID,
+    statusMessageID,
+  );
 
   useEffect(() => {
     pendingValuesRef.current = values;
