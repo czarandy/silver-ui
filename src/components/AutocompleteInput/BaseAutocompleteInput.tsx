@@ -263,6 +263,7 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
   const [highlightedID, setHighlightedID] = useState<string | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const selectingRef = useRef(false);
+  const wasFocusedOnPressRef = useRef(false);
 
   const {
     cancel,
@@ -331,6 +332,19 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
     },
     [fetch, isEntryDisabled],
   );
+
+  const openForQuery = (): void => {
+    preload();
+    // Refetch when nothing is listed, or when the query was abandoned before it
+    // finished loading (e.g. by blurring mid-request).
+    if (query !== '' && (results.length === 0 || isQueryAbandoned(query))) {
+      startQuery(query);
+    } else if (hasEntriesOnFocus && query === '' && results.length === 0) {
+      startQuery('');
+    } else if (results.length > 0) {
+      showMenu();
+    }
+  };
 
   const updateQuery = useCallback(
     (nextQuery: string) => {
@@ -527,27 +541,18 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
           });
         }}
         onChange={event => updateQuery(event.target.value)}
-        onClick={onClick}
-        onFocus={() => {
-          if (selectingRef.current) {
-            return;
+        onClick={() => {
+          onClick?.();
+          // Focusing opens the menu, so only a press on an input that already
+          // had focus needs to. Leave an open or loading menu alone.
+          if (wasFocusedOnPressRef.current && !isOpen && !isLoading) {
+            openForQuery();
           }
-          preload();
-          // Refetch when nothing is listed, or when the query was abandoned
-          // before it finished loading (e.g. by blurring mid-request).
-          if (
-            query !== '' &&
-            (results.length === 0 || isQueryAbandoned(query))
-          ) {
-            startQuery(query);
-          } else if (
-            hasEntriesOnFocus &&
-            query === '' &&
-            results.length === 0
-          ) {
-            startQuery('');
-          } else if (results.length > 0) {
-            showMenu();
+          wasFocusedOnPressRef.current = false;
+        }}
+        onFocus={() => {
+          if (!selectingRef.current) {
+            openForQuery();
           }
         }}
         onFocusCapture={isReadOnly ? blurReadOnlyInteraction : undefined}
@@ -637,7 +642,13 @@ export function BaseAutocompleteInput<T extends SearchableItem>({
             }
           }
         }}
-        onPointerDown={isReadOnly ? preventReadOnlyInteraction : undefined}
+        onPointerDown={event => {
+          if (isReadOnly) {
+            preventReadOnlyInteraction(event);
+          }
+          wasFocusedOnPressRef.current =
+            document.activeElement === event.currentTarget;
+        }}
         placeholder={placeholder}
         readOnly={isEntryDisabled}
         ref={mergedRef}
