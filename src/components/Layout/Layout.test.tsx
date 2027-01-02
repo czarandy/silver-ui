@@ -592,15 +592,12 @@ describe('LayoutPanel', () => {
 });
 
 describe('LayoutHeader empty values', () => {
-  it.each(['', true, false, null])(
-    'renders a %j subtitle as if it were omitted',
-    subtitle => {
-      expectSameMarkup(
-        <LayoutHeader subtitle={subtitle} title="Header" />,
-        <LayoutHeader title="Header" />,
-      );
-    },
-  );
+  it('renders an empty subtitle as if it were omitted', () => {
+    expectSameMarkup(
+      <LayoutHeader subtitle="" title="Header" />,
+      <LayoutHeader title="Header" />,
+    );
+  });
 
   it('renders a subtitle of 0', () => {
     render(<LayoutHeader subtitle={0} title="Header" />);

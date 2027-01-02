@@ -86,8 +86,8 @@ export interface LayoutHeaderProps {
    */
   subtitle?: ReactNode;
   /**
-   * Primary header title. Rendered inside the heading that names a parent
-   * Dialog or Drawer, so its text content becomes the accessible name.
+   * Primary header title. Its text content names a parent Dialog, Drawer, or
+   * Popover that has no `label`.
    */
   title: ReactNode;
 }

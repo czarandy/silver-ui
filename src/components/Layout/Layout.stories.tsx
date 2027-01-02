@@ -385,7 +385,10 @@ export const HeaderRichText: Story = {
             }
             title={
               <>
-                Edit <Text type="code">config.ts</Text>
+                Edit{' '}
+                <Text size="inherit" type="code" weight="inherit">
+                  config.ts
+                </Text>
               </>
             }
           />
