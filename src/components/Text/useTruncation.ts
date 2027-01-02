@@ -9,6 +9,9 @@ import {
 import {useIsomorphicLayoutEffect} from 'internal/useIsomorphicLayoutEffect';
 
 export interface UseTruncationOptions {
+  /**
+   * Pass 0 to disable measurement.
+   */
   maxLines: number;
 }
 
@@ -76,7 +79,7 @@ function getTruncationState(
   element: HTMLElement | null,
   maxLines: number,
 ): TruncationState {
-  if (element == null || maxLines <= 0) {
+  if (element == null) {
     return initialState;
   }
 
@@ -154,11 +157,7 @@ export function useTruncation({
     (element: HTMLElement | null, lines: number): void => {
       disconnectObserver();
 
-      if (
-        element == null ||
-        lines <= 0 ||
-        typeof ResizeObserver === 'undefined'
-      ) {
+      if (element == null || typeof ResizeObserver === 'undefined') {
         return;
       }
 
@@ -190,6 +189,11 @@ export function useTruncation({
   // Text can change without a resize. Reuse the observer until the node
   // or line limit changes, and remeasure after each render.
   useIsomorphicLayoutEffect(() => {
+    if (maxLines <= 0) {
+      publishState(initialState);
+      return;
+    }
+
     const element = elementRef.current;
     if (observerRef.current == null) {
       observeElement(element, maxLines);
