@@ -440,6 +440,102 @@ describe('Lightbox', () => {
     expect(screen.getByRole('img', {name: 'Third image'})).toBeInTheDocument();
   });
 
+  it('normalizes non-finite and fractional controlled indexes before clamping', async () => {
+    const user = userEvent.setup();
+    const onIndexChange = vi.fn();
+    const {rerender} = render(
+      <Lightbox
+        index={Number.NaN}
+        isOpen
+        media={media}
+        onIndexChange={onIndexChange}
+        onOpenChange={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole('img', {name: 'First image'})).toBeInTheDocument();
+    expect(screen.getByText('1 / 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: 'Next'}));
+    expect(onIndexChange).toHaveBeenLastCalledWith(1);
+
+    rerender(
+      <Lightbox
+        index={Number.POSITIVE_INFINITY}
+        isOpen
+        media={media}
+        onIndexChange={onIndexChange}
+        onOpenChange={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole('img', {name: 'First image'})).toBeInTheDocument();
+    expect(screen.getByText('1 / 3')).toBeInTheDocument();
+
+    rerender(
+      <Lightbox
+        index={1.4}
+        isOpen
+        media={media}
+        onIndexChange={onIndexChange}
+        onOpenChange={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole('img', {name: 'Second image'})).toBeInTheDocument();
+    expect(screen.getByText('2 / 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: 'Next'}));
+    expect(onIndexChange).toHaveBeenLastCalledWith(2);
+
+    rerender(
+      <Lightbox
+        index={1.5}
+        isOpen
+        media={media}
+        onIndexChange={onIndexChange}
+        onOpenChange={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole('img', {name: 'Third image'})).toBeInTheDocument();
+    expect(screen.getByText('3 / 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: 'Previous'}));
+    expect(onIndexChange).toHaveBeenLastCalledWith(1);
+  });
+
+  it('normalizes an uncontrolled NaN or fractional defaultIndex', async () => {
+    const user = userEvent.setup();
+    const {unmount} = render(
+      <Lightbox
+        defaultIndex={Number.NaN}
+        isOpen
+        media={media}
+        onOpenChange={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole('img', {name: 'First image'})).toBeInTheDocument();
+    expect(screen.getByText('1 / 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: 'Next'}));
+    expect(screen.getByRole('img', {name: 'Second image'})).toBeInTheDocument();
+    expect(screen.getByText('2 / 3')).toBeInTheDocument();
+    unmount();
+
+    render(
+      <Lightbox
+        defaultIndex={0.6}
+        isOpen
+        media={media}
+        onOpenChange={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole('img', {name: 'Second image'})).toBeInTheDocument();
+    expect(screen.getByText('2 / 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', {name: 'Next'}));
+    expect(screen.getByRole('img', {name: 'Third image'})).toBeInTheDocument();
+    expect(screen.getByText('3 / 3')).toBeInTheDocument();
+  });
+
   it('toggles image zoom and does not zoom videos', () => {
     const {rerender} = render(
       <Lightbox hasZoom isOpen media={media[0]} onOpenChange={() => {}} />,

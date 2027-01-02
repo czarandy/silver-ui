@@ -174,10 +174,11 @@ export function Lightbox({
     () => (isMediaArray(media) ? media : [media]),
     [media],
   );
+  const normalizedIndex = Number.isFinite(index) ? Math.round(index) : 0;
   const currentIndex =
     mediaItems.length === 0
       ? 0
-      : Math.min(Math.max(index, 0), mediaItems.length - 1);
+      : Math.min(Math.max(normalizedIndex, 0), mediaItems.length - 1);
   const currentItem =
     mediaItems.length === 0 ? undefined : mediaItems[currentIndex];
   // The closed dialog stays mounted but hidden, which doesn't pause media, so
