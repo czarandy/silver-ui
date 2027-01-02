@@ -7,6 +7,7 @@ import {LayoutContent} from 'components/Layout/LayoutContent';
 import {LayoutFooter} from 'components/Layout/LayoutFooter';
 import {LayoutHeader} from 'components/Layout/LayoutHeader';
 import {LayoutPanel} from 'components/Layout/LayoutPanel';
+import {Link} from 'components/Link';
 import {HStack, VStack} from 'components/Stack';
 import {Text} from 'components/Text';
 
@@ -352,6 +353,44 @@ export const HeaderSubtitle: Story = {
           <LayoutHeader
             subtitle="Manage your account preferences"
             title="Settings"
+          />
+        }
+      />
+    </Card>
+  ),
+};
+
+/**
+ * `title` and `subtitle` accept any content, such as inline code or a `Link`.
+ */
+export const HeaderRichText: Story = {
+  render: args => (
+    <Card style={{height: 420}}>
+      <Layout
+        {...args}
+        content={
+          <LayoutContent>
+            <Text type="body">Header with markup in both text slots.</Text>
+          </LayoutContent>
+        }
+        header={
+          <LayoutHeader
+            subtitle={
+              <>
+                Last edited by{' '}
+                <Link display="inline" href="#">
+                  Ada Lovelace
+                </Link>
+              </>
+            }
+            title={
+              <>
+                Edit{' '}
+                <Text size="inherit" type="code" weight="inherit">
+                  config.ts
+                </Text>
+              </>
+            }
           />
         }
       />

@@ -257,6 +257,37 @@ describe('LayoutHeader', () => {
     expect(screen.getByText('Supporting text')).toBeInTheDocument();
   });
 
+  it('accepts markup in the title and subtitle', () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+
+    render(
+      <LayoutHeader
+        subtitle={
+          <div>
+            Updated by <a href="/ada">Ada</a>
+          </div>
+        }
+        title={
+          <>
+            Edit <code>config.ts</code>
+          </>
+        }
+      />,
+    );
+
+    expect(
+      screen.getByRole('heading', {name: 'Edit config.ts'}),
+    ).toContainElement(screen.getByText('config.ts'));
+    expect(screen.getByRole('paragraph')).toContainElement(
+      screen.getByRole('link', {name: 'Ada'}),
+    );
+    // Block content must not trip React's invalid-nesting warning.
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
   it('renders startContent and endContent', () => {
     render(
       <LayoutHeader
@@ -566,6 +597,12 @@ describe('LayoutHeader empty values', () => {
       <LayoutHeader subtitle="" title="Header" />,
       <LayoutHeader title="Header" />,
     );
+  });
+
+  it('renders a subtitle of 0', () => {
+    render(<LayoutHeader subtitle={0} title="Header" />);
+
+    expect(screen.getByRole('paragraph')).toHaveTextContent('0');
   });
 });
 

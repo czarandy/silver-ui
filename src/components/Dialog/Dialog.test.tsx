@@ -672,6 +672,24 @@ describe('LayoutHeader in Dialog', () => {
     ).toHaveAttribute('id', labelledById);
   });
 
+  it('is named by the text content of a title with markup', () => {
+    render(
+      <Dialog isOpen onOpenChange={() => {}}>
+        <LayoutHeader
+          title={
+            <>
+              Delete <em>Quarterly report</em>?
+            </>
+          }
+        />
+      </Dialog>,
+    );
+
+    expect(
+      screen.getByRole('dialog', {name: 'Delete Quarterly report?'}),
+    ).toBeInTheDocument();
+  });
+
   it('falls back to aria-label when no LayoutHeader is present', () => {
     render(
       <Dialog isOpen label="Standalone label" onOpenChange={() => {}}>

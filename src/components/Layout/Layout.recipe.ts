@@ -134,7 +134,7 @@ export const layoutContentRecipe = cva({
 const supportsTextBoxTrim = '@supports (text-box-trim: trim-both)';
 
 export const layoutHeaderRecipe = sva({
-  slots: ['root', 'inner', 'titleArea', 'actions', 'closeButton'],
+  slots: ['root', 'inner', 'start', 'titleArea', 'end', 'closeButton'],
   base: {
     root: {
       flexShrink: 0,
@@ -143,6 +143,12 @@ export const layoutHeaderRecipe = sva({
       display: 'flex',
       justifyContent: 'space-between',
       gap: '3',
+    },
+    start: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: '2',
+      flexShrink: 0,
     },
     titleArea: {
       display: 'flex',
@@ -165,7 +171,7 @@ export const layoutHeaderRecipe = sva({
         outline: 'none',
       },
     },
-    actions: {
+    end: {
       display: 'flex',
       alignItems: 'center',
       gap: '2',
