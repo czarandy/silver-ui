@@ -82,13 +82,14 @@ export interface LayoutHeaderProps {
    */
   style?: CSSProperties;
   /**
-   * Supporting text displayed below the title.
+   * Supporting content displayed below the title.
    */
-  subtitle?: string;
+  subtitle?: ReactNode;
   /**
-   * Primary header title.
+   * Primary header title. Rendered inside the heading that names a parent
+   * Dialog or Drawer, so its text content becomes the accessible name.
    */
-  title: string;
+  title: ReactNode;
 }
 
 /**
@@ -145,7 +146,7 @@ export function LayoutHeader({
       style={rootStyle}>
       <div className={cx(classes.inner, layoutRegionRecipe({padding}))}>
         {isNonEmptyReactNode(startContent) ? (
-          <div className={classes.actions}>{startContent}</div>
+          <div className={classes.start}>{startContent}</div>
         ) : null}
         <div className={classes.titleArea}>
           <Heading
@@ -157,13 +158,13 @@ export function LayoutHeader({
             {title}
           </Heading>
           {isNonEmptyReactNode(subtitle) ? (
-            <Text as="p" color="secondary" type="supporting">
+            <Text as="div" color="secondary" role="paragraph" type="supporting">
               {subtitle}
             </Text>
           ) : null}
         </div>
         {hasEnd ? (
-          <div className={classes.actions}>
+          <div className={classes.end}>
             {endContent}
             {closeButton}
           </div>
