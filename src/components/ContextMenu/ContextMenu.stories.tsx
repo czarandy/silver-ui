@@ -8,6 +8,7 @@ import {Divider} from 'components/Divider';
 import {Kbd} from 'components/Kbd';
 import {LayoutContent} from 'components/Layout/LayoutContent';
 import {LayoutHeader} from 'components/Layout/LayoutHeader';
+import {Link} from 'components/Link';
 import {Text} from 'components/Text';
 import {css} from 'styled-system/css';
 
@@ -375,6 +376,31 @@ export const CheckableItems: Story = {
 
 export const PositioningAndScroll: Story = {
   render: (): React.JSX.Element => <PositioningAndScrollExample />,
+};
+
+export const InlineTrigger: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Set `triggerAs="span"` when the trigger is part of a paragraph, where a `<div>` is invalid HTML.',
+      },
+    },
+  },
+  render: (): React.JSX.Element => (
+    <Text as="p" type="body">
+      The launch plan was last updated by{' '}
+      <ContextMenu
+        items={[
+          {icon: Copy, label: 'Copy link'},
+          {icon: Download, label: 'Export'},
+        ]}
+        triggerAs="span">
+        <Link href="#ada">Ada Lovelace</Link>
+      </ContextMenu>{' '}
+      on Tuesday. Right-click the name for more actions.
+    </Text>
+  ),
 };
 
 export const CardTrigger: Story = {

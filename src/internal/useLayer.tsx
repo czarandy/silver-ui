@@ -58,6 +58,11 @@ export interface ContextRenderProps {
    */
   'aria-label'?: string;
   /**
+   * Element rendered for the layer. Use `'span'` when the layer renders where
+   * a `<div>` is invalid, such as in a paragraph. Defaults to `'div'`.
+   */
+  as?: 'div' | 'span';
+  /**
    * Additional class name merged onto the layer element.
    */
   className?: string;
@@ -446,7 +451,7 @@ export function useLayer({
     (children: ReactNode, props?: ContextRenderProps) => {
       const placement = props?.placement ?? 'above';
       const alignment = props?.alignment ?? 'center';
-      const {offsetX, offsetY} = props ?? {};
+      const {as: Element = 'div', offsetX, offsetY} = props ?? {};
       const anchorStyle: React.CSSProperties = {
         border: 'none',
         positionAnchor: anchorId,
@@ -467,7 +472,7 @@ export function useLayer({
       };
 
       return (
-        <div {...layerProps}>
+        <Element {...layerProps}>
           <LayerContext value={layerContextValue}>
             <SizeContext value={null}>
               <ButtonGroupContext value={null}>
@@ -479,7 +484,7 @@ export function useLayer({
               </ButtonGroupContext>
             </SizeContext>
           </LayerContext>
-        </div>
+        </Element>
       );
     },
     [
