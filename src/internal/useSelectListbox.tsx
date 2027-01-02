@@ -499,7 +499,10 @@ export function renderSelectListboxOptions<
       entries.push({
         isDivider: true,
         node: (
+          // Decorative: a listbox may only own options and groups, so the
+          // divider is kept out of the accessibility tree.
           <div
+            aria-hidden="true"
             className={dividerClassName}
             key={`divider-${dividerCount}`}
             role="separator"

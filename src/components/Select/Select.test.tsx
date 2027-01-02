@@ -1165,7 +1165,11 @@ describe('Select', () => {
       'aria-labelledby',
       engineeringHeading.id,
     );
-    expect(screen.getByRole('separator', {hidden: true})).toBeInTheDocument();
+    // Decorative only: a listbox may not expose separators as children.
+    expect(screen.getByRole('separator', {hidden: true})).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
 
     await user.click(screen.getByText('Katherine Johnson'));
     expect(onChange).toHaveBeenCalledWith('katherine', {
