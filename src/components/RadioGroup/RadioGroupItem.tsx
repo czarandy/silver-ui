@@ -1,13 +1,19 @@
 'use client';
 
 import {use, useId, type CSSProperties, type ReactNode, type Ref} from 'react';
-import {Item} from 'components/Item';
+import {Item, type ItemAlign} from 'components/Item';
 import {radioGroupItemRecipe} from 'components/RadioGroup/RadioGroup.recipe';
 import {RadioGroupContext} from 'components/RadioGroup/RadioGroupContext';
 import {ReadOnlyInteractionBoundary} from 'internal/ReadOnlyInteractionBoundary';
 import isNonEmptyReactNode from 'internal/isNonEmptyReactNode';
 
 export interface RadioGroupItemProps {
+  /**
+   * Vertical alignment of the radio and the start and end content.
+   * `'first-line'` centers them on the first line of the label.
+   * @default 'center'
+   */
+  align?: ItemAlign;
   /**
    * Accessible name applied to the radio input, overriding the label text.
    * Use when a rich label has no useful text. Include any visible label wording.
@@ -62,6 +68,7 @@ export interface RadioGroupItemProps {
  * An individual radio option within a `RadioGroup`.
  */
 export function RadioGroupItem({
+  align = 'center',
   'aria-label': ariaLabel,
   className,
   'data-testid': dataTestId,
@@ -86,6 +93,7 @@ export function RadioGroupItem({
   const isChecked = context.value === value;
   const size = context.size;
   const classes = radioGroupItemRecipe({
+    align,
     size,
     isChecked,
     isDisabled,
@@ -142,6 +150,7 @@ export function RadioGroupItem({
 
   return (
     <Item
+      align={align}
       className={className}
       data-testid={dataTestId}
       description={

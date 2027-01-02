@@ -30,6 +30,25 @@ export function expectSameMarkup(
   expect(renderToStaticMarkup(actual)).toBe(renderToStaticMarkup(expected));
 }
 
+/**
+ * Measures the vertical center of the first rendered line of `element`'s text.
+ * Needs real layout, so it only works in browser tests.
+ */
+export function firstLineCenter(element: HTMLElement): number {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const line = assertNonNull(range.getClientRects()[0]);
+  return line.top + line.height / 2;
+}
+
+/**
+ * Measures the vertical center of `element`'s box.
+ */
+export function verticalCenter(element: HTMLElement): number {
+  const box = element.getBoundingClientRect();
+  return box.top + box.height / 2;
+}
+
 export interface PopoverFocusShim {
   /**
    * Spy standing in for `HTMLElement.prototype.hidePopover`.

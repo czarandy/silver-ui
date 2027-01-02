@@ -7,10 +7,14 @@ import {
   GripVertical,
   User,
 } from 'lucide-react';
+import {Avatar} from 'components/Avatar';
 import {Badge} from 'components/Badge';
 import {Button} from 'components/Button';
+import {CheckboxInput} from 'components/CheckboxInput';
 import {Icon} from 'components/Icon';
 import {Item} from 'components/Item/Item';
+import {StatusDot} from 'components/StatusDot';
+import {Timestamp} from 'components/Timestamp';
 
 const meta: Meta<typeof Item> = {
   title: 'Components/Item',
@@ -20,7 +24,10 @@ const meta: Meta<typeof Item> = {
     label: 'Item label',
   },
   argTypes: {
-    align: {control: {type: 'select'}, options: ['center', 'start']},
+    align: {
+      control: {type: 'select'},
+      options: ['center', 'start', 'first-line'],
+    },
     isDisabled: {control: 'boolean'},
     isHighlighted: {control: 'boolean'},
     isSelected: {control: 'boolean'},
@@ -109,6 +116,49 @@ export const AlignStart: Story = {
       'A longer description wraps across multiple lines so the icon remains aligned to the start of the text block.',
     label: 'Multi-line item with start alignment',
     startContent: <Badge label="NEW" />,
+  },
+};
+
+/**
+ * `align="first-line"` keeps each slot level with the first line of a wrapping
+ * label. A slot taller than that line moves the text down.
+ */
+export const AlignFirstLine: Story = {
+  render: () => {
+    const label =
+      'Quarterly report export finished with warnings that need a review';
+    return (
+      <div style={{maxWidth: 320}}>
+        <Item
+          align="first-line"
+          endContent={<Timestamp format="time" value="2026-08-05T14:30:00Z" />}
+          label={label}
+          labelLines={0}
+          startContent={<StatusDot color="warning" label="Warning" size="sm" />}
+        />
+        <Item
+          align="first-line"
+          label={label}
+          labelLines={0}
+          leadingContent={
+            <CheckboxInput
+              isLabelHidden
+              label="Select report"
+              onChange={() => {}}
+              value={true}
+              width="auto"
+            />
+          }
+        />
+        <Item
+          align="first-line"
+          description="Uploaded by Ada Lovelace"
+          label={label}
+          labelLines={0}
+          startContent={<Avatar name="Ada Lovelace" />}
+        />
+      </div>
+    );
   },
 };
 

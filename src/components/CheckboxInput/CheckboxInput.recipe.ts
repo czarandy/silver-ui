@@ -75,6 +75,13 @@ export const checkboxInputRecipe = sva({
     },
   },
   variants: {
+    // The row aligns to the label's baseline, which would otherwise come from
+    // a leading icon rather than from the label's first line of text.
+    align: {
+      center: {},
+      start: {},
+      'first-line': {label: {alignItems: 'baseline'}},
+    },
     size: {
       sm: {box: {w: '4.5', h: '4.5'}},
       md: {box: {w: '5.5', h: '5.5'}},
@@ -118,6 +125,7 @@ export const checkboxInputRecipe = sva({
     },
   },
   defaultVariants: {
+    align: 'center',
     size: 'md',
     mark: 'none',
     isDisabled: false,

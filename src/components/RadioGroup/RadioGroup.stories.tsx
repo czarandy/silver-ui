@@ -112,6 +112,28 @@ function RichLabelsStory(args: RadioGroupProps): React.JSX.Element {
   );
 }
 
+function AlignFirstLineStory(args: RadioGroupProps): React.JSX.Element {
+  const [value, setValue] = useState(args.value);
+
+  return (
+    <div style={{maxWidth: 280}}>
+      <RadioGroup {...args} onChange={setValue} value={value}>
+        <RadioGroupItem
+          align="first-line"
+          description="At most one message a week."
+          label="Product updates, release notes, and invitations to research sessions"
+          value="updates"
+        />
+        <RadioGroupItem
+          align="first-line"
+          label="Security alerts only"
+          value="security"
+        />
+      </RadioGroup>
+    </div>
+  );
+}
+
 const meta = {
   title: 'Components/RadioGroup',
   component: RadioGroup,
@@ -193,4 +215,15 @@ export const Success: Story = {
   args: {
     status: {message: 'Preference saved.', type: 'success'},
   },
+};
+
+/**
+ * `align="first-line"` keeps the control level with the first line of a
+ * wrapping label instead of the middle of the row.
+ */
+export const AlignFirstLine: Story = {
+  args: {value: 'updates'},
+  render: (args: RadioGroupProps): React.JSX.Element => (
+    <AlignFirstLineStory {...args} />
+  ),
 };

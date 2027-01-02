@@ -91,6 +91,13 @@ export const radioGroupItemRecipe = sva({
     },
   },
   variants: {
+    // The row aligns to the label's baseline, which would otherwise come from
+    // a leading icon rather than from the label's first line of text.
+    align: {
+      center: {},
+      start: {},
+      'first-line': {label: {alignItems: 'baseline'}},
+    },
     // `controlWrap` is sized to the radio itself — no extra ring of space — so
     // the circle sits flush with the row edge exactly like the checkbox box,
     // and the focus ring hugs the same geometry.
@@ -131,6 +138,7 @@ export const radioGroupItemRecipe = sva({
     },
   },
   defaultVariants: {
+    align: 'center',
     size: 'md',
     isChecked: false,
     isDisabled: false,

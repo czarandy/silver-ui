@@ -1,12 +1,15 @@
 import {act, render, screen} from '@testing-library/react';
+import {Bell} from 'lucide-react';
 import {useState} from 'react';
 import {describe, expect, it, vi} from 'vitest';
 import {userEvent} from 'vitest/browser';
+import {Icon} from 'components/Icon';
 import {
   RadioGroup,
   type RadioGroupProps,
 } from 'components/RadioGroup/RadioGroup';
 import {RadioGroupItem} from 'components/RadioGroup/RadioGroupItem';
+import {firstLineCenter, verticalCenter} from 'internal/testHelpers';
 
 function Example(
   props: Pick<
@@ -140,4 +143,34 @@ describe('RadioGroup hit area', () => {
       .toBeChecked();
     expect(onChange).toHaveBeenLastCalledWith('second');
   });
+});
+
+describe('RadioGroupItem align="first-line"', () => {
+  it.each([false, true])(
+    'levels the control with a wrapping label (leading icon: %s)',
+    hasIcon => {
+      const text = 'A label long enough to wrap over several lines';
+      render(
+        <div style={{width: 200}}>
+          <RadioGroup label="Choice" onChange={() => {}} value="">
+            <RadioGroupItem
+              align="first-line"
+              description="Description"
+              label={
+                <>
+                  {hasIcon ? <Icon icon={Bell} size="sm" /> : null}
+                  <span>{text}</span>
+                </>
+              }
+              value="first"
+            />
+          </RadioGroup>
+        </div>,
+      );
+      const label = screen.getByText(text);
+      expect(label.getBoundingClientRect().height).toBeGreaterThan(40);
+      const control = verticalCenter(screen.getByRole('radio'));
+      expect(Math.abs(control - firstLineCenter(label))).toBeLessThanOrEqual(1);
+    },
+  );
 });

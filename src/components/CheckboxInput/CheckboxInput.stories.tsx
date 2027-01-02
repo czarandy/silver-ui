@@ -131,3 +131,17 @@ export const EndContentEnd: Story = {
     endContentPosition: 'end',
   },
 };
+
+/**
+ * `align="first-line"` keeps the checkbox level with the first line of a
+ * wrapping label instead of the middle of the row.
+ */
+export const AlignFirstLine: Story = {
+  args: {
+    align: 'first-line',
+    description: 'You can change this later in settings.',
+    label:
+      'I agree to receive product updates, release notes, and event invitations',
+    width: 280,
+  },
+};

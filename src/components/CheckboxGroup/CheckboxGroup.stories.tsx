@@ -129,6 +129,28 @@ function WrappingRowStory(args: CheckboxGroupProps): React.JSX.Element {
   );
 }
 
+function AlignFirstLineStory(args: CheckboxGroupProps): React.JSX.Element {
+  const [value, setValue] = useState(args.value);
+
+  return (
+    <div style={{maxWidth: 280}}>
+      <CheckboxGroup {...args} onChange={setValue} value={value}>
+        <CheckboxGroupItem
+          align="first-line"
+          description="At most one message a week."
+          label="Product updates, release notes, and invitations to research sessions"
+          value="updates"
+        />
+        <CheckboxGroupItem
+          align="first-line"
+          label="Security alerts only"
+          value="security"
+        />
+      </CheckboxGroup>
+    </div>
+  );
+}
+
 const meta = {
   title: 'Components/CheckboxGroup',
   component: CheckboxGroup,
@@ -225,3 +247,14 @@ export const Success: Story = {
 };
 
 export const ReadOnly: Story = {args: {isReadOnly: true}};
+
+/**
+ * `align="first-line"` keeps the control level with the first line of a
+ * wrapping label instead of the middle of the row.
+ */
+export const AlignFirstLine: Story = {
+  args: {value: ['updates']},
+  render: (args: CheckboxGroupProps): React.JSX.Element => (
+    <AlignFirstLineStory {...args} />
+  ),
+};
