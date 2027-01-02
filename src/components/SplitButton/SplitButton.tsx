@@ -161,7 +161,7 @@ export function SplitButton({
         hasChevron={false}
         isMenuOpen={isMenuOpen}
         items={items}
-        maxHeight={menuMaxHeight}
+        menuMaxHeight={menuMaxHeight}
         menuWidth={menuWidth}
         onOpenChange={onOpenChange}>
         {children}

@@ -49,7 +49,7 @@ export function formatMenuWidth(
 }
 
 /**
- * Resolves a menu's `maxHeight` prop, leaving room in the viewport for the
+ * Resolves a menu's `menuMaxHeight` prop, leaving room in the viewport for the
  * surface border and the gap to the trigger.
  */
 export function formatMenuMaxHeight(value: SizeValue): string {

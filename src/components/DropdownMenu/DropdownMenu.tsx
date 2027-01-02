@@ -137,7 +137,7 @@ export interface DropdownMenuProps {
    * supported. The menu never grows taller than the viewport.
    * @default 320
    */
-  maxHeight?: SizeValue;
+  menuMaxHeight?: SizeValue;
   /**
    * Width of the menu surface.
    */
@@ -200,7 +200,7 @@ export function DropdownMenu({
   hasChevron = true,
   isMenuOpen,
   items,
-  maxHeight = 320,
+  menuMaxHeight = 320,
   menuWidth,
   offsetX,
   offsetY,
@@ -328,7 +328,7 @@ export function DropdownMenu({
               onClickCapture={guardMenuClick}
               onKeyDown={handleMenuKeyDown}
               ref={menuRef}
-              style={{maxHeight: formatMenuMaxHeight(maxHeight)}}
+              style={{maxHeight: formatMenuMaxHeight(menuMaxHeight)}}
               tabIndex={-1}>
               {menuNode}
             </div>

@@ -28,13 +28,13 @@ async function click(
 
 async function openWithKeyboard(
   items: ReadonlyArray<DropdownMenuOption>,
-  maxHeight?: number | string,
+  menuMaxHeight?: number | string,
 ): Promise<void> {
   render(
     <DropdownMenu
       button={{label: 'Actions'}}
       items={items}
-      maxHeight={maxHeight}
+      menuMaxHeight={menuMaxHeight}
     />,
   );
   screen.getByRole('button', {name: 'Actions'}).focus();
@@ -382,7 +382,7 @@ it('leaves the item above clickable while an item tooltip is open', async () => 
   expect(onClick).toHaveBeenCalledTimes(1);
 });
 
-describe('maxHeight', () => {
+describe('menuMaxHeight', () => {
   const manyItems = Array.from({length: 60}, (_, index) => ({
     label: `Item ${index + 1}`,
   }));
@@ -393,8 +393,8 @@ describe('maxHeight', () => {
     [undefined, 320],
     [200, 200],
     ['25rem', 400],
-  ])('caps the list for %s at %ipx', async (maxHeight, expected) => {
-    await openWithKeyboard(manyItems, maxHeight);
+  ])('caps the list for %s at %ipx', async (menuMaxHeight, expected) => {
+    await openWithKeyboard(manyItems, menuMaxHeight);
 
     // `clientHeight` leaves out the surface border.
     expect(screen.getByRole('menu').clientHeight).toBe(expected);
@@ -403,18 +403,21 @@ describe('maxHeight', () => {
   it.each<[number | string | undefined, number]>([
     [5000, 720],
     [undefined, 256],
-  ])('keeps a cap of %s inside a %ipx viewport', async (maxHeight, height) => {
-    await page.viewport(1280, height);
-    await openWithKeyboard(manyItems, maxHeight);
+  ])(
+    'keeps a cap of %s inside a %ipx viewport',
+    async (menuMaxHeight, height) => {
+      await page.viewport(1280, height);
+      await openWithKeyboard(manyItems, menuMaxHeight);
 
-    const box = screen.getByRole('menu').getBoundingClientRect();
-    expect(box.top).toBeGreaterThanOrEqual(0);
-    expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
-    await press('{End}');
-    const lastItem = screen.getByRole('menuitem', {name: 'Item 60'});
-    expect(lastItem).toHaveFocus();
-    expect(lastItem.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      box.bottom,
-    );
-  });
+      const box = screen.getByRole('menu').getBoundingClientRect();
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+      await press('{End}');
+      const lastItem = screen.getByRole('menuitem', {name: 'Item 60'});
+      expect(lastItem).toHaveFocus();
+      expect(lastItem.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        box.bottom,
+      );
+    },
+  );
 });

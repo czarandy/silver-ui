@@ -345,12 +345,12 @@ export const Sections: Story = {
   },
 };
 
-export const MaxHeight: Story = {
+export const MenuMaxHeight: Story = {
   parameters: {
     docs: {
       description: {
         story:
-          '`maxHeight` raises or lowers the height at which a long menu starts to scroll. The menu never grows taller than the viewport.',
+          '`menuMaxHeight` raises or lowers the height at which a long menu starts to scroll. The menu never grows taller than the viewport.',
       },
     },
   },
@@ -359,7 +359,7 @@ export const MaxHeight: Story = {
     items: Array.from({length: 20}, (_, index) => ({
       label: `Version ${20 - index}`,
     })),
-    maxHeight: 480,
+    menuMaxHeight: 480,
   },
 };
 

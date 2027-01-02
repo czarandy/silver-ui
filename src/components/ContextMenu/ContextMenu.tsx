@@ -90,7 +90,7 @@ interface ContextMenuBaseProps {
    * supported. The menu never grows taller than the viewport.
    * @default 320
    */
-  maxHeight?: SizeValue;
+  menuMaxHeight?: SizeValue;
   /**
    * Width of the menu surface.
    * @default 160
@@ -161,7 +161,7 @@ export function ContextMenu({
   'data-testid': dataTestId,
   hasAutoFocus = true,
   isDisabled = false,
-  maxHeight = 320,
+  menuMaxHeight = 320,
   menuWidth = 160,
   onOpenChange,
   ref,
@@ -377,7 +377,7 @@ export function ContextMenu({
           ref={menuRef}
           role="menu"
           style={{
-            maxHeight: formatMenuMaxHeight(maxHeight),
+            maxHeight: formatMenuMaxHeight(menuMaxHeight),
             width: formatMenuWidth(menuWidth),
             ...style,
           }}
